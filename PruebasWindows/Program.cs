@@ -43,6 +43,7 @@ internal static class Programa
             ActividadInicio();
             RegistroS13Excel();
             DatosDeContacto();
+            ContactosOfficeAntiguo();
             PasoDatosDeContacto();
             TiempoHorasPasadas();
             TiempoTercerDia();
@@ -447,6 +448,174 @@ internal static class Programa
         Ver("Contactos: lo elegido para cada título se recuerda (sumado a lo de antes)",
             $"{recordado.Count} {string.Join(",", otraVez.Columnas)} {ConvertidorContactos.Contactos(otraVez).Single().Telefono}",
             "4 Nombre,Telefono,Telefono 924 000 111 / 600 111 222");
+    }
+
+    // Los Excel (.xls) y Word (.doc) de Office 97-2003, hechos aquí byte a byte (datos inventados).
+    private static void ContactosOfficeAntiguo()
+    {
+        static byte[] U16(int v) => BitConverter.GetBytes((ushort)v);
+        static byte[] U32(int v) => BitConverter.GetBytes(v);
+        static byte[] Latin(string s) => System.Text.Encoding.Latin1.GetBytes(s);
+        static byte[] Registro(int tipo, params byte[][] partes)
+        {
+            byte[] datos = partes.SelectMany(p => p).ToArray();
+            return U16(tipo).Concat(U16(datos.Length)).Concat(datos).ToArray();
+        }
+        static byte[] TextoXls(string s) => U16(s.Length).Concat(new byte[] { 0 }).Concat(Latin(s)).ToArray();
+        static byte[] Rk(int entero) => U32((entero << 2) | 0x02);
+        static string Probar(Func<string> prueba)
+        {
+            try { return prueba(); }
+            catch (Exception ex) { return $"ERROR {ex.GetType().Name}: {ex.Message}"; }
+        }
+
+        string carpeta = Path.Combine(Path.GetTempPath(), "antiguos_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(carpeta);
+        try
+        {
+            // Excel: la tabla de textos sigue en un CONTINUE a mitad de «José Gómez», que pasa
+            // de un byte a dos por letra.
+            byte[] textos = Registro(0x00FC, U32(8), U32(6),
+                TextoXls("Hermanos"), TextoXls("C.P."), TextoXls("Nombre y apellidos"), TextoXls("Teléfono"), TextoXls("Ana Ruiz Gil"),
+                U16(10), new byte[] { 0 }, Latin("Jo"));
+            byte[] sigue = Registro(0x003C, new byte[] { 1 }, System.Text.Encoding.Unicode.GetBytes("sé Gómez"));
+            byte[] Hoja(int posicion) => Registro(0x0085, U32(posicion), new byte[] { 0, 0, 5, 0 }, Latin("Hoja1"));
+            int inicioHoja = Registro(0x0809, new byte[16]).Length + Hoja(0).Length + textos.Length + sigue.Length + Registro(0x000A).Length;
+            byte[] libro = new[]
+            {
+                Registro(0x0809, U16(0x0600), U16(0x0005), new byte[12]), Hoja(inicioHoja), textos, sigue, Registro(0x000A),
+                Registro(0x0809, U16(0x0600), U16(0x0010), new byte[12]),
+                Registro(0x00FD, U16(0), U16(0), U16(0), U32(0)), Registro(0x00FD, U16(0), U16(1), U16(0), U32(1)),
+                Registro(0x00FD, U16(0), U16(2), U16(0), U32(2)), Registro(0x00FD, U16(0), U16(3), U16(0), U32(3)),
+                Registro(0x027E, U16(1), U16(0), U16(0), Rk(1)), Registro(0x027E, U16(1), U16(1), U16(0), Rk(6800)),
+                Registro(0x00FD, U16(1), U16(2), U16(0), U32(4)), Registro(0x0203, U16(1), U16(3), U16(0), BitConverter.GetBytes(600111222.0)),
+                Registro(0x027E, U16(2), U16(0), U16(0), Rk(2)), Registro(0x00FD, U16(2), U16(2), U16(0), U32(5)),
+                Registro(0x0006, U16(2), U16(3), U16(0), new byte[] { 0, 0, 0, 0, 0, 0, 0xFF, 0xFF }, U16(0), U32(0), U16(0)),
+                Registro(0x0207, TextoXls("924 000 111")),
+                Registro(0x00BD, U16(3), U16(0), U16(0), Rk(3), U16(0), Rk(6800), U16(1)),
+                Registro(0x0204, U16(3), U16(2), U16(0), TextoXls("Eva Gil Toro")), Registro(0x0203, U16(3), U16(3), U16(0), BitConverter.GetBytes(611222333.0)),
+                Registro(0x000A)
+            }.SelectMany(r => r).ToArray();
+            string xls = Path.Combine(carpeta, "lista.xls");
+            File.WriteAllBytes(xls, Compuesto(("Workbook", libro)));
+            Ver("Contactos .xls: hoja, textos partidos, números, fórmula; y «Hermanos» con solo números no es el nombre",
+                Probar(() =>
+                {
+                    var tablas = ConvertidorContactos.Leer(xls);
+                    var analisis = ConvertidorContactos.Analizar(tablas.Single());
+                    return $"{tablas.Single().Nombre} [{string.Join(",", analisis.Columnas)}] "
+                        + string.Join(" / ", ConvertidorContactos.Contactos(analisis).Select(c => $"{c.Nombre}|{c.Telefono}|{c.Direccion}"));
+                }),
+                "Hoja1 [Ignorar,CodigoPostal,NombreCompleto,Telefono] Ana Ruiz Gil|600111222|06800 / José Gómez|924 000 111| / Eva Gil Toro|611222333|06800");
+
+            // Word: un párrafo, una tabla (con una celda vacía y un campo) y otro párrafo.
+            string texto = "Lista de prueba\r" + "Nombre\x07Teléfono\x07\x07" + "Ana Ruiz Gil\x07\x07\x07"
+                + "José Gómez\x07\x13 HYPERLINK \"tel:600111222\" \x14" + "600 111 222\x15\x07\x07" + "Fin\r";
+            // Qué es cada párrafo: 0 nada, 1 de tabla, 2 fin de fila.
+            int[] tipos = { 0, 1, 1, 2, 1, 1, 2, 1, 1, 2, 0 };
+            var marcas = texto.Select((c, i) => (c, i)).Where(x => x.c is '\r' or '\x07').Select(x => x.i).ToList();
+            var documento = new byte[2048];
+            void Poner(byte[] destino, int donde, byte[] bytes) => bytes.CopyTo(destino, donde);
+            Poner(documento, 0, U16(0xA5EC));
+            Poner(documento, 2, U16(0x00C1));
+            Poner(documento, 0x0A, U16(0x0200));     // la tabla es «1Table»
+            Poner(documento, 32, U16(14));           // csw
+            Poner(documento, 62, U16(22));           // cslw
+            Poner(documento, 64 + 3 * 4, U32(texto.Length));
+            Poner(documento, 152, U16(93));          // cbRgFcLcb
+            Poner(documento, 154 + 13 * 8, U32(32).Concat(U32(12)).ToArray());   // PlcfBtePapx
+            Poner(documento, 154 + 33 * 8, U32(0).Concat(U32(21)).ToArray());    // Clx
+            Poner(documento, 1024, Latin(texto));
+            Poner(documento, 1536, U32(1024));
+            for (int k = 0; k < marcas.Count; k++)
+            {
+                Poner(documento, 1536 + (k + 1) * 4, U32(1024 + marcas[k] + 1));
+                documento[1536 + (marcas.Count + 1) * 4 + k * 13] = (byte)(tipos[k] == 0 ? 0 : tipos[k] == 1 ? 200 : 210);
+            }
+            Poner(documento, 1536 + 400, new byte[] { 3, 0, 0, 0x16, 0x24, 1 });
+            Poner(documento, 1536 + 420, new byte[] { 0, 4, 0, 0, 0x16, 0x24, 1, 0x17, 0x24, 1 });
+            documento[1536 + 511] = (byte)marcas.Count;
+            byte[] tabla = new byte[64];
+            Poner(tabla, 0, new byte[] { 2 }.Concat(U32(16)).Concat(U32(0)).Concat(U32(texto.Length)).Concat(U16(0)).Concat(U32((1024 * 2) | 0x40000000)).Concat(U16(0)).ToArray());
+            Poner(tabla, 32, U32(1024).Concat(U32(1024 + texto.Length)).Concat(U32(3)).ToArray());
+            string doc = Path.Combine(carpeta, "lista.doc");
+            File.WriteAllBytes(doc, Compuesto(("WordDocument", documento), ("1Table", tabla)));
+            Ver("Contactos .doc: la tabla (con su celda vacía y sin el código del campo), sin los párrafos de fuera",
+                Probar(() => string.Join(" / ", ConvertidorContactos.Leer(doc).Single().Filas.Select(f => string.Join("|", f)))),
+                "Nombre|Teléfono / Ana Ruiz Gil| / José Gómez|600 111 222");
+        }
+        finally { try { Directory.Delete(carpeta, true); } catch (IOException) { } }
+    }
+
+    // Un archivo compuesto de Office 97-2003 mínimo: sectores de 512 bytes, la FAT en el 0,
+    // el directorio en el 1 y los flujos seguidos (de 4096 bytes o más, sin miniflujo).
+    private static byte[] Compuesto(params (string Nombre, byte[] Datos)[] flujos)
+    {
+        const uint Fin = 0xFFFFFFFE, Libre = 0xFFFFFFFF;
+        var datos = flujos.Select(f => (f.Nombre, Datos: f.Datos.Length >= 4096 ? f.Datos : f.Datos.Concat(new byte[4096 - f.Datos.Length]).ToArray())).ToList();
+        var fat = Enumerable.Repeat(Libre, 128).ToArray();
+        fat[0] = 0xFFFFFFFD;
+        fat[1] = Fin;
+        var directorio = new byte[512];
+
+        void Entrada(int i, string nombre, byte tipo, uint derecho, uint hijo, uint inicio, uint tamano)
+        {
+            byte[] n = System.Text.Encoding.Unicode.GetBytes(nombre + "\0");
+            n.CopyTo(directorio, i * 128);
+            BitConverter.GetBytes((ushort)n.Length).CopyTo(directorio, i * 128 + 0x40);
+            directorio[i * 128 + 0x42] = tipo;
+            BitConverter.GetBytes(Libre).CopyTo(directorio, i * 128 + 0x44);
+            BitConverter.GetBytes(derecho).CopyTo(directorio, i * 128 + 0x48);
+            BitConverter.GetBytes(hijo).CopyTo(directorio, i * 128 + 0x4C);
+            BitConverter.GetBytes(inicio).CopyTo(directorio, i * 128 + 0x74);
+            BitConverter.GetBytes(tamano).CopyTo(directorio, i * 128 + 0x78);
+        }
+
+        Entrada(0, "Root Entry", 5, Libre, 1, Fin, 0);
+        uint sector = 2;
+
+        for (int i = 0; i < datos.Count; i++)
+        {
+            int sectores = (datos[i].Datos.Length + 511) / 512;
+
+            for (int s = 0; s < sectores; s++)
+            {
+                fat[sector + s] = s == sectores - 1 ? Fin : (uint)(sector + s + 1);
+            }
+
+            Entrada(i + 1, datos[i].Nombre, 2, i + 1 < datos.Count ? (uint)(i + 2) : Libre, Libre, sector, (uint)datos[i].Datos.Length);
+            sector += (uint)sectores;
+        }
+
+        var cabecera = new byte[512];
+        BitConverter.GetBytes(0xE11AB1A1E011CFD0).CopyTo(cabecera, 0);
+        BitConverter.GetBytes((ushort)0x003E).CopyTo(cabecera, 0x18);
+        BitConverter.GetBytes((ushort)3).CopyTo(cabecera, 0x1A);
+        BitConverter.GetBytes((ushort)0xFFFE).CopyTo(cabecera, 0x1C);
+        BitConverter.GetBytes((ushort)9).CopyTo(cabecera, 0x1E);
+        BitConverter.GetBytes((ushort)6).CopyTo(cabecera, 0x20);
+        BitConverter.GetBytes(1).CopyTo(cabecera, 0x2C);
+        BitConverter.GetBytes(1u).CopyTo(cabecera, 0x30);
+        BitConverter.GetBytes(4096u).CopyTo(cabecera, 0x38);
+        BitConverter.GetBytes(Fin).CopyTo(cabecera, 0x3C);
+        BitConverter.GetBytes(Fin).CopyTo(cabecera, 0x44);
+
+        for (int i = 0; i < 109; i++)
+        {
+            BitConverter.GetBytes(i == 0 ? 0u : Libre).CopyTo(cabecera, 0x4C + i * 4);
+        }
+
+        var salida = new List<byte>(cabecera);
+        salida.AddRange(fat.SelectMany(f => BitConverter.GetBytes(f)));
+        salida.AddRange(directorio);
+
+        foreach (var flujo in datos)
+        {
+            salida.AddRange(flujo.Datos);
+            salida.AddRange(new byte[(512 - flujo.Datos.Length % 512) % 512]);
+        }
+
+        return salida.ToArray();
     }
 
     // El paso 2 de «Importar actividad»: vínculos, revisión y lo que se guarda (datos inventados).

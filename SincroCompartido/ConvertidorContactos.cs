@@ -55,7 +55,7 @@ public static partial class ConvertidorContactos
     };
 
     /// <summary>Los archivos que se pueden leer.</summary>
-    public static readonly string[] Extensiones = { ".xlsx", ".docx", ".pdf", ".csv", ".txt" };
+    public static readonly string[] Extensiones = { ".xlsx", ".xls", ".docx", ".doc", ".pdf", ".csv", ".txt" };
 
     /// <summary>Una tabla del archivo (una hoja del Excel, una tabla del Word…), celda a celda.</summary>
     public sealed class Tabla
@@ -100,7 +100,9 @@ public static partial class ConvertidorContactos
         (Path.GetExtension(ruta).ToLowerInvariant() switch
         {
             ".xlsx" => LeerXlsx(ruta),
+            ".xls" => LeerXls(ruta),
             ".docx" => LeerDocx(ruta),
+            ".doc" => LeerDoc(ruta),
             ".pdf" => LeerPdf(ruta),
             ".csv" or ".txt" => new List<Tabla> { LeerCsv(LeerTexto(ruta), Path.GetFileNameWithoutExtension(ruta)) },
             _ => throw new NotSupportedException("Ese tipo de archivo todavía no se puede leer. Guárdalo como Excel (.xlsx) o Word (.docx).")
@@ -296,10 +298,14 @@ public static partial class ConvertidorContactos
             return Fichas(tablas) is { } unidas ? new List<Tabla> { unidas } : tablas;
         }
 
-        // Sin tablas, cada línea es una fila y sus tabulaciones separan las columnas;
-        // las líneas en blanco separan las fichas, si lo son.
-        List<string[]> lineas = documento.Descendants(EspacioWord + "p")
-            .SelectMany(p => TextoParrafo(p).Split('\n'))
+        return DesdeLineas(documento.Descendants(EspacioWord + "p").SelectMany(p => TextoParrafo(p).Split('\n')));
+    }
+
+    // Un texto sin tablas: cada línea es una fila y sus tabulaciones separan las columnas;
+    // las líneas en blanco separan las fichas, si lo son.
+    private static List<Tabla> DesdeLineas(IEnumerable<string> textos)
+    {
+        List<string[]> lineas = textos
             .Select(l => Regex.Split(l.Trim(), @"\t+").Select(c => c.Trim()).ToArray())
             .ToList();
 
@@ -703,6 +709,20 @@ public static partial class ConvertidorContactos
         }
 
         Campo[] campos = filaTitulos >= 0 ? CamposPorTitulos(titulos, tabla, filaTitulos) : CamposPorContenido(tabla, columnas);
+
+        // Una columna «de nombre» casi sin letras (el número de orden bajo «Hermanos») no es el nombre.
+        for (int c = 0; c < columnas; c++)
+        {
+            if (campos[c] is Campo.NombreCompleto or Campo.Nombre or Campo.Apellidos)
+            {
+                List<string> valores = Valores(tabla, c, filaTitulos);
+
+                if (valores.Count >= 3 && valores.Count(v => v.Count(char.IsLetter) >= 2) < valores.Count * 0.4)
+                {
+                    campos[c] = Campo.Ignorar;
+                }
+            }
+        }
 
         if (recordado is not null)
         {
