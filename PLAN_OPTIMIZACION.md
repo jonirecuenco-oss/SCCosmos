@@ -567,6 +567,9 @@ Datos medidos: el registro nuevo está completo (39 tablas, 14.321 filas, 0 sin 
   - Una columna «de nombre» casi sin letras («Hermanos» con números de orden) no es el nombre: por eso los dos .xls de emergencia de Castuera daban 0.
   - Probado con los 4 archivos antiguos del PC (copias; solo recuentos): Castuera 68, 69 y 69 contactos (29, 37 y 37 seguros; dos con contacto de emergencia), Navalmoral .doc 74 (49 seguros; su .docx, 73 y 47). Las 48 listas del PC se leen todas salvo los 2 PDF escaneados: 2.197 vinculadas seguras y 218 a revisar. 211/211 comprobaciones (2 nuevas: un .xls y un .doc hechos byte a byte en la prueba).
 - 28/11/2026 · Publicada la v2.1.93.
+- 28/11/2026 · v2.1.94: Visitas › Ministerio, botón «Datos de contacto» (junto a «Añadir publicador» y «Generar S-21»): el diálogo se abre en «Datos de contacto» de los ancianos de esa visita (si la subieron) y lleva a la misma revisión (ContactosWindow); al guardar se recargan Ministerio, Territorios y el mapa. El filtro de archivos, en un solo sitio (ContactosWindow.FiltroArchivos). 211/211.
+  - S-88 (pedida a la vez): estudiadas las 63 del PC, todas PDF: unas 30 el formulario oficial rellenable (152 campos: «Service Year_n», «n-Meeting_m», «n-Average_m», «n-Average_Total»; bloques 1-2 entre semana y 3-4 fin de semana, de los dos años; mes 1 = septiembre) y unas 33 aplanadas con texto. La pestaña Reuniones de Visitas era solo un aviso. Hace falta una tabla nueva (asistencia por congregación, mes y reunión): propuesta al usuario, pendiente de su permiso.
+- 28/11/2026 · Publicada la v2.1.94.
 
 ### v2.1.3 — 31/10/2026 (Windows; antes = 2.1.2 instalada, dos rondas alternas)
 

@@ -74,7 +74,7 @@ namespace SCCosmos
         {
             OpenFileDialog ofd = new OpenFileDialog
             {
-                Filter = "Listas de contactos (*.xlsx;*.xls;*.docx;*.doc;*.pdf;*.csv)|*.xlsx;*.xls;*.docx;*.doc;*.pdf;*.csv;*.txt|Todos los archivos (*.*)|*.*",
+                Filter = ContactosWindow.FiltroArchivos,
                 Title = "Seleccionar la lista de contactos"
             };
 

@@ -4908,6 +4908,49 @@ namespace SCCosmos
             AbrirFormularioPersona(0);
         }
 
+        // La lista de contactos de la congregación (se abre donde la dejaron los ancianos para
+        // esta visita, si la subieron): se revisa y se guarda en «Datos de contacto».
+        private void BtnDatosContacto_Click(object sender, RoutedEventArgs e)
+        {
+            if (string.IsNullOrWhiteSpace(_congreCodigo))
+            {
+                return;
+            }
+
+            string carpeta = Path.Combine(
+                ProgramaWebPc.CarpetaArchivos(_congreCodigo, _mesPrograma.ToString("yyyy-MM")),
+                ArchivosProgramaWeb.Carpeta("contactos") ?? "Datos de contacto");
+
+            var dialogo = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = "Datos de contacto de la congregación",
+                Filter = ContactosWindow.FiltroArchivos
+            };
+
+            if (Directory.Exists(carpeta))
+            {
+                dialogo.InitialDirectory = carpeta;
+            }
+
+            if (dialogo.ShowDialog(Window.GetWindow(this)) != true)
+            {
+                return;
+            }
+
+            var ventana = new ContactosWindow(_congreCodigo, _congreNombre, dialogo.FileName, false)
+            {
+                Owner = Window.GetWindow(this)
+            };
+
+            if (ventana.ShowDialog() == true)
+            {
+                _mapaCargado = false;
+                _htmlMapaCache = "";
+                ActualizarUI_MesMinisterio();
+                ActualizarUI_MesTerritorios();
+            }
+        }
+
         private void AbrirFormularioPersona(int personaId)
         {
             DateTime fechaActual = _mesMinisterio;

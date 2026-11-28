@@ -90,7 +90,7 @@ public static class ActualizadorSccosmos
 {
     /// <summary>Versión instalada de la aplicación.</summary>
     public const string VersionApp =
-        "2.1.93";
+        "2.1.94";
 
     private const string Propietario =
         "jonirecuenco-oss";

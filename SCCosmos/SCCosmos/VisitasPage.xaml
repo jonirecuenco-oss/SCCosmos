@@ -145,6 +145,7 @@
                                 <!-- ACCIONES DE MINISTERIO -->
                                 <ui:Button Icon="{ui:SymbolIcon PersonAdd24}" ToolTip="Añadir publicador" Appearance="Secondary" Width="46" Height="38" Padding="0" Cursor="Hand" Click="BtnNuevaPersona_Click" VerticalAlignment="Top" Margin="4,0,0,6"/>
                                 <ui:Button x:Name="BtnGenerarS21" Icon="{ui:SymbolIcon ArrowDownload24}" ToolTip="Generar todas las tarjetas S-21" Appearance="Secondary" Width="46" Height="38" Padding="0" Cursor="Hand" Click="BtnGenerarTarjetasS21_Click" VerticalAlignment="Top" Margin="4,0,0,6"/>
+                                <ui:Button x:Name="BtnDatosContacto" Icon="{ui:SymbolIcon PersonCall24}" ToolTip="Datos de contacto: subir la lista de la congregación (teléfonos, emails, direcciones y contactos de emergencia)" Appearance="Secondary" Width="46" Height="38" Padding="0" Cursor="Hand" Click="BtnDatosContacto_Click" VerticalAlignment="Top" Margin="4,0,0,6"/>
 
                                 <ui:TextBox x:Name="TxtBuscarMinisterio" PlaceholderText="Buscar..." Icon="{ui:SymbolIcon Search24}" Width="320" Height="38" Margin="12,0,0,6"
                                             VerticalAlignment="Top" VerticalContentAlignment="Center" TextChanged="TxtBuscarMinisterio_TextChanged"

@@ -17,6 +17,10 @@ namespace SCCosmos
     /// </summary>
     public partial class ContactosWindow : Window
     {
+        /// <summary>Para elegir la lista (en «Importar actividad» y en Visitas › Ministerio).</summary>
+        public const string FiltroArchivos =
+            "Listas de contactos (*.xlsx;*.xls;*.docx;*.doc;*.pdf;*.csv)|*.xlsx;*.xls;*.docx;*.doc;*.pdf;*.csv;*.txt|Todos los archivos (*.*)|*.*";
+
         private readonly string _congreCodigo;
         private readonly string _ruta;
         private List<ConvertidorContactos.Analisis> _analisis = new();
