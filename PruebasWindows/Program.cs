@@ -1539,9 +1539,10 @@ internal static class Programa
     {
         var sugerencias = new GoogleFalso(200,
             """{"suggestions":[{"placePrediction":{"placeId":"ChIJ_dehesa_4_azuaga","text":{"text":"Calle la Dehesa, 4, Azuaga, España"},"types":["street_address","geocode"]}},{"placePrediction":{"placeId":"mal/id","text":{"text":"Otro"}}},"""
-            + """{"placePrediction":{"placeId":"ChIJ_solo_el_pueblo","text":{"text":"Azuaga, Badajoz, España"},"types":["locality","political","geocode"]}}]}""");
+            + """{"placePrediction":{"placeId":"ChIJ_solo_el_pueblo","text":{"text":"Azuaga, Badajoz, España"},"types":["locality","political","geocode"]}},"""
+            + """{"placePrediction":{"placeId":"ChIJ_sin_tipos_pueblo","text":{"text":"Granja de Torrehermosa, Badajoz, España"}}}]}""");
         string? lista = LugaresGoogle.SugerenciasAsync(new System.Net.Http.HttpClient(sugerencias), "CLAVE", "calle la dehesa 4", "sesion-1234", (38.26, -5.68), CancellationToken.None).Result;
-        Ver("Google: sugerencias (sin «España», sin ids raros y sin pueblos solos)", lista, """[{"id":"ChIJ_dehesa_4_azuaga","texto":"Calle la Dehesa, 4, Azuaga"}]""");
+        Ver("Google: sugerencias (sin «España», sin ids raros, sin pueblos solos ni las que no dicen qué son)", lista, """[{"id":"ChIJ_dehesa_4_azuaga","texto":"Calle la Dehesa, 4, Azuaga"}]""");
         Ver("Google: pide los tipos de cada sugerencia (para quitar los pueblos)",
             string.Join("", sugerencias.Ultima?.Headers.GetValues("X-Goog-FieldMask") ?? []).Contains("suggestions.placePrediction.types"),
             true);
@@ -1551,11 +1552,21 @@ internal static class Programa
             + $"{sugerencias.Cuerpo.Contains("\"includedRegionCodes\":[\"es\"]")} {sugerencias.Cuerpo.Contains("\"latitude\":38.26")}",
             "https://places.googleapis.com/v1/places:autocomplete CLAVE True True True True");
 
-        var lugar = new GoogleFalso(200, """{"formattedAddress":"C. la Dehesa, 4, 06920 Azuaga, Badajoz, España","location":{"latitude":38.2655,"longitude":-5.6841}}""");
+        var lugar = new GoogleFalso(200, """{"formattedAddress":"C. la Dehesa, 4, 06920 Azuaga, Badajoz, España","location":{"latitude":38.2655,"longitude":-5.6841},"types":["street_address"],"addressComponents":"""
+            + """[{"longText":"4","types":["street_number"]},{"longText":"Calle la Dehesa","types":["route"]},{"longText":"Azuaga","types":["locality","political"]}]}""");
         string? coordenadas = LugaresGoogle.LugarAsync(new System.Net.Http.HttpClient(lugar), "CLAVE", "ChIJ_dehesa_4_azuaga", "sesion-1234", CancellationToken.None).Result;
-        Ver("Google: coordenadas de la elegida (solo los campos básicos, misma sesión)",
+        Ver("Google: coordenadas de la elegida (solo campos de la tarifa básica, misma sesión)",
             $"{coordenadas} {lugar.Ultima?.RequestUri?.AbsolutePath} {lugar.Ultima?.RequestUri?.Query.Contains("sessionToken=sesion-1234")} {string.Join("", lugar.Ultima?.Headers.GetValues("X-Goog-FieldMask") ?? [])}",
-            """{"lat":38.2655,"lon":-5.6841,"direccion":"C. la Dehesa, 4, 06920 Azuaga, Badajoz"} /v1/places/ChIJ_dehesa_4_azuaga True location,formattedAddress""");
+            """{"lat":38.2655,"lon":-5.6841,"direccion":"C. la Dehesa, 4, 06920 Azuaga, Badajoz"} /v1/places/ChIJ_dehesa_4_azuaga True location,formattedAddress,addressComponents,types""");
+
+        // Elegida sin calle: un sitio de un pueblo (sin «route») o el pueblo mismo; con su calle, sí.
+        string Elegida(string respuesta) =>
+            LugaresGoogle.LugarAsync(new System.Net.Http.HttpClient(new GoogleFalso(200, respuesta)), "CLAVE", "ChIJ_dehesa_4_azuaga", "sesion-1234", CancellationToken.None).Result ?? "null";
+        Ver("Google: la elegida tiene que tener calle (un sitio o un pueblo sin calle, no)",
+            Elegida("""{"formattedAddress":"Ermita, 06920 Azuaga, España","location":{"latitude":38.26,"longitude":-5.68},"types":["place_of_worship","point_of_interest","establishment"],"addressComponents":[{"longText":"Azuaga","types":["locality","political"]}]}""")
+            + " " + Elegida("""{"formattedAddress":"Azuaga, Badajoz, España","location":{"latitude":38.26,"longitude":-5.68},"types":["locality","political"]}""")
+            + " " + Elegida("""{"formattedAddress":"Bar La Plaza, C. Mayor, 2, Azuaga, España","location":{"latitude":38.26,"longitude":-5.68},"types":["bar","establishment"],"addressComponents":[{"longText":"Calle Mayor","types":["route"]}]}"""),
+            """{"sinCalle":true} {"sinCalle":true} {"lat":38.26,"lon":-5.68,"direccion":"Bar La Plaza, C. Mayor, 2, Azuaga"}""");
 
         var rechazo = new GoogleFalso(403, """{"error":{"code":403}}""");
         Ver("Google: clave mala, id raro o sesión rara → nada (la página sigue con OpenStreetMap)",
@@ -1566,11 +1577,12 @@ internal static class Programa
 
         // TomTom: cada sugerencia ya trae sus coordenadas; los sitios, con su nombre delante.
         var tomtom = new GoogleFalso(200,
-            """{"results":[{"type":"Point Address","address":{"freeformAddress":"Calle de la Dehesa Vieja, 4, 06920 Azuaga"},"position":{"lat":38.266082,"lon":-5.684563}},"""
-            + """{"type":"POI","poi":{"name":"La Dehesa"},"address":{"freeformAddress":"Calle del Padre Tena, 59, 06920 Azuaga"},"position":{"lat":38.2615,"lon":-5.6773}},"""
-            + """{"type":"Street","address":{"freeformAddress":"Sin posición"}},"""
+            """{"results":[{"type":"Point Address","address":{"streetName":"Calle de la Dehesa Vieja","freeformAddress":"Calle de la Dehesa Vieja, 4, 06920 Azuaga"},"position":{"lat":38.266082,"lon":-5.684563}},"""
+            + """{"type":"POI","poi":{"name":"La Dehesa"},"address":{"streetName":"Calle del Padre Tena","freeformAddress":"Calle del Padre Tena, 59, 06920 Azuaga"},"position":{"lat":38.2615,"lon":-5.6773}},"""
+            + """{"type":"POI","poi":{"name":"Ermita"},"address":{"freeformAddress":"06920 Azuaga"},"position":{"lat":38.26,"lon":-5.68}},"""
+            + """{"type":"Street","address":{"streetName":"Calle Sin Posición","freeformAddress":"Sin posición"}},"""
             + """{"type":"Geography","entityType":"Municipality","address":{"freeformAddress":"Azuaga"},"position":{"lat":38.26,"lon":-5.68}}]}""");
-        Ver("TomTom: sugerencias con sus coordenadas (sin las que no tienen ni los pueblos solos)",
+        Ver("TomTom: sugerencias con sus coordenadas (sin las que no las tienen, ni pueblos solos ni sitios sin calle)",
             LugaresTomTom.SugerenciasAsync(new System.Net.Http.HttpClient(tomtom), "CLAVE", "calle la dehesa 4", (38.26, -5.68), CancellationToken.None).Result,
             """[{"texto":"Calle de la Dehesa Vieja, 4, 06920 Azuaga","lat":38.266082,"lon":-5.684563},{"texto":"La Dehesa, Calle del Padre Tena, 59, 06920 Azuaga","lat":38.2615,"lon":-5.6773}]""");
         Ver("TomTom: lo que se le pide (España, en español, mientras se escribe, cerca de la congregación)",
@@ -1602,7 +1614,7 @@ internal static class Programa
         const string soloPuebloGoogle = """{"suggestions":[{"placePrediction":{"placeId":"ChIJ_solo_el_pueblo","text":{"text":"Azuaga, Badajoz, España"},"types":["locality","political"]}}]}""";
         ProgramaWebPc.HttpLugares = new System.Net.Http.HttpClient(new FalsoPorServidor(new() {
             ["places.googleapis.com"] = soloPuebloGoogle,
-            ["api.tomtom.com"] = """{"results":[{"type":"Point Address","address":{"freeformAddress":"Calle Mayor, 1, 06920 Azuaga"},"position":{"lat":38.26,"lon":-5.68}}]}""" }));
+            ["api.tomtom.com"] = """{"results":[{"type":"Point Address","address":{"streetName":"Calle Mayor","freeformAddress":"Calle Mayor, 1, 06920 Azuaga"},"position":{"lat":38.26,"lon":-5.68}}]}""" }));
         string deTomTom = ProgramaWebPc.SugerenciasAsync(codigo, "calle mayor 1", "sesion-1234", CancellationToken.None).Result ?? "null";
         ProgramaWebPc.HttpLugares = new System.Net.Http.HttpClient(new FalsoPorServidor(new() {
             ["places.googleapis.com"] = soloPuebloGoogle,

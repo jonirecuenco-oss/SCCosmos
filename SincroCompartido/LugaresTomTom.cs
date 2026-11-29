@@ -81,8 +81,10 @@ public static class LugaresTomTom
 
         foreach (JsonNode? resultado in respuesta?["results"]?.AsArray() ?? new JsonArray())
         {
-            // Un pueblo, una provincia o un código postal («Geography») no son una dirección: falta la calle.
-            if (string.Equals(resultado?["type"]?.ToString(), "Geography", StringComparison.OrdinalIgnoreCase))
+            // Un pueblo, una provincia o un código postal («Geography»), o un sitio sin el nombre de
+            // su calle, no son una dirección: falta la calle.
+            if (string.Equals(resultado?["type"]?.ToString(), "Geography", StringComparison.OrdinalIgnoreCase)
+                || string.IsNullOrWhiteSpace(resultado?["address"]?["streetName"]?.ToString()))
             {
                 continue;
             }

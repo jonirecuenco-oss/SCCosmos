@@ -4404,49 +4404,65 @@ namespace SCCosmos
             MapaWebBrowser.Visibility = Visibility.Collapsed;
         }
 
+        // El mapa de la visita: de esta congregación, sus publicadores (chinchetas), su salón del
+        // Reino (cuadrado «SR») y sus territorios (borde continuo). En dos capas que se activan en
+        // el mapa (desactivadas al abrirlo): los territorios (borde discontinuo) y los salones de las
+        // demás congregaciones, y sus publicadores (círculos). Nada se distingue solo por el color.
+        // El navegador es el de Internet Explorer: JavaScript sin sintaxis moderna.
         private void DibujarMapa(List<Persona> personas)
         {
+            static string Num(double v) => v.ToString(CultureInfo.InvariantCulture);
+            static bool ConCoordenadas(double lat, double lon) => lat != 0 && lat != 999 && lon != 0 && lon != 999;
+            string Html(string? texto) => EscapeJsString(System.Net.WebUtility.HtmlEncode(texto ?? ""));
+            string PopupTerritorio(string nombre, string descripcion) =>
+                $"'<div style=\\'max-height:250px; overflow-y:auto; font-family:Segoe UI;\\'><h3 style=\\'margin-top:0px; margin-bottom:5px; color:#1e1e1e;\\'>{EscapeJsString(nombre)}</h3>{EscapeJsString((descripcion ?? "").Replace("\n", "<br>"))}</div>'";
+
             var sb = new System.Text.StringBuilder();
-            var personasConCoords = personas.Where(p => p.Latitud != 0 && p.Latitud != 999 && p.Longitud != 0 && p.Longitud != 999).ToList();
 
-            foreach (var p in personasConCoords)
+            foreach (var p in personas.Where(p => ConCoordenadas(p.Latitud, p.Longitud)))
             {
-                string nombreLimpio = EscapeJsString(p.Nombre);
-                string dirLimpia = EscapeJsString(p.Direccion ?? "");
-                sb.AppendLine($"var m = L.marker([{p.Latitud.ToString(CultureInfo.InvariantCulture)}, {p.Longitud.ToString(CultureInfo.InvariantCulture)}]).addTo(map).bindPopup('<b>{nombreLimpio}</b><br>{dirLimpia}');");
-                sb.AppendLine("markers.push(m);");
+                sb.AppendLine($"markers.push(L.marker([{Num(p.Latitud)}, {Num(p.Longitud)}]).addTo(map).bindPopup('<b>{Html(p.Nombre)}</b><br>{Html(p.Direccion)}'));");
             }
 
-            var congre = DatabaseHelper.ObtenerCongregaciones().FirstOrDefault(c => c.Codigo == _congreCodigo);
-            if (congre != null && congre.Latitud != 0 && congre.Longitud != 0)
-            {
-                string nombreLimpio = EscapeJsString(congre.Nombre);
-                string dirLimpia = EscapeJsString(congre.DireccionSR ?? "");
+            var congregaciones = DatabaseHelper.ObtenerCongregaciones();
+            var congre = congregaciones.FirstOrDefault(c => c.Codigo == _congreCodigo);
 
-                sb.AppendLine($@"
-                    var srIcon = new L.Icon({{
-                      iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-red.png',
-                      shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png',
-                      iconSize: [25, 41],
-                      iconAnchor: [12, 41],
-                      popupAnchor: [1, -34],
-                      shadowSize: [41, 41]
-                    }});
-                    var mSR = L.marker([{congre.Latitud.ToString(CultureInfo.InvariantCulture)}, {congre.Longitud.ToString(CultureInfo.InvariantCulture)}], {{icon: srIcon}}).addTo(map).bindPopup('<b style=\'color:red\'>SALÓN DEL REINO</b><br><b>{nombreLimpio}</b><br>{dirLimpia}');
-                    markers.push(mSR);
-                ");
+            if (congre != null && ConCoordenadas(congre.Latitud, congre.Longitud))
+            {
+                sb.AppendLine($"markers.push(salon({Num(congre.Latitud)}, {Num(congre.Longitud)}, true, '<b>Salón del Reino</b><br><b>{Html(congre.Nombre)}</b><br>{Html(congre.DireccionSR)}').addTo(map));");
             }
 
-            var elementosMapa = DatabaseHelper.ObtenerElementosMapa();
-            var territoriosDeEstaCongre = elementosMapa.Where(e => e.Tipo == "Polygon" &&
-                (e.Nombre.IndexOf(_congreNombre, StringComparison.OrdinalIgnoreCase) >= 0 || _congreNombre.IndexOf(e.Nombre, StringComparison.OrdinalIgnoreCase) >= 0)).ToList();
+            var poligonos = DatabaseHelper.ObtenerElementosMapa().Where(e => e.Tipo == "Polygon").ToList();
+            var deEsta = poligonos.Where(e =>
+                e.Nombre.IndexOf(_congreNombre, StringComparison.OrdinalIgnoreCase) >= 0 || _congreNombre.IndexOf(e.Nombre, StringComparison.OrdinalIgnoreCase) >= 0).ToList();
 
-            foreach (var terr in territoriosDeEstaCongre)
+            foreach (var terr in deEsta)
             {
-                string n = EscapeJsString(terr.Nombre);
-                string desc = EscapeJsString(terr.Descripcion.Replace("\n", "<br>"));
-                sb.AppendLine($"var poly = L.polygon({terr.Coordenadas}, {{color: '#4BA3E3', weight: 2, fillOpacity: 0.15}}).addTo(map).bindPopup('<div style=\\'max-height:250px; overflow-y:auto; font-family:Segoe UI;\\'><h3 style=\\'margin-top:0px; margin-bottom:5px; color:#1e1e1e;\\'>{n}</h3>{desc}</div>');");
-                sb.AppendLine("polygons.push(poly);");
+                sb.AppendLine($"polygons.push(L.polygon({terr.Coordenadas}, {{color: '#4BA3E3', weight: 2, fillOpacity: 0.15}}).addTo(map).bindPopup({PopupTerritorio(terr.Nombre, terr.Descripcion)}));");
+            }
+
+            // Las demás congregaciones: sus territorios y salones, y sus publicadores con ubicación.
+            foreach (var terr in poligonos.Except(deEsta))
+            {
+                sb.AppendLine($"L.polygon({terr.Coordenadas}, {{color: '#E8A33D', weight: 2, dashArray: '6 5', fillOpacity: 0.08}}).bindPopup({PopupTerritorio(terr.Nombre, terr.Descripcion)}).addTo(otrasCongregaciones);");
+            }
+
+            int conUbicacion = 0;
+
+            foreach (var otra in congregaciones.Where(c => c.Codigo != _congreCodigo))
+            {
+                if (ConCoordenadas(otra.Latitud, otra.Longitud))
+                {
+                    sb.AppendLine($"salon({Num(otra.Latitud)}, {Num(otra.Longitud)}, false, '<b>Salón del Reino</b><br><b>{Html(otra.Nombre)}</b><br>{Html(otra.DireccionSR)}').addTo(otrasCongregaciones);");
+                }
+
+                // Los que siguen en esa congregación (sin bajas ni trasladados), con ubicación.
+                foreach (var p in DatabaseHelper.ObtenerPersonasPorCongregacion(otra.Codigo)
+                             .Where(p => string.IsNullOrWhiteSpace(p.FechaEliminacion) && p.TrasladoSiguienteId == 0 && ConCoordenadas(p.Latitud, p.Longitud)))
+                {
+                    conUbicacion++;
+                    sb.AppendLine($"L.circleMarker([{Num(p.Latitud)}, {Num(p.Longitud)}], {{radius: 5, color: '#7A4100', weight: 1, fillColor: '#E8A33D', fillOpacity: 0.9}}).bindPopup('<b>{Html(p.Nombre)}</b><br>{Html(otra.Nombre)}<br>{Html(p.Direccion)}').addTo(otrosPublicadores);");
+                }
             }
 
             string html = $@"
@@ -4456,7 +4472,14 @@ namespace SCCosmos
                 <meta charset='UTF-8'>
                 <link rel='stylesheet' href='https://unpkg.com/leaflet@1.7.1/dist/leaflet.css' />
                 <script src='https://unpkg.com/leaflet@1.7.1/dist/leaflet.js'></script>
-                <style>body{{margin:0;padding:0;overflow:hidden;background:#252526;font-family:Segoe UI, sans-serif;}} #map{{height:100vh;width:100vw;background:#252526;}}</style>
+                <style>
+                    body{{margin:0;padding:0;overflow:hidden;background:#252526;font-family:Segoe UI, sans-serif;}} #map{{height:100vh;width:100vw;background:#252526;}}
+                    .sr{{box-sizing:border-box;text-align:center;line-height:24px;font:bold 12px 'Segoe UI', sans-serif;border-radius:6px;box-shadow:0 1px 4px rgba(0,0,0,.5);}}
+                    .sr-propio{{background:#1E4A6E;color:#fff;border:2px solid #fff;}}
+                    .sr-otro{{background:#fff;color:#7A4100;border:2px dashed #7A4100;}}
+                    .leaflet-control-layers label{{font:13px 'Segoe UI', sans-serif;}}
+                    .leyenda{{background:#fff;padding:6px 9px;border-radius:6px;font:12px 'Segoe UI', sans-serif;line-height:1.6;box-shadow:0 1px 4px rgba(0,0,0,.3);}}
+                </style>
             </head><body>
                 <div id='map'></div>
                 <script>
@@ -4465,8 +4488,30 @@ namespace SCCosmos
                     
                     var markers = [];
                     var polygons = [];
+                    var otrasCongregaciones = L.layerGroup();
+                    var otrosPublicadores = L.layerGroup();
+
+                    // El salón del Reino: un cuadrado con «SR» (el de esta congregación, relleno; el de las demás, con borde discontinuo).
+                    function salon(lat, lon, propio, texto) {{
+                        var icono = L.divIcon({{ className: propio ? 'sr sr-propio' : 'sr sr-otro', html: 'SR', iconSize: [28, 28], iconAnchor: [14, 14], popupAnchor: [0, -12] }});
+                        return L.marker([lat, lon], {{ icon: icono, zIndexOffset: 1000 }}).bindPopup(texto);
+                    }}
                     
-                    {sb.ToString()}
+                    {sb}
+
+                    L.control.layers(null, {{
+                        'Otras congregaciones: territorios y salones': otrasCongregaciones,
+                        'Publicadores de otras congregaciones ({conUbicacion} con ubicación)': otrosPublicadores
+                    }}, {{ collapsed: false }}).addTo(map);
+
+                    var leyenda = L.control({{ position: 'bottomleft' }});
+                    leyenda.onAdd = function () {{
+                        var div = L.DomUtil.create('div', 'leyenda');
+                        div.innerHTML = '<b>Esta congregación:</b> chincheta = publicador · SR relleno = salón del Reino · borde continuo = territorio<br>'
+                            + '<b>Otras:</b> círculo = publicador · SR con borde discontinuo = salón · borde discontinuo = territorio';
+                        return div;
+                    }};
+                    leyenda.addTo(map);
                     
                     var bounds = L.latLngBounds();
                     markers.forEach(function(m) {{ bounds.extend(m.getLatLng()); }});

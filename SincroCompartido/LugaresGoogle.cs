@@ -57,9 +57,24 @@ public static class LugaresGoogle
     };
 
 
-    /// <summary>Si una sugerencia tiene calle, por sus tipos (sin tipos, se da por buena).</summary>
+    /// <summary>Si una sugerencia tiene calle, por sus tipos (sin tipos, no: puede ser un pueblo).</summary>
     public static bool ConCalle(string[] tipos) =>
-        tipos.Length == 0 || tipos.Any(t => TiposConCalle.Contains(t));
+        tipos.Any(t => TiposConCalle.Contains(t));
+
+
+    // El lugar elegido tiene calle si es una dirección, una calle, un cruce o un edificio, o si
+    // una de sus partes es la calle («route»). Un sitio de un pueblo sin calle, no.
+    private static readonly string[] TiposDireccion =
+    {
+        "street_address", "route", "intersection", "premise", "subpremise"
+    };
+
+
+    /// <summary>Si el lugar elegido (sus «types» y «addressComponents») tiene calle.</summary>
+    public static bool LugarConCalle(JsonNode? lugar) =>
+        (lugar?["types"] as JsonArray ?? new JsonArray()).Any(t => TiposDireccion.Contains(t?.ToString()))
+        || (lugar?["addressComponents"] as JsonArray ?? new JsonArray())
+            .Any(c => (c?["types"] as JsonArray ?? new JsonArray()).Any(t => t?.ToString() == "route"));
 
 
     /// <summary>
@@ -137,7 +152,11 @@ public static class LugaresGoogle
     }
 
 
-    /// <summary>Las coordenadas del lugar elegido: «{"lat","lon","direccion"}» (null si Google no contesta bien).</summary>
+    /// <summary>
+    /// Las coordenadas del lugar elegido: «{"lat","lon","direccion"}»; «{"sinCalle":true}» si no
+    /// tiene calle (la página pide otra); null si Google no contesta bien. Los campos pedidos son
+    /// todos de la tarifa básica (Place Details Essentials).
+    /// </summary>
     public static async Task<string?> LugarAsync(
         HttpClient http,
         string clave,
@@ -155,7 +174,7 @@ public static class LugaresGoogle
             UrlLugar + id + "?languageCode=es&regionCode=es&sessionToken=" + Uri.EscapeDataString(sesion));
 
         peticion.Headers.Add("X-Goog-Api-Key", clave);
-        peticion.Headers.Add("X-Goog-FieldMask", "location,formattedAddress");
+        peticion.Headers.Add("X-Goog-FieldMask", "location,formattedAddress,addressComponents,types");
 
         JsonNode? lugar = await PedirAsync(http, peticion, token);
 
@@ -165,6 +184,11 @@ public static class LugaresGoogle
         if (lugar is null || (lat == 0 && lon == 0))
         {
             return null;
+        }
+
+        if (!LugarConCalle(lugar))
+        {
+            return new JsonObject { ["sinCalle"] = true }.ToJsonString();
         }
 
         return new JsonObject

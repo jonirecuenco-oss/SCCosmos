@@ -69,6 +69,7 @@
   /* De dónde vienen las sugerencias («Google Maps», como piden sus normas, o «TomTom»): no se elige. */
   .sugerencias div.atribucion, .sugerencias div.atribucion:hover { cursor: default; background:#fff; text-align: right; padding: 6px 12px; font-family: Roboto, sans-serif; font-weight: 400; font-size: 12px; color: #5e5e5e; white-space: nowrap; }
   .marcado { font-size: 13px; color: var(--ok); margin-top: 4px; }
+  .sin-calle { font-size: 13px; color: var(--error); margin-top: 4px; }
   .barra { position: fixed; left:0; right:0; bottom:0; background: rgba(244,246,249,.97); border-top:1px solid var(--borde); padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); }
   .barra .dentro { max-width: 720px; margin: 0 auto; }
   .barra button { width: 100%; background: var(--acento); color:#fff; border:none; padding: 14px; font-size: 18px; font-weight: 600; }
@@ -292,14 +293,16 @@ window.VISITA = /*VISITA*/null;
   const horaVisita = () => el("input", { type: "time", name: "hora", min: "10:00", max: "20:00" });
 
   // ---- Buscador de lugares: una dirección solo vale si se elige de la lista, y en la lista
-  //      solo salen las que tienen calle (un pueblo solo, no) ----
+  //      solo salen las que tienen calle (un pueblo solo, no); la de Google, además, se
+  //      comprueba al elegirla ----
   function lugar(nombre) {
     const caja = el("div", { className: "busca" });
     const input = texto(nombre, "Dirección");
     const lista = el("div", { className: "sugerencias oculto" });
     const marca = el("div", { className: "marcado oculto", textContent: "✓ Ubicación encontrada" });
+    const sinCalle = el("div", { className: "sin-calle oculto", textContent: "⚠ Esa no tiene calle: elegid una dirección con calle (un pueblo solo no vale)." });
     lista.setAttribute("role", "listbox");
-    caja.append(input, lista, marca);
+    caja.append(input, lista, marca, sinCalle);
 
     // sesion: agrupa lo que se escribe hasta elegir una dirección (Google la cobra como una sola consulta).
     let espera = null, ultima = "", sesion = "";
@@ -307,6 +310,7 @@ window.VISITA = /*VISITA*/null;
     input.addEventListener("input", () => {
       input.dataset.lat = ""; input.dataset.lon = "";
       marca.classList.add("oculto");
+      sinCalle.classList.add("oculto");
       clearTimeout(espera);
       const q = input.value.trim();
       if (q.length < 3) { lista.classList.add("oculto"); return; }
@@ -380,8 +384,9 @@ window.VISITA = /*VISITA*/null;
       input.value = o.texto;
       input.dataset.lat = ""; input.dataset.lon = "";
       marca.classList.add("oculto");
+      sinCalle.classList.add("oculto");
       if (o.google) {
-        // Las coordenadas de la elegida; con esto termina la sesión.
+        // Las coordenadas de la elegida (si tiene calle); con esto termina la sesión.
         const s = sesion || nuevaSesion();
         sesion = "";
         try {
@@ -389,6 +394,7 @@ window.VISITA = /*VISITA*/null;
           if (r.ok && input.value === o.texto) {
             const d = await r.json();
             input.dataset.lat = d.lat || ""; input.dataset.lon = d.lon || "";
+            sinCalle.classList.toggle("oculto", !d.sinCalle);
           }
         } catch (e) { }
       } else {
