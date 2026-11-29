@@ -3116,6 +3116,48 @@ internal static class Program
                 return llega && vuelve;
             });
 
+        await Probar(
+            "36. Contabilidad: la conciliación (columna nueva) viaja, y al cambiar otro dato vuelve con ella",
+            async () =>
+            {
+                const string fila =
+                    "FROM ContabilidadMes WHERE CongreCodigo = 'T36' AND MesReferencia = '2026-09';";
+
+                Escribir(
+                    _dbA,
+                    "INSERT INTO ContabilidadMes (CongreCodigo, MesReferencia, Gastos, Saldo, Conciliacion) VALUES ('T36', '2026-09', 620, 1686.06, 1);");
+
+                bool llega =
+                    await EsperarAsync(
+                        () =>
+                            LeerTexto(
+                                _dbB,
+                                "SELECT Conciliacion " + fila)
+                            == "1",
+                        30);
+
+                Escribir(
+                    _dbB,
+                    "UPDATE ContabilidadMes SET Gastos = 640 WHERE CongreCodigo = 'T36' AND MesReferencia = '2026-09';");
+
+                bool vuelve =
+                    await EsperarAsync(
+                        () =>
+                            LeerTexto(
+                                _dbA,
+                                "SELECT CAST(Gastos AS INTEGER) || ' ' || Conciliacion " + fila)
+                            == "640 1",
+                        30);
+
+                if (!(llega && vuelve))
+                {
+                    Console.WriteLine(
+                        $"      (llega: {llega}; vuelve: {vuelve})");
+                }
+
+                return llega && vuelve;
+            });
+
         servicioD.Detener();
         servicioE.Detener();
 

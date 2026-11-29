@@ -45,6 +45,7 @@ internal static class Programa
             DatosDeContacto();
             ContactosOfficeAntiguo();
             AsistenciaS88();
+            CuentasS30S26();
             PasoDatosDeContacto();
             TiempoHorasPasadas();
             TiempoTercerDia();
@@ -657,6 +658,143 @@ internal static class Programa
                 new AsistenciaWindow.CeldaAsistencia(4, 300, null, null, false)
             }.Select(Celda)),
             "4/310 cambia «nuevo» | 4/310 cambia «antes: 4 reuniones · 300 en total · 75 de promedio» | 4/300 igual «sin cambios» | 5/300 cambia «antes: 4 reuniones · 300 en total · 75 de promedio» | 4/300 igual «no viene en la S-88»");
+    }
+
+    // Las cuentas de la congregación: la S-30 y la conciliación de la S-26, lo que se guarda y la revisión.
+    private static void CuentasS30S26()
+    {
+        static string Cifra(decimal? c) => c?.ToString(CultureInfo.InvariantCulture) ?? "—";
+        static string Informe(ConvertidorCuentas.InformeMes? i) => i is null ? "nada" :
+            $"{i.Mes} ({i.Congregacion ?? "—"}) recibido {Cifra(i.Recibido)} · mant. {Cifra(i.Mantenimiento)} · obra {Cifra(i.ObraMundial)} · resol. {Cifra(i.Resolucion)} · saldo {Cifra(i.Saldo)}";
+        static string Conciliacion(ConvertidorCuentas.ConciliacionMes? c) => c is null ? "nada" :
+            $"{c.Mes} {(c.Cuadra is null ? "¿?" : c.Cuadra.Value ? "cuadra" : "no cuadra")}: {c.Motivo}";
+        static string Lineas(params string[] l) => string.Join("\n", l);
+
+        Ver("S-30: las cifras de la página de las cuentas (el mantenimiento y la obra mundial, de los desembolsos)",
+            Informe(ConvertidorCuentas.DeTextoS30(Lineas(
+                "INFORME MENSUAL DE LAS CUENTAS DE LA CONGREGACIÓN",
+                "Nombre de la congregación: Ejemplo (1234) Mes: junio de 2025",
+                "Fondos al principio del mes 1676,93",
+                "INGRESOS", "RECIBIDO PARA LA CONGREGACIÓN",
+                "Donaciones para la congregación (cajas) 80,00",
+                "Mantenimiento del Salón 0,00",
+                "Total recibido para la congregación 620,00",
+                "OTROS INGRESOS", "Obra mundial 70,00",
+                "DESEMBOLSOS", "GASTOS DE LA CONGREGACIÓN",
+                "Obra mundial (resolución) 300,00",
+                "Comité de mantenimiento 150,00",
+                "Luz 20/02/25 34,71",
+                "Total de gastos de la congregación 484,71",
+                "OTROS DESEMBOLSOS", "Obra mundial 70,00",
+                "Total de desembolsos 554,71",
+                "FONDOS DE LA CONGREGACIÓN DISPONIBLES AL FINAL DEL MES 1.742,22"))),
+            "2025-06 (1234) recibido 620.00 · mant. 150.00 · obra 70.00 · resol. 300.00 · saldo 1742.22");
+
+        Ver("S-30 del otro diseño: referencias entre el rótulo y la cifra, y sin resolución",
+            Informe(ConvertidorCuentas.DeTextoS30(Lineas(
+                "Mes: junio de 2022",
+                "Total recibido para la congregación 765,00",
+                "DESEMBOLSOS", "GASTOS DE LA CONGREGACIÓN",
+                "Total enviado a otras cuentas (f) 280,00",
+                "OTROS DESEMBOLSOS", "Obra mundial (OM) 325,00",
+                "FONDOS DE LA CONGREGACIÓN DISPONIBLES AL FINAL DEL MES ([e] – [g]) 1.766,90"))),
+            "2022-06 (—) recibido 765.00 · mant. — · obra 325.00 · resol. — · saldo 1766.90");
+
+        Ver("S-26: la conciliación (con el total, con la cuenta bancaria, vacía, distinta y del diseño anterior)",
+            string.Join(" | ", new[]
+            {
+                Lineas("CUENTA BANCARIA PARA EL MES QUE TERMINA EL: 31 DE", "CUENTA BANCARIA MAYO DE 2025",
+                    "TOTAL DE FONDOS AL FINAL DEL 1668,71", "MES", "9. Saldo bancario conciliado (reste",
+                    "a la línea 4 las líneas 6 a 8): 1.668,71€", "(La cantidad de la línea 9 debe coincidir con 1668,71 €, la cantidad de"),
+                Lineas("PARA EL MES QUE TERMINA EL: 30 DE JUNIO", "DE 2025", "TOTAL DE FONDOS AL FINAL DEL 950,00", "MES",
+                    "a la línea 4 las líneas 6 a 8): 900,00€", "(La cantidad de la línea 9 debe coincidir con 900,00 €, la cantidad de"),
+                Lineas("PARA EL MES QUE TERMINA EL: 31 DE JULIO", "DE 2025", "TOTAL DE FONDOS AL FINAL DEL 686,06", "MES",
+                    "a la línea 4 las líneas 6 a 8):", "(La cantidad de la línea 9 debe coincidir con 686,06 €, la cantidad de"),
+                Lineas("PARA EL MES QUE TERMINA EL: 31 DE AGOSTO", "DE 2025", "TOTAL DE FONDOS AL FINAL DEL 950,00", "MES",
+                    "a la línea 4 las líneas 6 a 8): 900,00€", "(La cantidad de la línea 9 debe coincidir con 950,00 €, la cantidad de"),
+                Lineas("30/06/2022 Saldo final de la Hoja de cuentas (línea 9) 1.766,90", "Para el mes que termina el: jueves 30 de junio de 2022",
+                    "TOTAL DE FONDOS", "AL FINAL DEL MES 1.766,90")
+            }.Select(t => Conciliacion(ConvertidorCuentas.DeTextoS26(t)))),
+            "2025-05 cuadra: el punto 9 coincide con el total de fondos"
+            + " | 2025-06 cuadra: el punto 9 coincide con la cuenta bancaria (queda efectivo sin ingresar)"
+            + " | 2025-07 no cuadra: el punto 9 está vacío"
+            + " | 2025-08 no cuadra: el punto 9 (900,00 €) no coincide con el total de fondos (950,00 €)"
+            + " | 2022-06 cuadra: el punto 9 coincide con el total de fondos");
+
+        Ver("Cuentas: cantidades escritas a la española",
+            string.Join(" ", new[] { "1.668,71 €", "70", "1.234", "-12,50", "" }.Select(t => Cifra(ConvertidorCuentas.Cifra(t)))),
+            "1668.71 70 1234 -12.50 —");
+
+        string carpeta = Path.Combine(Path.GetTempPath(), "cuentas_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(carpeta);
+        try
+        {
+            // Un PDF con la página de datos de la S-30 y la de la conciliación de la S-26.
+            string pdf = Path.Combine(carpeta, "cuentas.pdf");
+            using (var documento = new iText.Kernel.Pdf.PdfDocument(new iText.Kernel.Pdf.PdfWriter(pdf)))
+            {
+                var letra = iText.Kernel.Font.PdfFontFactory.CreateFont(iText.IO.Font.Constants.StandardFonts.HELVETICA);
+                void Pagina(params string[] lineas)
+                {
+                    var lienzo = new iText.Kernel.Pdf.Canvas.PdfCanvas(documento.AddNewPage(iText.Kernel.Geom.PageSize.A4));
+                    float y = 800;
+                    foreach (string linea in lineas)
+                    {
+                        lienzo.BeginText().SetFontAndSize(letra, 10).MoveText(40, y).ShowText(linea).EndText();
+                        y -= 18;
+                    }
+                }
+                Pagina("INFORME MENSUAL DE LAS CUENTAS DE LA CONGREGACION", "Congregacion: Ejemplo (1234) Mes: mayo de 2025",
+                    "Total recibido para la congregacion 500,00", "DESEMBOLSOS", "Obra mundial (resolucion) 250,00", "Obra mundial 40,00",
+                    "FONDOS DE LA CONGREGACION DISPONIBLES AL FINAL DEL MES 1.200,00");
+                Pagina("PARA EL MES QUE TERMINA EL: 31 DE MAYO DE 2025", "TOTAL DE FONDOS AL FINAL DEL MES 1.200,00",
+                    "a la linea 4 las lineas 6 a 8): 1.200,00", "(La cantidad de la linea 9 debe coincidir con 1.200,00 EUR");
+            }
+            var lectura = ConvertidorCuentas.Leer(pdf);
+            Ver("Cuentas en PDF: cada página por separado (una S-30 y una S-26 en el mismo archivo)",
+                string.Join(" | ", lectura.Informes.Select(Informe).Concat(lectura.Conciliaciones.Select(Conciliacion))) + " | aviso " + (lectura.Aviso ?? "ninguno"),
+                "2025-05 (1234) recibido 500.00 · mant. — · obra 40.00 · resol. 250.00 · saldo 1200.00 | 2025-05 cuadra: el punto 9 coincide con el total de fondos | aviso ninguno");
+        }
+        finally { try { Directory.Delete(carpeta, true); } catch (IOException) { } }
+
+        Exec("INSERT INTO ContabilidadMes (CongreCodigo, MesReferencia, Gastos, SaldoMaximo) VALUES ('C1', '2026-09', 10, 500);");
+        DatabaseHelper.GuardarContabilidad("C1", "2026-09", new DatabaseHelper.ContabilidadMes { Gastos = 620, Saldo = 1686.06, Conciliacion = true });
+        DatabaseHelper.GuardarContabilidad("C1", "2026-10", new DatabaseHelper.ContabilidadMes { Gastos = 680, Conciliacion = false });
+        DatabaseHelper.GuardarContabilidad("C1", "2026-11", new DatabaseHelper.ContabilidadMes { Gastos = 1 });
+        static string Guardada(string mes) => DatabaseHelper.ObtenerContabilidad("C1", mes).Conciliacion switch { true => "sí", false => "no", null => "sin dato" };
+        Ver("Contabilidad: la conciliación se guarda (sí, no o sin dato) y el saldo máximo que había no se toca",
+            $"{Guardada("2026-09")} · {Guardada("2026-10")} · {Guardada("2026-11")} · saldo máximo {Texto("SELECT SaldoMaximo FROM ContabilidadMes WHERE CongreCodigo = 'C1' AND MesReferencia = '2026-09'")}",
+            "sí · no · sin dato · saldo máximo 500");
+
+        // La revisión antes de guardar: lo que no traen los archivos no borra lo que había.
+        static string Cuenta(CuentasWindow.CeldaCuenta c) => $"{c.Nuevo} ({(c.Cambia ? "cambia" : "igual")}; {c.Nota})";
+        Ver("Cuentas revisión: nuevo, distinto, igual y lo que no viene se queda",
+            string.Join(" | ", new[]
+            {
+                new CuentasWindow.CeldaCuenta(0, 620m),
+                new CuentasWindow.CeldaCuenta(600, 620m),
+                new CuentasWindow.CeldaCuenta(620, 620.00m),
+                new CuentasWindow.CeldaCuenta(600, null)
+            }.Select(Cuenta)),
+            "620,00 € (cambia; nuevo) | 620,00 € (cambia; antes: 600,00 €) | 620,00 € (igual; sin cambios) | 600,00 € (igual; no viene)");
+
+        static string Conc(CuentasWindow.CeldaConciliacion c) => $"{c.Nuevo} ({(c.Cambia ? "cambia" : "igual")}; {c.Nota})";
+        var cuadra = new ConvertidorCuentas.ConciliacionMes("2025-05", true, "el punto 9 coincide con el total de fondos");
+        var sinSaber = new ConvertidorCuentas.ConciliacionMes("2025-05", null, "no se encuentra el total de fondos");
+        Ver("Cuentas revisión: la conciliación (la de la S-26 o, si no se puede saber, la que había)",
+            string.Join(" | ", new[]
+            {
+                new CuentasWindow.CeldaConciliacion(null, cuadra),
+                new CuentasWindow.CeldaConciliacion(false, cuadra),
+                new CuentasWindow.CeldaConciliacion(true, cuadra),
+                new CuentasWindow.CeldaConciliacion(true, sinSaber),
+                new CuentasWindow.CeldaConciliacion(false, null)
+            }.Select(Conc)),
+            "☑ cuadra (cambia; el punto 9 coincide con el total de fondos)"
+            + " | ☑ cuadra (cambia; antes: no cuadraba; el punto 9 coincide con el total de fondos)"
+            + " | ☑ cuadra (igual; sin cambios: el punto 9 coincide con el total de fondos)"
+            + " | ☑ cuadra (igual; no se encuentra el total de fondos (se deja como estaba))"
+            + " | ☐ no cuadra (igual; no viene)");
     }
 
     // Un archivo compuesto de Office 97-2003 mínimo: sectores de 512 bytes, la FAT en el 0,

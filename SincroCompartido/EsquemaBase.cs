@@ -122,6 +122,13 @@ public static class EsquemaBase
             "REAL DEFAULT 0",
             RellenarCreditoDesdeNotas);
 
+        // La conciliación de la S-26 del mes (1: cuadra; 0: no cuadra; vacía: sin dato).
+        AnadirSiFalta(
+            conexion,
+            "ContabilidadMes",
+            "Conciliacion",
+            "INTEGER");
+
         // La asistencia a las reuniones (S-88), tabla añadida después del esquema original.
         Ejecutar(
             conexion,

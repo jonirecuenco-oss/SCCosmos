@@ -4247,7 +4247,7 @@ namespace SCCosmos
             {
                 connection.Open();
                 var cmd = connection.CreateCommand();
-                cmd.CommandText = "SELECT Gastos, Mantenimiento, ObraMundial, ObraResolucion, Saldo, COALESCE(SaldoMaximo, 0) FROM ContabilidadMes WHERE CongreCodigo = $codigo AND MesReferencia = $mes;";
+                cmd.CommandText = "SELECT Gastos, Mantenimiento, ObraMundial, ObraResolucion, Saldo, Conciliacion FROM ContabilidadMes WHERE CongreCodigo = $codigo AND MesReferencia = $mes;";
                 cmd.Parameters.AddWithValue("$codigo", congreCodigo);
                 cmd.Parameters.AddWithValue("$mes", mesReferencia);
                 using (var reader = cmd.ExecuteReader())
@@ -4261,7 +4261,7 @@ namespace SCCosmos
                             ObraMundial = reader.IsDBNull(2) ? 0 : reader.GetDouble(2),
                             ObraResolucion = reader.IsDBNull(3) ? 0 : reader.GetDouble(3),
                             Saldo = reader.IsDBNull(4) ? 0 : reader.GetDouble(4),
-                            SaldoMaximo = reader.IsDBNull(5) ? 0 : reader.GetDouble(5)
+                            Conciliacion = reader.IsDBNull(5) ? null : reader.GetInt64(5) != 0
                         };
                     }
                 }
@@ -4281,15 +4281,15 @@ namespace SCCosmos
                 connection.Open();
                 var cmd = connection.CreateCommand();
                 cmd.CommandText = @"
-                    INSERT INTO ContabilidadMes (CongreCodigo, MesReferencia, Gastos, Mantenimiento, ObraMundial, ObraResolucion, Saldo, SaldoMaximo)
-                    VALUES ($codigo, $mes, $g, $m, $om, $or, $s, $smax)
+                    INSERT INTO ContabilidadMes (CongreCodigo, MesReferencia, Gastos, Mantenimiento, ObraMundial, ObraResolucion, Saldo, Conciliacion)
+                    VALUES ($codigo, $mes, $g, $m, $om, $or, $s, $conc)
                     ON CONFLICT(CongreCodigo, MesReferencia) DO UPDATE SET 
                     Gastos = $g,
                     Mantenimiento = $m,
                     ObraMundial = $om,
                     ObraResolucion = $or,
                     Saldo = $s,
-                    SaldoMaximo = $smax;";
+                    Conciliacion = $conc;";
 
                 cmd.Parameters.AddWithValue("$codigo", congreCodigo);
                 cmd.Parameters.AddWithValue("$mes", mesReferencia);
@@ -4298,7 +4298,7 @@ namespace SCCosmos
                 cmd.Parameters.AddWithValue("$om", datos.ObraMundial);
                 cmd.Parameters.AddWithValue("$or", datos.ObraResolucion);
                 cmd.Parameters.AddWithValue("$s", datos.Saldo);
-                cmd.Parameters.AddWithValue("$smax", datos.SaldoMaximo);
+                cmd.Parameters.AddWithValue("$conc", datos.Conciliacion is bool cuadra ? (cuadra ? 1 : 0) : (object)DBNull.Value);
                 cmd.ExecuteNonQuery();
             }
         }
@@ -6034,7 +6034,9 @@ namespace SCCosmos
             public double ObraMundial { get; set; }
             public double ObraResolucion { get; set; }
             public double Saldo { get; set; }
-            public double SaldoMaximo { get; set; }
+
+            /// <summary>La conciliación de la S-26: true, cuadra; false, no; null, sin dato.</summary>
+            public bool? Conciliacion { get; set; }
         }
 
         public class ActividadPrograma

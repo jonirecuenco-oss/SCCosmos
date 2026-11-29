@@ -5514,8 +5514,8 @@ namespace SCCosmos
                     Mantenimiento = FormatearMonedaContabilidad(datosDB.Mantenimiento),
                     ObraMundial = FormatearMonedaContabilidad(datosDB.ObraMundial),
                     ObraResolucion = FormatearMonedaContabilidad(datosDB.ObraResolucion),
-                    SaldoMaximo = FormatearMonedaContabilidad(datosDB.SaldoMaximo),
                     Saldo = FormatearMonedaContabilidad(datosDB.Saldo),
+                    Conciliacion = datosDB.Conciliacion,
                     PublicadoresActivos = CalcularPublicadoresActivosContabilidad(m)
                 });
             }
@@ -5618,23 +5618,75 @@ namespace SCCosmos
                 {
                     fila.NormalizarMonedas();
                     fila.ForzarActualizacionPromedio();
-
-                    var datos = new DatabaseHelper.ContabilidadMes
-                    {
-                        Gastos = ParsearMoneda(fila.Gastos),
-                        Mantenimiento = ParsearMoneda(fila.Mantenimiento),
-                        ObraMundial = ParsearMoneda(fila.ObraMundial),
-                        ObraResolucion = ParsearMoneda(fila.ObraResolucion),
-                        SaldoMaximo = ParsearMoneda(fila.SaldoMaximo),
-                        Saldo = ParsearMoneda(fila.Saldo)
-                    };
-
-                    DatabaseHelper.GuardarContabilidad(
-                        _congreCodigo,
-                        fila.MesReferencia,
-                        datos);
+                    GuardarFilaContabilidad(fila);
                 }
             }), System.Windows.Threading.DispatcherPriority.Background);
+        }
+
+        // La conciliación también se marca o se quita a mano (la de una S-26 escaneada, por ejemplo).
+        private void ChkConciliacion_Click(object sender, RoutedEventArgs e)
+        {
+            if ((sender as FrameworkElement)?.DataContext is FilaContabilidad fila)
+            {
+                GuardarFilaContabilidad(fila);
+            }
+        }
+
+        private void GuardarFilaContabilidad(FilaContabilidad fila)
+        {
+            DatabaseHelper.GuardarContabilidad(
+                _congreCodigo,
+                fila.MesReferencia,
+                new DatabaseHelper.ContabilidadMes
+                {
+                    Gastos = ParsearMoneda(fila.Gastos),
+                    Mantenimiento = ParsearMoneda(fila.Mantenimiento),
+                    ObraMundial = ParsearMoneda(fila.ObraMundial),
+                    ObraResolucion = ParsearMoneda(fila.ObraResolucion),
+                    Saldo = ParsearMoneda(fila.Saldo),
+                    Conciliacion = fila.Conciliacion
+                });
+        }
+
+        // Las S-30 y S-26 de la congregación (se abre donde las dejaron los ancianos para esta
+        // visita, si las subieron): se revisa lo que cambia en cada mes y se guarda.
+        private void BtnSubirCuentas_Click(object sender, RoutedEventArgs e)
+        {
+            if (string.IsNullOrWhiteSpace(_congreCodigo))
+            {
+                return;
+            }
+
+            string carpeta = Path.Combine(
+                ProgramaWebPc.CarpetaArchivos(_congreCodigo, _mesPrograma.ToString("yyyy-MM")),
+                ArchivosProgramaWeb.Carpeta("cuentas") ?? "Cuentas de la congregación");
+
+            var dialogo = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = "S-30 y S-26 de la congregación",
+                Filter = CuentasWindow.FiltroArchivos,
+                Multiselect = true
+            };
+
+            if (Directory.Exists(carpeta))
+            {
+                dialogo.InitialDirectory = carpeta;
+            }
+
+            if (dialogo.ShowDialog(Window.GetWindow(this)) != true)
+            {
+                return;
+            }
+
+            var ventana = new CuentasWindow(_congreCodigo, _congreNombre, dialogo.FileNames)
+            {
+                Owner = Window.GetWindow(this)
+            };
+
+            if (ventana.ShowDialog() == true)
+            {
+                ActualizarUI_MesContabilidad();
+            }
         }
 
         // La asistencia de un año de servicio: de septiembre a agosto.
@@ -7377,7 +7429,6 @@ namespace SCCosmos
             private string _mantenimiento;
             private string _obraMundial;
             private string _obraResolucion;
-            private string _saldoMaximo;
             private string _saldo;
             private int _publicadoresActivos;
 
@@ -7430,18 +7481,6 @@ namespace SCCosmos
                 }
             }
 
-            public string SaldoMaximo
-            {
-                get => _saldoMaximo;
-                set
-                {
-                    if (_saldoMaximo == value) return;
-                    _saldoMaximo = value;
-                    OnPropertyChanged(nameof(SaldoMaximo));
-                    OnPropertyChanged(nameof(SaldoSuperaMaximo));
-                }
-            }
-
             public string Saldo
             {
                 get => _saldo;
@@ -7450,7 +7489,21 @@ namespace SCCosmos
                     if (_saldo == value) return;
                     _saldo = value;
                     OnPropertyChanged(nameof(Saldo));
-                    OnPropertyChanged(nameof(SaldoSuperaMaximo));
+                }
+            }
+
+            /// <summary>La conciliación de la S-26: true, cuadra; false, no; null, sin dato.</summary>
+            public bool? Conciliacion { get; set; }
+
+            /// <summary>Para el check: marcado solo si cuadra (sin dato, sin marcar).</summary>
+            public bool ConciliacionMarcada
+            {
+                get => Conciliacion == true;
+                set
+                {
+                    if (ConciliacionMarcada == value) return;
+                    Conciliacion = value;
+                    OnPropertyChanged(nameof(ConciliacionMarcada));
                 }
             }
 
@@ -7465,11 +7518,6 @@ namespace SCCosmos
                     OnPropertyChanged(nameof(Promedio));
                 }
             }
-
-            public bool SaldoSuperaMaximo =>
-                ParsearMonedaHelper(Saldo)
-                >
-                ParsearMonedaHelper(SaldoMaximo);
 
             public string Promedio
             {
@@ -7502,14 +7550,12 @@ namespace SCCosmos
                 Mantenimiento = FormatearMonedaHelper(ParsearMonedaHelper(Mantenimiento));
                 ObraMundial = FormatearMonedaHelper(ParsearMonedaHelper(ObraMundial));
                 ObraResolucion = FormatearMonedaHelper(ParsearMonedaHelper(ObraResolucion));
-                SaldoMaximo = FormatearMonedaHelper(ParsearMonedaHelper(SaldoMaximo));
                 Saldo = FormatearMonedaHelper(ParsearMonedaHelper(Saldo));
             }
 
             public void ForzarActualizacionPromedio()
             {
                 OnPropertyChanged(nameof(Promedio));
-                OnPropertyChanged(nameof(SaldoSuperaMaximo));
             }
 
             private void OnPropertyChanged(string nombre)

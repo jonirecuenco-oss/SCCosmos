@@ -1369,7 +1369,11 @@
                     <StackPanel Margin="0,16,0,0">
 
                         <Grid Margin="0,0,0,15">
-                            <TextBlock Text="Los cambios se guardan automáticamente al escribir" Foreground="{DynamicResource TextFillColorTertiaryBrush}" FontSize="12" VerticalAlignment="Center" FontStyle="Italic"/>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <ui:Button Content="Subir cuentas…" Icon="{ui:SymbolIcon ArrowUp24}" Appearance="Secondary" Cursor="Hand" Margin="0,0,14,0" Click="BtnSubirCuentas_Click"
+                                           ToolTip="Leer las S-30 y S-26 de la congregación (varias a la vez) y ver qué cambia antes de guardarlas"/>
+                                <TextBlock Text="Los cambios se guardan automáticamente al escribir" Foreground="{DynamicResource TextFillColorTertiaryBrush}" FontSize="12" VerticalAlignment="Center" FontStyle="Italic"/>
+                            </StackPanel>
                             <!-- CINTA DE MES INDIVIDUAL -->
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                                 <TextBlock Text="Año de servicio:" Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="14" VerticalAlignment="Center" Margin="0,0,10,0"/>
@@ -1399,31 +1403,28 @@
                                 <DataGridTextColumn Header="Mantenim." Binding="{Binding Mantenimiento, UpdateSourceTrigger=PropertyChanged}" Width="1.4*"/>
                                 <DataGridTextColumn Header="Obra Mund." Binding="{Binding ObraMundial, UpdateSourceTrigger=PropertyChanged}" Width="1.4*"/>
                                 <DataGridTextColumn Header="Resolución" Binding="{Binding ObraResolucion, UpdateSourceTrigger=PropertyChanged}" Width="1.4*"/>
-                                <DataGridTextColumn Header="Saldo máx." Binding="{Binding SaldoMaximo, UpdateSourceTrigger=PropertyChanged}" Width="1.4*"/>
                                 <DataGridTextColumn Header="Saldo" Binding="{Binding Saldo, UpdateSourceTrigger=PropertyChanged}" Width="1.4*" FontWeight="Bold">
                                     <DataGridTextColumn.ElementStyle>
                                         <Style TargetType="TextBlock">
                                             <Setter Property="Foreground" Value="#55C855"/>
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding SaldoSuperaMaximo}" Value="True">
-                                                    <Setter Property="Foreground" Value="#FF5A5A"/>
-                                                    <Setter Property="FontWeight" Value="Bold"/>
-                                                </DataTrigger>
-                                            </Style.Triggers>
                                         </Style>
                                     </DataGridTextColumn.ElementStyle>
                                     <DataGridTextColumn.EditingElementStyle>
                                         <Style TargetType="TextBox">
                                             <Setter Property="Foreground" Value="#55C855"/>
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding SaldoSuperaMaximo}" Value="True">
-                                                    <Setter Property="Foreground" Value="#FF5A5A"/>
-                                                    <Setter Property="FontWeight" Value="Bold"/>
-                                                </DataTrigger>
-                                            </Style.Triggers>
                                         </Style>
                                     </DataGridTextColumn.EditingElementStyle>
                                 </DataGridTextColumn>
+                                <!-- Marcada si cuadra la conciliación de la S-26 (al subirla o a mano) -->
+                                <DataGridTemplateColumn Header="Conciliación" Width="1.2*">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <CheckBox IsChecked="{Binding ConciliacionMarcada, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                      Cursor="Hand" Click="ChkConciliacion_Click"
+                                                      ToolTip="Marcada si el punto 9 de la conciliación de la S-26 coincide con los fondos al final del mes"/>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
                                 <DataGridTextColumn Header="Promedio" Binding="{Binding Promedio}" IsReadOnly="True" Width="1.5*" Foreground="#FFB900" FontWeight="Bold"/>
                             </DataGrid.Columns>
                         </DataGrid>
