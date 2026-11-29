@@ -3074,6 +3074,48 @@ internal static class Program
                     resultado == "900002,900003 900002,900003 900002,900002");
             });
 
+        await Probar(
+            "35. Asistencia (S-88): la tabla nueva viaja entre dispositivos, de ida y de vuelta",
+            async () =>
+            {
+                const string fila =
+                    "FROM AsistenciaReuniones WHERE CongreCodigo = 'T35' AND MesReferencia = '2026-09' AND Tipo = 'EntreSemana';";
+
+                Escribir(
+                    _dbA,
+                    "INSERT INTO AsistenciaReuniones (CongreCodigo, MesReferencia, Tipo, Reuniones, Asistencia) VALUES ('T35', '2026-09', 'EntreSemana', 4, 280);");
+
+                bool llega =
+                    await EsperarAsync(
+                        () =>
+                            LeerTexto(
+                                _dbB,
+                                "SELECT Reuniones || '/' || Asistencia " + fila)
+                            == "4/280",
+                        30);
+
+                Escribir(
+                    _dbB,
+                    "UPDATE AsistenciaReuniones SET Asistencia = 300 WHERE CongreCodigo = 'T35' AND MesReferencia = '2026-09' AND Tipo = 'EntreSemana';");
+
+                bool vuelve =
+                    await EsperarAsync(
+                        () =>
+                            LeerTexto(
+                                _dbA,
+                                "SELECT Asistencia " + fila)
+                            == "300",
+                        30);
+
+                if (!(llega && vuelve))
+                {
+                    Console.WriteLine(
+                        $"      (llega: {llega}; vuelve: {vuelve})");
+                }
+
+                return llega && vuelve;
+            });
+
         servicioD.Detener();
         servicioE.Detener();
 

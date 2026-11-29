@@ -121,7 +121,22 @@ public static class EsquemaBase
             "Credito",
             "REAL DEFAULT 0",
             RellenarCreditoDesdeNotas);
+
+        // La asistencia a las reuniones (S-88), tabla añadida después del esquema original.
+        Ejecutar(
+            conexion,
+            null,
+            TablaAsistencia);
     }
+
+    /// <summary>
+    /// La asistencia a las reuniones (S-88): por congregación, mes («yyyy-MM») y reunión
+    /// («EntreSemana» o «FinDeSemana»), el número de reuniones y la asistencia total (el
+    /// promedio se calcula). La clave es la de los datos, como en ContabilidadMes: el mismo
+    /// mes en dos dispositivos es la misma fila.
+    /// </summary>
+    private const string TablaAsistencia =
+        "CREATE TABLE IF NOT EXISTS AsistenciaReuniones ( CongreCodigo TEXT, MesReferencia TEXT, Tipo TEXT, Reuniones INTEGER, Asistencia INTEGER, PRIMARY KEY(CongreCodigo, MesReferencia, Tipo) )";
 
 
     /// <summary>
@@ -388,6 +403,8 @@ public static class EsquemaBase
         """
         CREATE TABLE IF NOT EXISTS AlertasLeidas ( Clave TEXT PRIMARY KEY )
         """,
+
+        TablaAsistencia,
 
         """
         CREATE TABLE IF NOT EXISTS Calendario ( Id INTEGER PRIMARY KEY AUTOINCREMENT, FechaMartes TEXT UNIQUE, Actividad TEXT, Congregacion TEXT, Acompanante TEXT )

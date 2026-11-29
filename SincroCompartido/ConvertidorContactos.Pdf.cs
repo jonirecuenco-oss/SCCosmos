@@ -21,8 +21,8 @@ namespace SCCosmos.Sincro;
 public static partial class ConvertidorContactos
 {
     // Una letra o una palabra, ya en horizontal: X de izquierda a derecha; Y, su línea
-    // base (cuanto mayor, más arriba).
-    private sealed class Trozo
+    // base (cuanto mayor, más arriba). También la usa la lectura de la S-88.
+    internal sealed class Trozo
     {
         public string Texto = "";
         public float X0;
@@ -31,7 +31,7 @@ public static partial class ConvertidorContactos
         public float Alto;
     }
 
-    private sealed class EscuchaPdf : IEventListener
+    internal sealed class EscuchaPdf : IEventListener
     {
         public readonly List<Trozo> Letras = new();
 
@@ -315,7 +315,7 @@ public static partial class ConvertidorContactos
     }
 
     // Las letras de una página en líneas (de arriba abajo), cada una con sus palabras.
-    private static List<List<Trozo>> LineasPdf(List<Trozo> letras)
+    internal static List<List<Trozo>> LineasPdf(List<Trozo> letras)
     {
         var lineas = new List<List<Trozo>>();
 
@@ -608,7 +608,7 @@ public static partial class ConvertidorContactos
     private static bool EsPie(List<Trozo> linea) =>
         Regex.IsMatch(Normalizar(string.Join(" ", linea.Select(p => p.Texto))), @"^(pag|pagina)?\s*\d{1,3}(\s*(de)?\s*\d{1,3})?$");
 
-    private static float Mediana(IEnumerable<float> valores)
+    internal static float Mediana(IEnumerable<float> valores)
     {
         List<float> lista = valores.OrderBy(v => v).ToList();
         return lista.Count == 0 ? 10f : lista[lista.Count / 2];

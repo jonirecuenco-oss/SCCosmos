@@ -44,6 +44,7 @@ internal static class Programa
             RegistroS13Excel();
             DatosDeContacto();
             ContactosOfficeAntiguo();
+            AsistenciaS88();
             PasoDatosDeContacto();
             TiempoHorasPasadas();
             TiempoTercerDia();
@@ -545,6 +546,117 @@ internal static class Programa
                 "Nombre|Teléfono / Ana Ruiz Gil| / José Gómez|600 111 222");
         }
         finally { try { Directory.Delete(carpeta, true); } catch (IOException) { } }
+    }
+
+    // La S-88 (asistencia a las reuniones): el formulario, impresa a PDF y lo que se guarda.
+    private static void AsistenciaS88()
+    {
+        static string Lista(IEnumerable<ConvertidorS88.Dato> datos) =>
+            string.Join(" · ", datos.OrderBy(d => d.Mes).ThenBy(d => d.Tipo).Select(d => $"{d.Mes} {d.Tipo} {d.Reuniones}/{d.Asistencia}"));
+
+        Ver("S-88: el año de servicio, escrito de varias formas",
+            string.Join(" ", new[] { "2025", "2.025", "2024-2025", "2024/25", "24-25" }.Select(ConvertidorS88.Anio)),
+            "2025 2025 2025 2025 2025");
+
+        Ver("S-88 formulario: bloques, meses (el 1 es septiembre), año del bloque gemelo, asistencia desde el promedio y miles",
+            Lista(ConvertidorS88.DeCampos(new Dictionary<string, string>
+            {
+                ["Service Year_1"] = "2024", ["Service Year_2"] = "2.025", ["Service Year_3"] = "", ["Service Year_4"] = "2024-2025",
+                ["1-Meeting_1"] = "4", ["1-Attendance_1"] = "260",
+                ["3-Meeting_1"] = "4", ["3-Attendance_1"] = "", ["3-Average_1"] = "69.75",
+                ["2-Meeting_12"] = "4", ["2-Attendance_12"] = "294",
+                ["4-Meeting_5"] = "5", ["4-Attendance_5"] = "1.234"
+            })),
+            "2023-09 EntreSemana 4/260 · 2023-09 FinDeSemana 4/279 · 2025-01 FinDeSemana 5/1234 · 2025-08 EntreSemana 4/294");
+
+        Ver("S-88 formulario: el mismo año en los dos lados, la izquierda es el anterior",
+            Lista(ConvertidorS88.DeCampos(new Dictionary<string, string>
+            {
+                ["Service Year_1"] = "2025", ["Service Year_2"] = "2025",
+                ["1-Meeting_1"] = "4", ["1-Attendance_1"] = "200", ["2-Meeting_1"] = "4", ["2-Attendance_1"] = "210"
+            })),
+            "2023-09 EntreSemana 4/200 · 2024-09 EntreSemana 4/210");
+
+        string carpeta = Path.Combine(Path.GetTempPath(), "s88_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(carpeta);
+        try
+        {
+            // Impresa a PDF, con «Cantidad de reuniones» y el año abreviado tras el mes («septiembre 24»).
+            string pdf = Path.Combine(carpeta, "s88.pdf");
+            using (var documento = new iText.Kernel.Pdf.PdfDocument(new iText.Kernel.Pdf.PdfWriter(pdf)))
+            {
+                var lienzo = new iText.Kernel.Pdf.Canvas.PdfCanvas(documento.AddNewPage(iText.Kernel.Geom.PageSize.A4));
+                var letra = iText.Kernel.Font.PdfFontFactory.CreateFont(iText.IO.Font.Constants.StandardFonts.HELVETICA);
+                void Texto(float x, float y, string texto) => lienzo.BeginText().SetFontAndSize(letra, 9).MoveText(x, y).ShowText(texto).EndText();
+                void Parte(float y, string titulo, (string Mes, string[] Izquierda, string[] Derecha)[] filas)
+                {
+                    Texto(24, y, titulo);
+                    Texto(28, y - 24, "Año de servicio");
+                    Texto(304, y - 24, "Año de servicio");
+                    foreach (float x in new[] { 0f, 276f })
+                    {
+                        Texto(106 + x, y - 24, "Cantidad de");
+                        Texto(112 + x, y - 35, "reuniones");
+                        Texto(177 + x, y - 24, "Asistencia");
+                        Texto(189 + x, y - 35, "total");
+                        Texto(238 + x, y - 24, "Promedio de");
+                        Texto(247 + x, y - 49, "semanal");
+                    }
+                    Texto(49, y - 49, "2025");
+                    Texto(326, y - 49, "2026");
+                    float fila = y - 69;
+                    foreach (var (mes, izquierda, derecha) in filas)
+                    {
+                        Texto(24, fila, mes);
+                        Texto(75, fila, "24");
+                        for (int k = 0; k < izquierda.Length; k++) if (izquierda[k].Length > 0) Texto(new[] { 130f, 190f, 255f }[k], fila, izquierda[k]);
+                        Texto(301, fila, mes);
+                        for (int k = 0; k < derecha.Length; k++) if (derecha[k].Length > 0) Texto(new[] { 406f, 467f, 531f }[k], fila, derecha[k]);
+                        fila -= 20;
+                    }
+                }
+                Parte(779, "Reunión de entre semana", new[]
+                {
+                    ("septiembre", new[] { "4", "310", "77,5" }, new[] { "4", "265", "66,3" }),
+                    ("octubre", new[] { "5", "", "73,4" }, Array.Empty<string>())
+                });
+                Parte(446, "Reunión del fin de semana", new[]
+                {
+                    ("septiembre", new[] { "5", "372", "74,4" }, new[] { "4", "287", "71,8" })
+                });
+            }
+            Ver("S-88 impresa a PDF: las dos partes, los dos años, sin el «24» del mes y la asistencia desde el promedio",
+                Lista(ConvertidorS88.Leer(pdf)),
+                "2024-09 EntreSemana 4/310 · 2024-09 FinDeSemana 5/372 · 2024-10 EntreSemana 5/367 · 2025-09 EntreSemana 4/265 · 2025-09 FinDeSemana 4/287");
+        }
+        finally { try { Directory.Delete(carpeta, true); } catch (IOException) { } }
+
+        DatabaseHelper.GuardarAsistencia("A1", new[]
+        {
+            new DatabaseHelper.AsistenciaMes { MesReferencia = "2026-09", Tipo = ConvertidorS88.EntreSemana, Reuniones = 4, Asistencia = 280 },
+            new DatabaseHelper.AsistenciaMes { MesReferencia = "2026-10", Tipo = ConvertidorS88.FinDeSemana, Reuniones = 5, Asistencia = 372 }
+        });
+        DatabaseHelper.GuardarAsistencia("A1", new[]
+        {
+            new DatabaseHelper.AsistenciaMes { MesReferencia = "2026-09", Tipo = ConvertidorS88.EntreSemana, Reuniones = 4, Asistencia = 300 },
+            new DatabaseHelper.AsistenciaMes { MesReferencia = "2026-10", Tipo = ConvertidorS88.FinDeSemana }
+        });
+        Ver("Asistencia: se guarda, se cambia y un mes que se vacía se quita",
+            string.Join(" / ", DatabaseHelper.ObtenerAsistencia("A1", "2026-09", "2027-08").Select(a => $"{a.MesReferencia} {a.Tipo} {a.Reuniones}/{a.Asistencia}")),
+            "2026-09 EntreSemana 4/300");
+
+        // La revisión antes de guardar: lo que la S-88 trae vacío no borra lo que había.
+        static string Celda(AsistenciaWindow.CeldaAsistencia c) => $"{c.Reuniones}/{c.Asistencia} {(c.Cambia ? "cambia" : "igual")} «{c.Nota}»";
+        Ver("S-88 revisión: nuevo, distinto, sin cambios, lo vacío no borra y lo que no viene se queda",
+            string.Join(" | ", new[]
+            {
+                new AsistenciaWindow.CeldaAsistencia(null, null, 4, 310, true),
+                new AsistenciaWindow.CeldaAsistencia(4, 300, 4, 310, true),
+                new AsistenciaWindow.CeldaAsistencia(4, 300, 4, 300, true),
+                new AsistenciaWindow.CeldaAsistencia(4, 300, 5, null, true),
+                new AsistenciaWindow.CeldaAsistencia(4, 300, null, null, false)
+            }.Select(Celda)),
+            "4/310 cambia «nuevo» | 4/310 cambia «antes: 4 reuniones · 300 en total · 75 de promedio» | 4/300 igual «sin cambios» | 5/300 cambia «antes: 4 reuniones · 300 en total · 75 de promedio» | 4/300 igual «no viene en la S-88»");
     }
 
     // Un archivo compuesto de Office 97-2003 mínimo: sectores de 512 bytes, la FAT en el 0,

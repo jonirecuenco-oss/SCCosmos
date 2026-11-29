@@ -78,6 +78,7 @@ namespace SCCosmos
         private DateTime _mesNotas;
         private DateTime _mesTerritorios;
         private DateTime _mesContabilidad;
+        private DateTime _mesReuniones;
         private DateTime _mesS303;
 
         private bool _mapaCargado = false;
@@ -272,6 +273,7 @@ namespace SCCosmos
             _mesNotas = mesBase;
             _mesTerritorios = mesBase;
             _mesContabilidad = mesBase;
+            _mesReuniones = mesBase;
             _mesS303 = mesBase;
 
             ActualizarUI_MesMinisterio();
@@ -279,6 +281,7 @@ namespace SCCosmos
             ActualizarUI_MesNotas();
             ActualizarUI_MesTerritorios();
             ActualizarUI_MesContabilidad();
+            ActualizarUI_MesReuniones();
             ActualizarUI_MesS303();
         }
 
@@ -787,6 +790,29 @@ namespace SCCosmos
         {
             _mesContabilidad = _mesContabilidad.AddYears(1);
             ActualizarUI_MesContabilidad();
+        }
+
+        // --- REUNIONES (asistencia, S-88) ---
+        private void ActualizarUI_MesReuniones()
+        {
+            if (TxtAnioReuniones != null)
+            {
+                TxtAnioReuniones.Text = $"Año de servicio {ObtenerAnioServicio(_mesReuniones)}";
+            }
+
+            CargarReunionesList(_mesReuniones);
+        }
+
+        private void BtnAnioAntReuniones_Click(object sender, RoutedEventArgs e)
+        {
+            _mesReuniones = _mesReuniones.AddYears(-1);
+            ActualizarUI_MesReuniones();
+        }
+
+        private void BtnAnioSigReuniones_Click(object sender, RoutedEventArgs e)
+        {
+            _mesReuniones = _mesReuniones.AddYears(1);
+            ActualizarUI_MesReuniones();
         }
 
         // --- S-303 ---
@@ -5611,6 +5637,151 @@ namespace SCCosmos
             }), System.Windows.Threading.DispatcherPriority.Background);
         }
 
+        // La asistencia de un año de servicio: de septiembre a agosto.
+        private void CargarReunionesList(DateTime mesReferencia)
+        {
+            if (string.IsNullOrWhiteSpace(_congreCodigo))
+            {
+                return;
+            }
+
+            DateTime inicio = new DateTime(ObtenerAnioServicio(mesReferencia) - 1, 9, 1);
+            var guardada = DatabaseHelper
+                .ObtenerAsistencia(_congreCodigo, inicio.ToString("yyyy-MM"), inicio.AddMonths(11).ToString("yyyy-MM"))
+                .ToDictionary(a => (a.MesReferencia, a.Tipo));
+
+            string Texto(int? valor) => valor?.ToString(CultureInfo.InvariantCulture) ?? "";
+
+            var filas = new List<FilaReuniones>();
+
+            for (int i = 0; i < 12; i++)
+            {
+                DateTime m = inicio.AddMonths(i);
+                string mes = m.ToString("yyyy-MM");
+                guardada.TryGetValue((mes, ConvertidorS88.EntreSemana), out DatabaseHelper.AsistenciaMes? entreSemana);
+                guardada.TryGetValue((mes, ConvertidorS88.FinDeSemana), out DatabaseHelper.AsistenciaMes? finDeSemana);
+
+                var fila = new FilaReuniones
+                {
+                    MesReferencia = mes,
+                    NombreMesVisual = FormatearMes(m),
+                    ReunionesEntreSemana = Texto(entreSemana?.Reuniones),
+                    AsistenciaEntreSemana = Texto(entreSemana?.Asistencia),
+                    ReunionesFinDeSemana = Texto(finDeSemana?.Reuniones),
+                    AsistenciaFinDeSemana = Texto(finDeSemana?.Asistencia)
+                };
+
+                fila.Guardado = fila.Firma;
+                filas.Add(fila);
+            }
+
+            TablaReuniones.ItemsSource = filas;
+            ActualizarPromedioReuniones();
+        }
+
+        // Como en la S-88: el promedio de los promedios semanales de los meses con datos.
+        private void ActualizarPromedioReuniones()
+        {
+            if (TablaReuniones.ItemsSource is not List<FilaReuniones> filas)
+            {
+                return;
+            }
+
+            string Media(Func<FilaReuniones, double?> promedio)
+            {
+                List<double> valores = filas.Select(promedio).Where(v => v is not null).Select(v => v.Value).ToList();
+                return valores.Count == 0 ? "—" : valores.Average().ToString("0.#", CultureInfo.GetCultureInfo("es-ES"));
+            }
+
+            TxtPromedioReuniones.Text =
+                "Promedio de asistencia mensual: entre semana "
+                + Media(f => FilaReuniones.PromedioDe(f.ReunionesEntreSemana, f.AsistenciaEntreSemana))
+                + " · fin de semana "
+                + Media(f => FilaReuniones.PromedioDe(f.ReunionesFinDeSemana, f.AsistenciaFinDeSemana));
+        }
+
+        private void TablaReuniones_CellEditEnding(object sender, DataGridCellEditEndingEventArgs e)
+        {
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (e.Row.Item is not FilaReuniones fila)
+                {
+                    return;
+                }
+
+                fila.Normalizar();
+                ActualizarPromedioReuniones();
+
+                // Solo si cambió algo (al entrar y salir de una celda no se guarda nada).
+                if (fila.Firma == fila.Guardado)
+                {
+                    return;
+                }
+
+                DatabaseHelper.GuardarAsistencia(
+                    _congreCodigo,
+                    new[]
+                    {
+                        new DatabaseHelper.AsistenciaMes
+                        {
+                            MesReferencia = fila.MesReferencia,
+                            Tipo = ConvertidorS88.EntreSemana,
+                            Reuniones = FilaReuniones.Numero(fila.ReunionesEntreSemana),
+                            Asistencia = FilaReuniones.Numero(fila.AsistenciaEntreSemana)
+                        },
+                        new DatabaseHelper.AsistenciaMes
+                        {
+                            MesReferencia = fila.MesReferencia,
+                            Tipo = ConvertidorS88.FinDeSemana,
+                            Reuniones = FilaReuniones.Numero(fila.ReunionesFinDeSemana),
+                            Asistencia = FilaReuniones.Numero(fila.AsistenciaFinDeSemana)
+                        }
+                    });
+
+                fila.Guardado = fila.Firma;
+            }), System.Windows.Threading.DispatcherPriority.Background);
+        }
+
+        // La S-88 de la congregación (se abre donde la dejaron los ancianos para esta visita,
+        // si la subieron): se revisa lo que cambia y se guarda.
+        private void BtnSubirS88_Click(object sender, RoutedEventArgs e)
+        {
+            if (string.IsNullOrWhiteSpace(_congreCodigo))
+            {
+                return;
+            }
+
+            string carpeta = Path.Combine(
+                ProgramaWebPc.CarpetaArchivos(_congreCodigo, _mesPrograma.ToString("yyyy-MM")),
+                ArchivosProgramaWeb.Carpeta("s88") ?? "S-88");
+
+            var dialogo = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = "S-88 de la congregación",
+                Filter = AsistenciaWindow.FiltroArchivos
+            };
+
+            if (Directory.Exists(carpeta))
+            {
+                dialogo.InitialDirectory = carpeta;
+            }
+
+            if (dialogo.ShowDialog(Window.GetWindow(this)) != true)
+            {
+                return;
+            }
+
+            var ventana = new AsistenciaWindow(_congreCodigo, _congreNombre, dialogo.FileName, null)
+            {
+                Owner = Window.GetWindow(this)
+            };
+
+            if (ventana.ShowDialog() == true)
+            {
+                ActualizarUI_MesReuniones();
+            }
+        }
+
         private double ParsearMoneda(string texto)
         {
             if (string.IsNullOrWhiteSpace(texto))
@@ -7117,6 +7288,85 @@ namespace SCCosmos
                          ActividadDB.Direccion)))
                     ? System.Windows.Visibility.Visible
                     : System.Windows.Visibility.Collapsed;
+        }
+
+        /// <summary>Un mes de la asistencia a las reuniones (S-88), con sus promedios semanales.</summary>
+        public class FilaReuniones : INotifyPropertyChanged
+        {
+            public event PropertyChangedEventHandler PropertyChanged;
+
+            private string _reunionesEntreSemana = "";
+            private string _asistenciaEntreSemana = "";
+            private string _reunionesFinDeSemana = "";
+            private string _asistenciaFinDeSemana = "";
+
+            public string MesReferencia { get; set; } = "";
+
+            public string NombreMesVisual { get; set; } = "";
+
+            /// <summary>Lo último guardado (para no guardar si no cambia nada).</summary>
+            public string Guardado { get; set; } = "";
+
+            public string Firma => $"{ReunionesEntreSemana}|{AsistenciaEntreSemana}|{ReunionesFinDeSemana}|{AsistenciaFinDeSemana}";
+
+            public string ReunionesEntreSemana
+            {
+                get => _reunionesEntreSemana;
+                set { _reunionesEntreSemana = value ?? ""; Avisar(nameof(ReunionesEntreSemana), nameof(PromedioEntreSemana)); }
+            }
+
+            public string AsistenciaEntreSemana
+            {
+                get => _asistenciaEntreSemana;
+                set { _asistenciaEntreSemana = value ?? ""; Avisar(nameof(AsistenciaEntreSemana), nameof(PromedioEntreSemana)); }
+            }
+
+            public string ReunionesFinDeSemana
+            {
+                get => _reunionesFinDeSemana;
+                set { _reunionesFinDeSemana = value ?? ""; Avisar(nameof(ReunionesFinDeSemana), nameof(PromedioFinDeSemana)); }
+            }
+
+            public string AsistenciaFinDeSemana
+            {
+                get => _asistenciaFinDeSemana;
+                set { _asistenciaFinDeSemana = value ?? ""; Avisar(nameof(AsistenciaFinDeSemana), nameof(PromedioFinDeSemana)); }
+            }
+
+            public string PromedioEntreSemana => Texto(PromedioDe(ReunionesEntreSemana, AsistenciaEntreSemana));
+
+            public string PromedioFinDeSemana => Texto(PromedioDe(ReunionesFinDeSemana, AsistenciaFinDeSemana));
+
+            /// <summary>Un número entero (solo sus cifras); null si no hay.</summary>
+            public static int? Numero(string texto)
+            {
+                string cifras = new string((texto ?? "").Where(char.IsDigit).ToArray());
+                return cifras.Length > 0 && cifras.Length <= 6 ? int.Parse(cifras, CultureInfo.InvariantCulture) : null;
+            }
+
+            /// <summary>La asistencia media por reunión; null si falta algo.</summary>
+            public static double? PromedioDe(string reuniones, string asistencia) =>
+                Numero(reuniones) is int n && n > 0 && Numero(asistencia) is int total ? total / (double)n : null;
+
+            private static string Texto(double? promedio) =>
+                promedio?.ToString("0.#", CultureInfo.GetCultureInfo("es-ES")) ?? "";
+
+            /// <summary>Deja solo las cifras de lo escrito.</summary>
+            public void Normalizar()
+            {
+                ReunionesEntreSemana = Numero(ReunionesEntreSemana)?.ToString(CultureInfo.InvariantCulture) ?? "";
+                AsistenciaEntreSemana = Numero(AsistenciaEntreSemana)?.ToString(CultureInfo.InvariantCulture) ?? "";
+                ReunionesFinDeSemana = Numero(ReunionesFinDeSemana)?.ToString(CultureInfo.InvariantCulture) ?? "";
+                AsistenciaFinDeSemana = Numero(AsistenciaFinDeSemana)?.ToString(CultureInfo.InvariantCulture) ?? "";
+            }
+
+            private void Avisar(params string[] propiedades)
+            {
+                foreach (string propiedad in propiedades)
+                {
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propiedad));
+                }
+            }
         }
 
         public class FilaContabilidad : INotifyPropertyChanged

@@ -152,6 +152,37 @@
                     </StackPanel>
                 </Border>
 
+                <!-- ================================================ -->
+                <!-- 4 · ASISTENCIA A LAS REUNIONES (S-88)            -->
+                <!-- ================================================ -->
+                <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="10" Padding="16" Margin="0,14,0,0">
+                    <StackPanel>
+
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                            <Border Background="#4A3A6E" CornerRadius="10" Width="22" Height="22" VerticalAlignment="Center" Margin="0,0,9,0">
+                                <TextBlock Text="4" Foreground="{DynamicResource TextFillColorPrimaryBrush}" FontSize="12" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <TextBlock Text="ASISTENCIA (S-88)" FontWeight="SemiBold" FontSize="15" Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center"/>
+                            <TextBlock Text="· opcional" Foreground="#7E8794" FontSize="13" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                        </StackPanel>
+
+                        <TextBlock Text="La S-88 en PDF: el formulario relleno o impreso a PDF. Al final verás qué meses cambian antes de guardar; también se puede subir y corregir en Visitas › Reuniones."
+                                   Foreground="#7E8794" FontSize="12" Margin="31,0,0,12" TextWrapping="Wrap"/>
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="S-88" Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12.5"/>
+                                <TextBlock x:Name="TxtS88" Text="Opcional. Ningún archivo seleccionado." Foreground="{DynamicResource TextFillColorTertiaryBrush}" Margin="0,3,0,0" FontStyle="Italic" FontSize="12.5" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <ui:Button Grid.Column="1" Content="Examinar" Icon="{ui:SymbolIcon PeopleAudience24}" Cursor="Hand" VerticalAlignment="Center" Click="BtnS88_Click"/>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
             </StackPanel>
         </ScrollViewer>
 

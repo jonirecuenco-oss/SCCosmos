@@ -4303,6 +4303,105 @@ namespace SCCosmos
             }
         }
 
+        /// <summary>La asistencia de un mes a una reunión (S-88); null, sin dato.</summary>
+        public sealed class AsistenciaMes
+        {
+            public string MesReferencia { get; set; } = "";
+
+            /// <summary>«EntreSemana» o «FinDeSemana».</summary>
+            public string Tipo { get; set; } = "";
+
+            public int? Reuniones { get; set; }
+
+            public int? Asistencia { get; set; }
+        }
+
+        /// <summary>La asistencia guardada de la congregación entre esos meses («yyyy-MM», incluidos).</summary>
+        public static List<AsistenciaMes> ObtenerAsistencia(string congreCodigo, string desde, string hasta)
+        {
+            var lista = new List<AsistenciaMes>();
+
+            using (var connection = new SqliteConnection(ConnectionString))
+            {
+                connection.Open();
+                var cmd = connection.CreateCommand();
+                cmd.CommandText = @"
+                    SELECT MesReferencia, Tipo, Reuniones, Asistencia
+                    FROM AsistenciaReuniones
+                    WHERE CongreCodigo = $codigo AND MesReferencia BETWEEN $desde AND $hasta;";
+                cmd.Parameters.AddWithValue("$codigo", congreCodigo);
+                cmd.Parameters.AddWithValue("$desde", desde);
+                cmd.Parameters.AddWithValue("$hasta", hasta);
+
+                using (var reader = cmd.ExecuteReader())
+                {
+                    while (reader.Read())
+                    {
+                        lista.Add(new AsistenciaMes
+                        {
+                            MesReferencia = reader.GetString(0),
+                            Tipo = reader.GetString(1),
+                            Reuniones = reader.IsDBNull(2) ? null : reader.GetInt32(2),
+                            Asistencia = reader.IsDBNull(3) ? null : reader.GetInt32(3)
+                        });
+                    }
+                }
+            }
+
+            return lista;
+        }
+
+        /// <summary>
+        /// Guarda la asistencia de esos meses (en una transacción): lo que no cambia no se
+        /// toca, y un mes sin reuniones ni asistencia se quita.
+        /// </summary>
+        public static void GuardarAsistencia(string congreCodigo, IEnumerable<AsistenciaMes> datos)
+        {
+            List<AsistenciaMes> lista = datos.ToList();
+
+            if (lista.Count == 0)
+            {
+                return;
+            }
+
+            AnotarActividad(
+                "Visitas",
+                "Guardó la asistencia a las reuniones de " + congreCodigo +
+                " (" + string.Join(", ", lista.Select(d => d.MesReferencia).Distinct().OrderBy(m => m)) + ")");
+
+            using (var connection = new SqliteConnection(ConnectionString))
+            {
+                connection.Open();
+
+                using (var transaccion = connection.BeginTransaction())
+                {
+                    foreach (AsistenciaMes dato in lista)
+                    {
+                        var cmd = connection.CreateCommand();
+                        cmd.Transaction = transaccion;
+                        cmd.CommandText = dato.Reuniones is null && dato.Asistencia is null
+                            ? @"DELETE FROM AsistenciaReuniones WHERE CongreCodigo = $codigo AND MesReferencia = $mes AND Tipo = $tipo;"
+                            : @"
+                                INSERT INTO AsistenciaReuniones (CongreCodigo, MesReferencia, Tipo, Reuniones, Asistencia)
+                                VALUES ($codigo, $mes, $tipo, $reuniones, $asistencia)
+                                ON CONFLICT(CongreCodigo, MesReferencia, Tipo) DO UPDATE SET
+                                    Reuniones = excluded.Reuniones,
+                                    Asistencia = excluded.Asistencia
+                                WHERE AsistenciaReuniones.Reuniones IS NOT excluded.Reuniones
+                                   OR AsistenciaReuniones.Asistencia IS NOT excluded.Asistencia;";
+                        cmd.Parameters.AddWithValue("$codigo", congreCodigo);
+                        cmd.Parameters.AddWithValue("$mes", dato.MesReferencia);
+                        cmd.Parameters.AddWithValue("$tipo", dato.Tipo);
+                        cmd.Parameters.AddWithValue("$reuniones", (object)dato.Reuniones ?? DBNull.Value);
+                        cmd.Parameters.AddWithValue("$asistencia", (object)dato.Asistencia ?? DBNull.Value);
+                        cmd.ExecuteNonQuery();
+                    }
+
+                    transaccion.Commit();
+                }
+            }
+        }
+
         #endregion
 
         #region 8. GESTIÓN DE ASAMBLEAS Y PRECURSORES
