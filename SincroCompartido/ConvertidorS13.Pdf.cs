@@ -261,7 +261,8 @@ public static partial class ConvertidorS13
     }
 
 
-    private static List<TerritorioS13> ConvertirPdf(string ruta)
+    // Los territorios del PDF, sin componer los nombres (el número y, aparte, la zona).
+    private static List<TerritorioS13> LeerPdf(string ruta)
     {
         var territorios = new Dictionary<string, TerritorioS13>(
             StringComparer.OrdinalIgnoreCase);
@@ -315,45 +316,88 @@ public static partial class ConvertidorS13
                 continue;
             }
 
-            // El formulario oficial tiene una sola columna «Núm. de
-            // terr.»; si se repite, es un registro por zonas.
-            int cabeceras = palabras.Count(p =>
-                Plano(p.Texto).Trim('.').Equals(
-                    "num",
-                    StringComparison.OrdinalIgnoreCase));
-
-            List<TerritorioS13> dePagina;
-
-            if (cabeceras >= 2)
+            // Una página puede traer varios formularios, uno debajo de otro
+            // (un PDF hecho juntando hojas): cada uno, desde su título.
+            foreach (var formulario in Formularios(palabras))
             {
-                dePagina = LeerPaginaColumnas(palabras);
-            }
-            else
-            {
-                dePagina = LeerPagina(
-                    palabras,
-                    pagina.GetPageSize().GetWidth(),
-                    ref centros);
+                // El formulario oficial tiene una sola columna «Núm. de
+                // terr.»; si se repite, es un registro por zonas.
+                int cabeceras = formulario.Count(p =>
+                    Plano(p.Texto).Trim('.').Equals(
+                        "num",
+                        StringComparison.OrdinalIgnoreCase));
 
-                if (dePagina.Count == 0)
+                List<TerritorioS13> dePagina;
+
+                if (cabeceras >= 2)
                 {
-                    dePagina = LeerPaginaSimple(palabras)
-                        ?? new List<TerritorioS13>();
+                    dePagina = LeerPaginaColumnas(formulario);
                 }
-            }
+                else
+                {
+                    dePagina = LeerPagina(
+                        formulario,
+                        pagina.GetPageSize().GetWidth(),
+                        ref centros);
 
-            foreach (var territorio in dePagina)
-            {
-                Fusionar(territorios, orden, territorio);
+                    if (dePagina.Count == 0)
+                    {
+                        dePagina = LeerPaginaSimple(formulario)
+                            ?? new List<TerritorioS13>();
+                    }
+                }
+
+                foreach (var territorio in dePagina)
+                {
+                    Fusionar(territorios, orden, territorio);
+                }
             }
         }
 
-        return ComponerNombres(territorios, orden);
+        return orden.Select(clave => territorios[clave]).ToList();
     }
 
 
+    /// <summary>
+    /// Las palabras de cada formulario de la página: desde su título («REGISTRO DE
+    /// ASIGNACIÓN DE TERRITORIO») hasta el siguiente. Con un título o ninguno, la página entera.
+    /// </summary>
+    private static List<List<PalabraPdf>> Formularios(List<PalabraPdf> palabras)
+    {
+        // «REGISTRO DE ASIGNACIÓN…» en una palabra o partido en varias de la misma línea.
+        var titulos = palabras
+            .Where(p => Plano(p.Texto).StartsWith("registro")
+                        && (Plano(p.Texto).Contains("asignacion")
+                            || palabras.Any(q => Math.Abs(q.CentroY - p.CentroY) < 4f
+                                                 && Plano(q.Texto).StartsWith("asignacion"))))
+            .Select(p => p.Y0)
+            .OrderBy(y => y)
+            .ToList();
+
+        if (titulos.Count < 2)
+        {
+            return new List<List<PalabraPdf>> { palabras };
+        }
+
+        var formularios = new List<List<PalabraPdf>>();
+
+        for (int i = 0; i < titulos.Count; i++)
+        {
+            float desde = i == 0 ? float.MinValue : titulos[i] - 2f;
+            float hasta = i + 1 < titulos.Count ? titulos[i + 1] - 2f : float.MaxValue;
+
+            formularios.Add(palabras
+                .Where(p => p.CentroY >= desde && p.CentroY < hasta)
+                .ToList());
+        }
+
+        return formularios;
+    }
+
+
+    // «12», «A3», «12b» o, por zonas, «4-1» (zona 4, territorio 1).
     private static readonly Regex NumeroTerritorio =
-        new(@"^[A-Za-z]{0,5}\d{1,4}[A-Za-z]?$");
+        new(@"^[A-Za-z]{0,5}\d{1,4}(?:-\d{1,4})?[A-Za-z]?$");
 
 
     private static List<TerritorioS13> LeerPagina(
@@ -482,7 +526,8 @@ public static partial class ConvertidorS13
 
             foreach (var palabra in banda.OrderBy(p => p.X0))
             {
-                if (palabra.X0 < x1Ultima && EsFecha(palabra.Texto))
+                // El número no es la fecha, aunque lo parezca («4-20», zona 4, territorio 20).
+                if (palabra.X0 < x1Ultima && !ReferenceEquals(palabra, numeros[i]) && EsFecha(palabra.Texto))
                 {
                     ultima = NormalizarFecha(palabra.Texto);
                     break;
@@ -536,10 +581,12 @@ public static partial class ConvertidorS13
                 };
             }
 
-            if (elegido == null)
+            // Sin ninguna asignación este año de servicio también cuenta: el territorio
+            // existe, con su última fecha en que se completó.
+            elegido ??= new TerritorioS13
             {
-                continue;
-            }
+                Nombre = numeros[i].Texto.Trim(),
+            };
 
             elegido.UltimaFechaCompletado = ultima;
             elegido.Area = area;
@@ -724,6 +771,14 @@ public static partial class ConvertidorS13
 
             if (plano.Contains("ano") || plano.Contains("servicio")
                 || plano.Contains("registro"))
+            {
+                continue;
+            }
+
+            // La cabecera de la tabla («Asignado a», «Última fecha»…) no es la zona: el
+            // formulario no la tiene escrita.
+            if (plano.Contains("asignado") || plano.Contains("ultima fecha")
+                || plano.Contains("fecha en que"))
             {
                 continue;
             }

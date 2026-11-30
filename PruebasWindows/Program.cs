@@ -42,6 +42,7 @@ internal static class Programa
             GuardarFicha();
             ActividadInicio();
             RegistroS13Excel();
+            RegistroS13Pdf();
             DatosDeContacto();
             ContactosOfficeAntiguo();
             AsistenciaS88();
@@ -190,6 +191,81 @@ internal static class Programa
         Ver("actividad: media de auxiliares", r.MediaAuxiliares, 2.0);
         Ver("actividad: meses de la media", r.MesesMediaAuxiliares, 2);
         Ver("actividad: mes del año de servicio", ResumenActividadInicio.MesCalendario("Septiembre", "2027"), (DateTime?)septiembre);
+    }
+
+    // S-13 en PDF: dos formularios en la misma página (uno debajo de otro), números por zonas
+    // («4-1»), territorios sin asignar, un número que parece fecha («4-20») y un formulario sin
+    // la zona escrita (la cabecera de la tabla no es la zona).
+    private static void RegistroS13Pdf()
+    {
+        string carpeta = Path.Combine(Path.GetTempPath(), "s13pdf_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(carpeta);
+        try
+        {
+            string pdf = Path.Combine(carpeta, "S-13.pdf");
+            using (var documento = new iText.Kernel.Pdf.PdfDocument(new iText.Kernel.Pdf.PdfWriter(pdf)))
+            {
+                var letra = iText.Kernel.Font.PdfFontFactory.CreateFont(iText.IO.Font.Constants.StandardFonts.HELVETICA);
+                iText.Kernel.Pdf.Canvas.PdfCanvas? lienzo = null;
+                float alto = 0;
+                void Pagina(float altura)
+                {
+                    lienzo = new iText.Kernel.Pdf.Canvas.PdfCanvas(documento.AddNewPage(new iText.Kernel.Geom.PageSize(813, altura)));
+                    alto = altura;
+                }
+                void Texto(float x, float y, string t) => lienzo!.BeginText().SetFontAndSize(letra, 9).MoveText(x, alto - y).ShowText(t).EndText();
+                void Formulario(float arriba, string zona, (string Num, string Ultima, string Nombre, string Asignado, string Completado)[] filas)
+                {
+                    Texto(276, arriba + 95, "REGISTRO DE ASIGNACIÓN DE TERRITORIO");
+                    if (zona.Length > 0) Texto(357, arriba + 118, zona);
+                    Texto(79, arriba + 165, "Año de servicio:");
+                    Texto(224, arriba + 165, "2026-2027");
+                    Texto(124, arriba + 188, "Última fecha");
+                    foreach (float x in new[] { 223f, 359f, 501f, 643f }) Texto(x, arriba + 188, "Asignado a");
+                    Texto(87, arriba + 206, "Núm.");
+                    float y = arriba + 242;
+                    foreach (var f in filas)
+                    {
+                        Texto(89, y, f.Num);
+                        Texto(138, y, f.Ultima);
+                        if (f.Nombre.Length > 0) Texto(232, y - 8, f.Nombre);
+                        if (f.Asignado.Length > 0) Texto(186, y + 11, f.Asignado);
+                        if (f.Completado.Length > 0) Texto(245, y + 11, f.Completado);
+                        y += 40;
+                    }
+                    Texto(79, arriba + 870, "S-13-S 1/22");
+                }
+
+                Pagina(1981);
+                Formulario(0, "PASEO FLUVIAL - AV. PERÚ", new[]
+                {
+                    ("4-1", "5/26", "Ana Ruiz", "29/8/2026", "20/10/2026"),
+                    ("4-2", "4/25", "", "", ""),
+                    ("4-20", "9/25", "Luis Pérez", "2/7/2026", "")
+                });
+                Formulario(938, "LAS MORERAS - LA CAÑADA", new[] { ("10-1", "2/26", "Eva Gil", "29/8/2026", "") });
+                Pagina(1043);
+                Formulario(0, "", new[] { ("AH1", "3/26", "Pablo Mora", "1/9/2026", ""), ("AH2", "2/26", "", "", "") });
+            }
+
+            var deCarpeta = ConvertidorS13.ConvertirCarpeta(carpeta).Territorios;
+            var deArchivo = ConvertidorS13.ConvertirArchivo(pdf);
+            string Datos(string nombre) =>
+                deCarpeta.FirstOrDefault(t => t.Nombre == nombre) is { } t
+                    ? $"{t.AsignadoA}|{t.FechaAsignado}|{t.FechaCompletado}|{t.UltimaFechaCompletado}"
+                    : "no está";
+
+            Ver("S-13 PDF: cada formulario de la página, los números por zonas y los sin asignar; la zona una vez",
+                string.Join(", ", deCarpeta.Select(t => t.Nombre)),
+                "4-1 Paseo Fluvial - Av. Perú, 4-2 Paseo Fluvial - Av. Perú, 4-20 Paseo Fluvial - Av. Perú, 10-1 Las Moreras - La Cañada, AH1, AH2");
+            Ver("S-13 PDF: por archivo, los mismos nombres",
+                string.Join(", ", deArchivo.Select(t => t.Nombre)) == string.Join(", ", deCarpeta.Select(t => t.Nombre)),
+                true);
+            Ver("S-13 PDF: asignado, fechas y última fecha (el número «4-20» no es una fecha; sin asignar, solo la última)",
+                string.Join(" / ", new[] { "4-1 Paseo Fluvial - Av. Perú", "4-2 Paseo Fluvial - Av. Perú", "4-20 Paseo Fluvial - Av. Perú", "10-1 Las Moreras - La Cañada", "AH1", "AH2" }.Select(Datos)),
+                "Ana Ruiz|29/08/2026|20/10/2026|05/2026 / |||04/2025 / Luis Pérez|02/07/2026||09/2025 / Eva Gil|29/08/2026||02/2026 / Pablo Mora|01/09/2026||03/2026 / |||02/2026");
+        }
+        finally { try { Directory.Delete(carpeta, true); } catch (IOException) { } }
     }
 
     // S-13 en Excel con el formulario oficial: dos hojas (años de servicio), lo

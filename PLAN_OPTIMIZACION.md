@@ -593,6 +593,16 @@ Datos medidos: el registro nuevo está completo (39 tablas, 14.321 filas, 0 sin 
   - Visitas › Mapa: el salón del Reino ya salía, pero como otra chincheta (roja) que sin color no se distingue: ahora es un cuadrado «SR». Dos capas en el propio mapa, desactivadas al abrirlo: «Otras congregaciones: territorios y salones» (los polígonos de ElementosMapa de las demás, en naranja con borde discontinuo; sus salones, «SR» con borde discontinuo) y «Publicadores de otras congregaciones» (círculos; sin bajas ni trasladados; solo los ya geolocalizados, 350 de 1.897 en la base, porque se geolocalizan al abrir el mapa de cada congregación); leyenda de las formas. JavaScript sin sintaxis moderna (el control del mapa es el de Internet Explorer).
   - 226/226 comprobaciones (1 nueva: la elegida de Google tiene que tener calle; ajustadas las de sugerencias de Google y TomTom). Mapa comprobado con una base temporal con el esquema y datos inventados (tres congregaciones): su HTML, guardado con la herramienta de capturas (acción «GuardarMapa=»), visto en el navegador con las capas apagadas y encendidas.
 - 29/11/2026 · Publicada la v2.1.97.
+- 30/11/2026 · v2.1.98: el S-13 en PDF (lo pidió el usuario con el de Badajoz - Puente Real, visita 3).
+  - Páginas con varios formularios uno debajo de otro (un PDF hecho juntando hojas): se leían como un registro por zonas en columnas y salían territorios basura («26 en que se Fecha en que…»); ahora cada formulario, desde su título «REGISTRO DE ASIGNACIÓN…», por separado.
+  - Números por zonas con guion («4-1», «11-28»): no se reconocían (zonas enteras sin salir); y el número ya no se toma por la última fecha («4-20» no es abril de 2020).
+  - Territorios sin ninguna asignación en el año: ahora salen, con su última fecha.
+  - La zona salía dos veces («2 Bda. Llera Bda. Llera») al convertir una carpeta (Calendario): el PDF ya venía con el nombre compuesto y ConvertirCarpeta lo componía otra vez; ahora una vez. ConvertirArchivo sigue igual (el PDF compuesto, el Excel tal cual).
+  - Formularios sin la zona escrita: se tomaba la cabecera de la tabla como zona («1 Asignado a Asignado a…»: 1.155 nombres en los S-13 del PC); ahora van sin zona. Partículas tras « - » en mayúscula («Las Moreras - La Cañada»).
+  - El S-13 de Puente Real: de 40 territorios (6 basura) a 264, todos los del PDF (163 asignados, comprobados contra el PDF). Los 96 S-13 del PC, antes y después (copias, solo recuentos; borradas): ningún número perdido ni con menos asignados, 0 nombres basura (antes 1.155); los territorios repetidos por la zona basura se juntan (Azuaga, Trujillo, Mérida-Centro).
+  - Pendiente del usuario: en la base, 157 territorios de Azuaga (97) y Mérida-Centro (60) con «Asignado a…» en el nombre, 48 de ellos repetidos con su nombre limpio (sin tocar); y Bda. Llera, tres hojas con el mismo título (1-9, 1-3, 1-16) que se juntan por número como hojas de continuación.
+  - 229/229 comprobaciones (3 nuevas, con un PDF hecho en la prueba: dos formularios en una página, números con guion, sin asignar, un número que parece fecha y un formulario sin zona).
+- 30/11/2026 · Publicada la v2.1.98.
 
 ### v2.1.3 — 31/10/2026 (Windows; antes = 2.1.2 instalada, dos rondas alternas)
 

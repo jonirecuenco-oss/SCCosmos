@@ -308,7 +308,7 @@ public static partial class ConvertidorS13
 
             try
             {
-                lista = ConvertirArchivo(ruta);
+                lista = LeerArchivo(ruta);
             }
             catch (Exception ex)
             {
@@ -338,12 +338,24 @@ public static partial class ConvertidorS13
             }
         }
 
-        resultado.Territorios = ComponerNombres(territorios, orden);
+        // Los nombres se componen una vez, al final («1 Barcarrota»): si cada archivo ya los
+        // trajera compuestos, la zona saldría dos veces («1 Barcarrota Barcarrota»).
+        resultado.Territorios = ComponerNombres(orden.Select(clave => territorios[clave]));
         return resultado;
     }
 
 
     public static List<TerritorioS13> ConvertirArchivo(string ruta)
+    {
+        // El PDF, con el nombre compuesto («1 Barcarrota»); el Excel, como lo trae.
+        return Path.GetExtension(ruta).Equals(".pdf", StringComparison.OrdinalIgnoreCase)
+            ? ComponerNombres(LeerArchivo(ruta))
+            : LeerArchivo(ruta);
+    }
+
+
+    // Lo que trae un archivo, sin componer los nombres (el número y, aparte, la zona).
+    private static List<TerritorioS13> LeerArchivo(string ruta)
     {
         string extension = Path.GetExtension(ruta).ToLowerInvariant();
 
@@ -354,7 +366,7 @@ public static partial class ConvertidorS13
 
         if (extension == ".pdf")
         {
-            return ConvertirPdf(ruta);
+            return LeerPdf(ruta);
         }
 
         return new List<TerritorioS13>();
@@ -422,15 +434,12 @@ public static partial class ConvertidorS13
     }
 
 
-    private static List<TerritorioS13> ComponerNombres(
-        Dictionary<string, TerritorioS13> territorios,
-        List<string> orden)
+    private static List<TerritorioS13> ComponerNombres(IEnumerable<TerritorioS13> territorios)
     {
         var resultado = new List<TerritorioS13>();
 
-        foreach (string clave in orden)
+        foreach (var t in territorios)
         {
-            var t = territorios[clave];
 
             // Formato: «1 Barcarrota» (número y, si la hay, la zona o la
             // localidad).
@@ -485,7 +494,8 @@ public static partial class ConvertidorS13
 
         for (int i = 0; i < palabras.Length; i++)
         {
-            if (i > 0 && particulas.Contains(palabras[i]))
+            // Las partículas, en minúscula salvo al empezar o tras « - » («Las Moreras - La Cañada»).
+            if (i > 0 && palabras[i - 1] != "-" && particulas.Contains(palabras[i]))
             {
                 continue;
             }
