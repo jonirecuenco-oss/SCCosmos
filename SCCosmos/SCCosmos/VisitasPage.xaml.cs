@@ -5854,8 +5854,9 @@ namespace SCCosmos
 
             var dialogo = new Microsoft.Win32.OpenFileDialog
             {
-                Title = "S-88 de la congregación",
-                Filter = AsistenciaWindow.FiltroArchivos
+                Title = "S-88 de la congregación (una o varias)",
+                Filter = AsistenciaWindow.FiltroArchivos,
+                Multiselect = true
             };
 
             if (Directory.Exists(carpeta))
@@ -5868,7 +5869,7 @@ namespace SCCosmos
                 return;
             }
 
-            var ventana = new AsistenciaWindow(_congreCodigo, _congreNombre, dialogo.FileName, null)
+            var ventana = new AsistenciaWindow(_congreCodigo, _congreNombre, dialogo.FileNames, null)
             {
                 Owner = Window.GetWindow(this)
             };

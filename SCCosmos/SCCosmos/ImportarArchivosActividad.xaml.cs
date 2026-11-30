@@ -15,7 +15,7 @@ namespace SCCosmos
         private string _rutaTerritorios;
         private string _rutaJsonConvertido;
         private string _rutaContactos;
-        private string? _rutaS88;
+        private List<string> _rutasS88 = new();
         private readonly string _mesReferencia;
 
         public ImportarArchivosActividad(string congreCodigo, string congreNombre, bool yaImportado, string mesReferencia = null)
@@ -125,8 +125,8 @@ namespace SCCosmos
             return ventana.ShowDialog() == true;
         }
 
-        // La S-88 que subieron los ancianos para esta visita, si la hay: la más reciente que
-        // trae asistencia (o, si ninguna, por qué no se puede leer la última).
+        // Las S-88 que subieron los ancianos para esta visita, si las hay: todas las que traen
+        // asistencia (en la revisión, si dos traen el mismo mes, gana la más reciente).
         private void BuscarS88Subida()
         {
             try
@@ -143,11 +143,14 @@ namespace SCCosmos
                 var archivos = new System.IO.DirectoryInfo(carpeta).GetFiles()
                     .OrderByDescending(f => f.LastWriteTimeUtc)
                     .ToList();
-                var pdfs = archivos.Where(f => f.Extension.Equals(".pdf", StringComparison.OrdinalIgnoreCase)).ToList();
+                var pdfs = archivos
+                    .Where(f => f.Extension.Equals(".pdf", StringComparison.OrdinalIgnoreCase))
+                    .Select(f => f.FullName)
+                    .ToList();
 
                 if (pdfs.Count > 0)
                 {
-                    ElegirS88((pdfs.FirstOrDefault(f => MesesS88(f.FullName) > 0) ?? pdfs[0]).FullName, "la subieron los ancianos");
+                    ElegirS88(pdfs, true);
                 }
                 else if (archivos.Count > 0)
                 {
@@ -160,65 +163,79 @@ namespace SCCosmos
             }
         }
 
-        // Cuántos meses de asistencia trae (0 si no es una S-88 o no se puede leer).
-        private static int MesesS88(string ruta)
-        {
-            try
-            {
-                return SCCosmos.Sincro.ConvertidorS88.Leer(ruta).Select(d => d.Mes).Distinct().Count();
-            }
-            catch (Exception)
-            {
-                return 0;
-            }
-        }
-
         private void BtnS88_Click(object sender, RoutedEventArgs e)
         {
             OpenFileDialog ofd = new OpenFileDialog
             {
                 Filter = AsistenciaWindow.FiltroArchivos,
-                Title = "Seleccionar la S-88"
+                Title = "Seleccionar la S-88 (una o varias)",
+                Multiselect = true
             };
 
             if (ofd.ShowDialog() == true)
             {
-                ElegirS88(ofd.FileName, null);
+                ElegirS88(ofd.FileNames, false);
             }
         }
 
-        // Se lee ya, para decir cuántos meses trae (o por qué no se puede leer).
-        private void ElegirS88(string ruta, string? origen)
+        // Se leen ya, para decir cuántos meses traen (o por qué no se pueden leer): se quedan las
+        // que traen asistencia.
+        private void ElegirS88(IReadOnlyList<string> rutas, bool deLosAncianos)
         {
-            try
-            {
-                int meses = SCCosmos.Sincro.ConvertidorS88.Leer(ruta).Select(d => d.Mes).Distinct().Count();
+            var validas = new List<string>();
+            var meses = new HashSet<string>(StringComparer.Ordinal);
+            var sinAsistencia = new List<string>();
+            string motivo = "";
 
-                if (meses == 0)
+            foreach (string ruta in rutas)
+            {
+                string nombre = System.IO.Path.GetFileName(ruta);
+
+                try
                 {
-                    throw new System.IO.InvalidDataException("no se encuentra la asistencia: tiene que ser la S-88, el formulario relleno o impreso a PDF.");
-                }
+                    var datos = SCCosmos.Sincro.ConvertidorS88.Leer(ruta);
 
-                _rutaS88 = ruta;
-                TxtS88.Text = System.IO.Path.GetFileName(ruta)
-                    + (origen is null ? "" : $" ({origen})")
-                    + $" · {meses} {(meses == 1 ? "mes" : "meses")} con asistencia";
-                TxtS88.Foreground = System.Windows.Media.Brushes.LightGreen;
-                TxtS88.FontStyle = FontStyles.Normal;
+                    if (datos.Count == 0)
+                    {
+                        sinAsistencia.Add(nombre);
+                        motivo = "no se encuentra la asistencia: tiene que ser la S-88, el formulario relleno o impreso a PDF.";
+                        continue;
+                    }
+
+                    validas.Add(ruta);
+                    meses.UnionWith(datos.Select(d => d.Mes));
+                }
+                catch (Exception ex)
+                {
+                    sinAsistencia.Add(nombre);
+                    motivo = ex.Message;
+                }
             }
-            catch (Exception ex)
+
+            _rutasS88 = validas;
+
+            if (validas.Count == 0)
             {
-                _rutaS88 = null;
-                TxtS88.Text = $"{System.IO.Path.GetFileName(ruta)}: {ex.Message}";
+                TxtS88.Text = sinAsistencia.Count == 1
+                    ? $"{sinAsistencia[0]}: {motivo}"
+                    : $"Ninguna trae asistencia ({string.Join(", ", sinAsistencia)}): tiene que ser la S-88, el formulario relleno o impreso a PDF.";
                 TxtS88.Foreground = (System.Windows.Media.Brush)FindResource("TextFillColorTertiaryBrush");
                 TxtS88.FontStyle = FontStyles.Italic;
+                return;
             }
+
+            TxtS88.Text = (validas.Count == 1 ? System.IO.Path.GetFileName(validas[0]) : $"{validas.Count} archivos")
+                + (deLosAncianos ? (validas.Count == 1 ? " (la subieron los ancianos)" : " (las subieron los ancianos)") : "")
+                + $" · {meses.Count} {(meses.Count == 1 ? "mes" : "meses")} con asistencia"
+                + (sinAsistencia.Count > 0 ? $" · sin asistencia: {string.Join(", ", sinAsistencia)}" : "");
+            TxtS88.Foreground = System.Windows.Media.Brushes.LightGreen;
+            TxtS88.FontStyle = FontStyles.Normal;
         }
 
-        // El último paso: la asistencia de la S-88 (qué meses cambian).
+        // El último paso: la asistencia de las S-88 (qué meses cambian).
         private bool AbrirAsistencia(string? paso)
         {
-            var ventana = new AsistenciaWindow(_congreCodigo, _congreNombre, _rutaS88!, paso)
+            var ventana = new AsistenciaWindow(_congreCodigo, _congreNombre, _rutasS88, paso)
             {
                 Owner = Window.GetWindow(this)
             };
@@ -463,11 +480,11 @@ namespace SCCosmos
             {
                 // Solo los datos de contacto o la S-88: no es una importación de actividad
                 // (la semana no se marca como importada).
-                if (!string.IsNullOrEmpty(_rutaContactos) || !string.IsNullOrEmpty(_rutaS88))
+                if (!string.IsNullOrEmpty(_rutaContactos) || _rutasS88.Count > 0)
                 {
                     bool guardado = !string.IsNullOrEmpty(_rutaContactos) && AbrirContactos(false);
 
-                    if (!string.IsNullOrEmpty(_rutaS88))
+                    if (_rutasS88.Count > 0)
                     {
                         guardado = AbrirAsistencia(null) || guardado;
                     }
@@ -514,7 +531,7 @@ namespace SCCosmos
                             AbrirContactos(true);
                         }
 
-                        if (!string.IsNullOrEmpty(_rutaS88))
+                        if (_rutasS88.Count > 0)
                         {
                             AbrirAsistencia(string.IsNullOrEmpty(_rutaContactos) ? "Paso 2" : "Paso 3");
                         }

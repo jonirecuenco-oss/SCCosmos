@@ -166,7 +166,7 @@
                             <TextBlock Text="· opcional" Foreground="#7E8794" FontSize="13" VerticalAlignment="Center" Margin="6,0,0,0"/>
                         </StackPanel>
 
-                        <TextBlock Text="La S-88 en PDF: el formulario relleno o impreso a PDF. Al final verás qué meses cambian antes de guardar; también se puede subir y corregir en Visitas › Reuniones."
+                        <TextBlock Text="Una o varias S-88 en PDF (el formulario relleno o impreso a PDF). Al final verás qué meses cambian antes de guardar; si dos traen el mismo mes, cuenta la más reciente. También se pueden subir y corregir en Visitas › Reuniones."
                                    Foreground="#7E8794" FontSize="12" Margin="31,0,0,12" TextWrapping="Wrap"/>
 
                         <Grid>

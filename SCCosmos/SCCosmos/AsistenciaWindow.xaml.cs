@@ -20,39 +20,93 @@ namespace SCCosmos
         private static readonly CultureInfo Es = CultureInfo.GetCultureInfo("es-ES");
 
         private readonly string _congreCodigo;
-        private readonly string _ruta;
+        private readonly IReadOnlyList<string> _rutas;
         private List<FilaAsistencia> _filas = new();
 
-        public AsistenciaWindow(string congreCodigo, string congreNombre, string ruta, string? paso)
+        public AsistenciaWindow(string congreCodigo, string congreNombre, IReadOnlyList<string> rutas, string? paso)
         {
             InitializeComponent();
             _congreCodigo = congreCodigo;
-            _ruta = ruta;
+            _rutas = rutas;
             TxtTitulo.Text = paso is null ? "Asistencia a las reuniones (S-88)" : $"{paso} · Asistencia a las reuniones (S-88)";
-            TxtSubtitulo.Text = $"{congreNombre} · {System.IO.Path.GetFileName(ruta)}";
+            TxtSubtitulo.Text = rutas.Count == 1
+                ? $"{congreNombre} · {System.IO.Path.GetFileName(rutas[0])}"
+                : $"{congreNombre} · {rutas.Count} archivos";
             Loaded += (_, _) => Cargar();
         }
 
-        /// <summary>Lee la S-88 y la compara con lo guardado (al abrirse).</summary>
+        /// <summary>
+        /// Lo de varias S-88, de la más antigua a la más reciente: si dos traen el mismo mes y
+        /// reunión, lo de la más reciente (y lo que esa no trae, de la otra).
+        /// </summary>
+        public static List<ConvertidorS88.Dato> Juntar(IEnumerable<IReadOnlyList<ConvertidorS88.Dato>> deMasAntiguaAMasReciente)
+        {
+            var porMes = new Dictionary<(string Mes, string Tipo), ConvertidorS88.Dato>();
+            var orden = new List<(string Mes, string Tipo)>();
+
+            foreach (IReadOnlyList<ConvertidorS88.Dato> datos in deMasAntiguaAMasReciente)
+            {
+                foreach (ConvertidorS88.Dato dato in datos)
+                {
+                    if (porMes.TryGetValue((dato.Mes, dato.Tipo), out ConvertidorS88.Dato? anterior))
+                    {
+                        porMes[(dato.Mes, dato.Tipo)] = dato with
+                        {
+                            Reuniones = dato.Reuniones ?? anterior.Reuniones,
+                            Asistencia = dato.Asistencia ?? anterior.Asistencia
+                        };
+                    }
+                    else
+                    {
+                        porMes[(dato.Mes, dato.Tipo)] = dato;
+                        orden.Add((dato.Mes, dato.Tipo));
+                    }
+                }
+            }
+
+            return orden.Select(clave => porMes[clave]).ToList();
+        }
+
+        /// <summary>Lee las S-88 y las compara con lo guardado (al abrirse).</summary>
         public void Cargar()
         {
-            List<ConvertidorS88.Dato> leidos;
+            var lecturas = new List<IReadOnlyList<ConvertidorS88.Dato>>();
+            var problemas = new List<string>();
 
-            try
+            foreach (string ruta in _rutas.OrderBy(System.IO.File.GetLastWriteTimeUtc))
             {
-                leidos = ConvertidorS88.Leer(_ruta);
+                string nombre = System.IO.Path.GetFileName(ruta);
+
+                try
+                {
+                    List<ConvertidorS88.Dato> datos = ConvertidorS88.Leer(ruta);
+
+                    if (datos.Count == 0)
+                    {
+                        problemas.Add($"{nombre}: no se encuentra la asistencia");
+                    }
+                    else
+                    {
+                        lecturas.Add(datos);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    problemas.Add($"{nombre}: no se pudo leer ({ex.Message})");
+                }
             }
-            catch (Exception ex)
-            {
-                MessageBox.Show(this, $"No se pudo leer la S-88:\n{ex.Message}", "Asistencia a las reuniones", MessageBoxButton.OK, MessageBoxImage.Warning);
-                Close();
-                return;
-            }
+
+            TxtProblemas.Text = problemas.Count == 0 ? "" : "No se han podido usar: " + string.Join(" · ", problemas);
+            TxtProblemas.Visibility = problemas.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+
+            List<ConvertidorS88.Dato> leidos = Juntar(lecturas);
 
             if (leidos.Count == 0)
             {
                 MessageBox.Show(this,
-                    "No se encuentra la asistencia en este PDF. Tiene que ser la S-88: el formulario relleno o impreso a PDF (si está escaneada, se puede escribir a mano en Visitas › Reuniones).",
+                    (_rutas.Count == 1 ? "No se encuentra la asistencia en este PDF." : "No se encuentra la asistencia en estos archivos.")
+                    + " Tiene que ser la S-88: el formulario relleno o impreso a PDF (si está escaneada, se puede escribir a mano en Visitas › Reuniones).\n\n"
+                    + string.Join("\n", problemas),
                     "Asistencia a las reuniones", MessageBoxButton.OK, MessageBoxImage.Warning);
                 Close();
                 return;
@@ -76,7 +130,7 @@ namespace SCCosmos
             GridAsistencia.ItemsSource = _filas;
 
             List<string> anios = _filas.Select(f => f.Anio).Distinct().ToList();
-            string trae = $"La S-88 trae {Meses(_filas.Count)} "
+            string trae = (lecturas.Count == 1 ? "La S-88 trae " : $"Las {lecturas.Count} S-88 traen ") + Meses(_filas.Count) + " "
                 + (anios.Count == 1 ? $"del año de servicio {anios[0]}" : $"de los años de servicio {string.Join(", ", anios.Take(anios.Count - 1))} y {anios[^1]}");
             int cambian = _filas.Count(f => f.Cambia);
             int iguales = _filas.Count - cambian;

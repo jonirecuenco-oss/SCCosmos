@@ -454,7 +454,7 @@
                         <Grid Margin="0,0,0,15">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <ui:Button Content="Subir S-88…" Icon="{ui:SymbolIcon ArrowUp24}" Appearance="Secondary" Cursor="Hand" Margin="0,0,14,0" Click="BtnSubirS88_Click"
-                                           ToolTip="Leer la S-88 (asistencia a las reuniones) y ver qué cambia antes de guardarla"/>
+                                           ToolTip="Leer una o varias S-88 (asistencia a las reuniones) y ver qué cambia antes de guardarlas"/>
                                 <TextBlock Text="Los cambios se guardan automáticamente al escribir" Foreground="{DynamicResource TextFillColorTertiaryBrush}" FontSize="12" VerticalAlignment="Center" FontStyle="Italic"/>
                             </StackPanel>
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">

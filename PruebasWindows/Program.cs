@@ -734,6 +734,22 @@ internal static class Programa
                 new AsistenciaWindow.CeldaAsistencia(4, 300, null, null, false)
             }.Select(Celda)),
             "4/310 cambia «nuevo» | 4/310 cambia «antes: 4 reuniones · 300 en total · 75 de promedio» | 4/300 igual «sin cambios» | 5/300 cambia «antes: 4 reuniones · 300 en total · 75 de promedio» | 4/300 igual «no viene en la S-88»");
+
+        // Varias S-88 a la vez, de la más antigua a la más reciente.
+        var vieja = new List<ConvertidorS88.Dato>
+        {
+            new("2025-09", ConvertidorS88.EntreSemana, 4, 300),
+            new("2025-10", ConvertidorS88.EntreSemana, 5, null)
+        };
+        var nueva = new List<ConvertidorS88.Dato>
+        {
+            new("2025-10", ConvertidorS88.EntreSemana, null, 355),
+            new("2025-09", ConvertidorS88.EntreSemana, 4, 310),
+            new("2025-11", ConvertidorS88.FinDeSemana, 4, 280)
+        };
+        Ver("Varias S-88: el mismo mes, el de la más reciente (y lo que esa no trae, de la otra)",
+            Lista(AsistenciaWindow.Juntar(new[] { vieja, nueva })),
+            "2025-09 EntreSemana 4/310 · 2025-10 EntreSemana 5/355 · 2025-11 FinDeSemana 4/280");
     }
 
     // Las cuentas de la congregación: la S-30 y la conciliación de la S-26, lo que se guarda y la revisión.
