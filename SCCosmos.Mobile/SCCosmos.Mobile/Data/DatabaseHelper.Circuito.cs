@@ -426,6 +426,89 @@ public static partial class DatabaseHelper
     }
 
 
+    /// <summary>
+    /// Si es la congregación de contacto (el formulario de los ancianos pide las cuentas del
+    /// Comité de Mantenimiento) y si es la coordinadora de idioma (pide la S-28).
+    /// </summary>
+    public static (bool Contacto, bool CoordinadoraIdioma)
+        ObtenerTiposCongregacionMobile(
+            string codigo)
+    {
+        try
+        {
+            using var connection =
+                new SqliteConnection(
+                    ConnectionString);
+
+            connection.Open();
+
+            using var cmd =
+                connection.CreateCommand();
+
+            cmd.CommandText =
+                "SELECT COALESCE(CongregacionContacto, 0), COALESCE(CoordinadoraIdioma, 0) FROM Congregaciones WHERE Codigo = $codigo LIMIT 1;";
+
+            cmd.Parameters.AddWithValue(
+                "$codigo",
+                codigo ?? "");
+
+            using var reader =
+                cmd.ExecuteReader();
+
+            if (reader.Read())
+            {
+                return (
+                    reader.GetInt64(0) != 0,
+                    reader.GetInt64(1) != 0);
+            }
+        }
+        catch
+        {
+        }
+
+        return (false, false);
+    }
+
+
+    public static void GuardarTiposCongregacionMobile(
+        string codigo,
+        bool contacto,
+        bool coordinadoraIdioma)
+    {
+        try
+        {
+            using var connection =
+                new SqliteConnection(
+                    ConnectionString);
+
+            connection.Open();
+
+            using var cmd =
+                connection.CreateCommand();
+
+            cmd.CommandText =
+                "UPDATE Congregaciones SET CongregacionContacto = $contacto, CoordinadoraIdioma = $idioma WHERE Codigo = $codigo;";
+
+            cmd.Parameters.AddWithValue(
+                "$contacto",
+                contacto ? 1 : 0);
+
+            cmd.Parameters.AddWithValue(
+                "$idioma",
+                coordinadoraIdioma ? 1 : 0);
+
+            cmd.Parameters.AddWithValue(
+                "$codigo",
+                codigo ?? "");
+
+            cmd.ExecuteNonQuery();
+        }
+        catch
+        {
+        }
+    }
+
+
     private static void AsegurarColumnasExtraCongregacionMobile(
         SqliteConnection connection)
     {

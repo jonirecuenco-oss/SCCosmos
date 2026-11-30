@@ -33,7 +33,8 @@ namespace SCCosmos.Sincro;
 //                      "sc":     [ { "nombre", "faceta", "leccion", "notas" } ],
 //                      "esposa": [ ... ] } ],
 //   "pastoreo":    [ { "nombre", "dia", "hora", "direccion", "lat", "lon", "descripcion" } ],
-//   "asuntos":     [ "..." ]
+//   "asuntos":     [ { "texto", "propone" } ],   (antes, solo el texto: [ "..." ])
+//   "fisico":      [ "cuentas", "mantenimiento", "territorios" ]   (los llevarán en papel)
 // }
 // Los archivos (S-61, S-21, S-88…) no van aquí: se suben aparte
 // (ServidorProgramaWeb, ArchivosProgramaWeb).
@@ -348,13 +349,60 @@ public static class ProgramaWeb
         && codigo.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
 
 
+    /// <summary>Quien propone un asunto, si no es uno de los ancianos.</summary>
+    public const string CuerpoDeAncianos = "El cuerpo de ancianos";
+
+    // «lo propone Juan Pérez», «lo propone el cuerpo de ancianos».
+    private static string LoPropone(string quien) =>
+        "lo propone " + (string.Equals(quien, CuerpoDeAncianos, StringComparison.OrdinalIgnoreCase) ? "el cuerpo de ancianos" : quien);
+
+
+    // Lo que se puede llevar en papel en vez de subirlo (el tipo de archivo y su nombre).
+    private static readonly (string Tipo, string Nombre)[] EnPapel =
+    {
+        ("cuentas", "las cuentas de la congregación"),
+        ("mantenimiento", "las cuentas del Comité de Mantenimiento"),
+        ("territorios", "los territorios variados para predicar")
+    };
+
+    /// <summary>
+    /// «Llevarán en físico: las cuentas de la congregación y los territorios variados
+    /// para predicar.» (lo marcado en el formulario); vacío si nada.
+    /// </summary>
+    public static string TextoEnFisico(string? json)
+    {
+        JsonArray? marcados;
+
+        try
+        {
+            marcados = (JsonNode.Parse(json ?? "") as JsonObject)?["fisico"] as JsonArray;
+        }
+        catch
+        {
+            marcados = null;
+        }
+
+        var tipos = (marcados ?? new JsonArray())
+            .Select(n => n is JsonValue v && v.TryGetValue(out string? s) ? s : "")
+            .ToHashSet(StringComparer.Ordinal);
+        var nombres = EnPapel.Where(p => tipos.Contains(p.Tipo)).Select(p => p.Nombre).ToList();
+
+        return nombres.Count == 0
+            ? ""
+            : "Llevarán en físico: " + (nombres.Count == 1
+                ? nombres[0]
+                : string.Join(", ", nombres.Take(nombres.Count - 1)) + " y " + nombres[^1]) + ".";
+    }
+
+
     /// <summary>
     /// Lo enviado, convertido en eventos del programa (como el PDF) y la
-    /// lista de asuntos a tratar. Lo que no sea válido se ignora. En la
-    /// franja del medio día libre no va nadie con el SC ni con su esposa, y
-    /// las comidas solo cuentan los días de <paramref name="diasComida"/>
-    /// (null: todos). Cada salida a predicar programada va para el SC y, si
-    /// está casado, para su esposa, aunque todavía no vaya nadie con ellos.
+    /// lista de asuntos a tratar (con quién lo propone). Lo que no sea válido
+    /// se ignora. En la franja del medio día libre no va nadie con el SC ni
+    /// con su esposa, y las comidas solo cuentan los días de
+    /// <paramref name="diasComida"/> (null: todos). Cada salida a predicar
+    /// programada va para el SC y, si está casado, para su esposa, aunque
+    /// todavía no vaya nadie con ellos.
     /// </summary>
     public static (List<EventoProgramaVisita> Eventos, List<string> Asuntos) AEventos(
         string json,
@@ -569,16 +617,19 @@ public static class ProgramaWeb
             });
         }
 
-        // ---- Asuntos a tratar ----
+        // ---- Asuntos a tratar, con quién lo propone (lo enviado antes, solo el texto) ----
         if (raiz["asuntos"] is JsonArray listaAsuntos)
         {
             foreach (JsonNode? nodo in listaAsuntos.Take(MaxAsuntos))
             {
-                string asunto = Recortar(nodo is JsonValue v && v.TryGetValue(out string? s) ? s : "");
+                string asunto = nodo is JsonObject objeto
+                    ? Texto(objeto, "texto")
+                    : Recortar(nodo is JsonValue v && v.TryGetValue(out string? s) ? s : "");
+                string propone = nodo is JsonObject conQuien ? Texto(conQuien, "propone") : "";
 
                 if (asunto.Length > 0)
                 {
-                    asuntos.Add(asunto);
+                    asuntos.Add(propone.Length == 0 ? asunto : $"{asunto} ({LoPropone(propone)})");
                 }
             }
         }

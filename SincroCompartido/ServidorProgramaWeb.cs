@@ -23,7 +23,8 @@ namespace SCCosmos.Sincro;
 //   GET    /programa/{código}/archivos                 → los archivos ya subidos
 //   PUT    /programa/{código}/archivos/{tipo}/{nombre} → subir un archivo (ArchivosProgramaWeb)
 //   DELETE /programa/{código}/archivos/{tipo}/{nombre} → quitarlo
-//   GET    /programa/{código}/archivos/{tipo}/{nombre}?h=…&f=… → descargarlo desde otro PC
+//   GET    /programa/{código}/archivos/{tipo}/{nombre}         → descargarlo (desde el formulario)
+//   GET    /programa/{código}/archivos/{tipo}/{nombre}?h=…&f=… → descargarlo desde otro PC (firmado)
 //          del usuario (firmado con la clave de sincronización; el enlace solo no basta)
 //   GET    /programa/{código}/estado                   → cuándo lo enviaron (para el móvil)
 //   GET    /programa/{código}/lugares?q=…&s=…          → sugerencias de direcciones (Google Maps o TomTom)
@@ -557,13 +558,17 @@ public sealed class ServidorProgramaWeb : IDisposable
     }
 
 
-    // Un archivo para otro PC del usuario: solo con la firma de la clave de sincronización.
+    // Un archivo subido: desde el formulario, para que los ancianos descarguen lo que han
+    // subido (el código del enlace es el permiso, como para subirlo o quitarlo), o para
+    // otro PC del usuario, con la firma de la clave de sincronización.
     private async Task DescargarAsync(NetworkStream red, string codigo, string tipo, string nombre, string archivo, string ruta, int largo, byte[] sobrante, CancellationTokenSource limite)
     {
         CancellationToken token = limite.Token;
         DateTime ahora = DateTime.UtcNow;
+        bool firmada = Parametro(ruta, "h").Length > 0 || Parametro(ruta, "f").Length > 0;
 
-        if (_fallosDescarga.TryGetValue(codigo, out var fallos)
+        if (firmada
+            && _fallosDescarga.TryGetValue(codigo, out var fallos)
             && fallos.Fallos >= MaxFallosDescarga
             && ahora - fallos.Desde < VentanaFallosDescarga)
         {
@@ -571,7 +576,7 @@ public sealed class ServidorProgramaWeb : IDisposable
             return;
         }
 
-        if (!ArchivosProgramaWeb.DescargaValida(ClaveDescarga?.Invoke(), codigo, tipo, nombre, Parametro(ruta, "h"), Parametro(ruta, "f"), DateTimeOffset.UtcNow))
+        if (firmada && !ArchivosProgramaWeb.DescargaValida(ClaveDescarga?.Invoke(), codigo, tipo, nombre, Parametro(ruta, "h"), Parametro(ruta, "f"), DateTimeOffset.UtcNow))
         {
             _fallosDescarga.AddOrUpdate(
                 codigo,
@@ -597,6 +602,7 @@ public sealed class ServidorProgramaWeb : IDisposable
             "HTTP/1.1 200 OK\r\n" +
             "Content-Type: application/octet-stream\r\n" +
             $"Content-Length: {lectura.Length}\r\n" +
+            $"Content-Disposition: attachment; filename*=UTF-8''{Uri.EscapeDataString(nombre)}\r\n" +
             "Cache-Control: no-store\r\n" +
             "X-Content-Type-Options: nosniff\r\n" +
             "Connection: close\r\n\r\n";

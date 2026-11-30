@@ -46,6 +46,8 @@ namespace SCCosmos
             TxtIdZoom.Text = extrasCongregacion.IdZoom;
             TxtClaveZoom.Text = extrasCongregacion.ClaveZoom;
             TxtEmailAV.Text = extrasCongregacion.EmailAV;
+            ChkContacto.IsChecked = congre.CongregacionContacto;
+            ChkCoordinadoraIdioma.IsChecked = congre.CoordinadoraIdioma;
             TxtHoraEntreSemana.Text = congre.HoraEntreSemana;
             TxtHoraFinSemana.Text = congre.HoraFinSemana;
 
@@ -100,6 +102,8 @@ namespace SCCosmos
             CongregacionResult.IdZoom = TxtIdZoom.Text.Trim();
             CongregacionResult.ClaveZoom = TxtClaveZoom.Text.Trim();
             CongregacionResult.EmailAV = TxtEmailAV.Text.Trim();
+            CongregacionResult.CongregacionContacto = ChkContacto.IsChecked == true;
+            CongregacionResult.CoordinadoraIdioma = ChkCoordinadoraIdioma.IsChecked == true;
             CongregacionResult.HoraEntreSemana = TxtHoraEntreSemana.Text.Trim();
             CongregacionResult.HoraFinSemana = TxtHoraFinSemana.Text.Trim();
 

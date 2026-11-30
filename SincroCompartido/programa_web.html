@@ -89,6 +89,11 @@
   .archivo-lista .estado { color: var(--suave); font-size: 13px; white-space: nowrap; }
   .archivo-lista li.ok .estado { color: var(--ok); }
   .archivo-lista li.error .estado { color: var(--error); }
+  /* Ya subido: el nombre es un enlace para descargarlo (subrayado, no solo de color). */
+  .archivo-lista a.nombre { color: var(--acento); text-decoration: underline; }
+  /* «Las llevaré en físico»: con la casilla marcada no hace falta subirlas. */
+  .fisico { display:flex; align-items:center; gap: 8px; margin-top: 10px; font-size: 15px; cursor: pointer; }
+  .fisico input { width: 20px; height: 20px; padding: 0; margin: 0; flex: none; accent-color: var(--acento); }
   .grupo-s21 { border-top: 1px dashed var(--borde); margin-top: 10px; padding-top: 8px; }
   /* Archivos: el botón «Subir archivos» a la derecha del nombre del tipo (o del grupo). */
   .cab > h3 { min-width: 0; }
@@ -601,17 +606,37 @@ window.VISITA = /*VISITA*/null;
 
   // ---- 5. Asuntos a tratar ----
   const asuntos = $("#asuntos"), masAsunto = $("#mas-asunto");
+  // Quién propone cada asunto: uno de los ancianos (los que tiene SCCosmos) o el cuerpo de
+  // ancianos. Si no tuviera ninguno, se escribe.
+  const CUERPO = "El cuerpo de ancianos";
+  function selectorPropone(valor) {
+    const ancianos = ACOMPANANTES.filter(a => a.cargo === "Anciano").map(a => a.nombre);
+    if (!ancianos.length) {
+      const t = texto("propone", "Anciano que lo propone o «" + CUERPO + "»");
+      t.value = valor || "";
+      return t;
+    }
+    // Lo ya elegido, aunque ya no esté en la lista.
+    if (valor && valor !== CUERPO && !ancianos.includes(valor)) ancianos.push(valor);
+    const s = el("select", { name: "propone" }, el("option", { value: "", textContent: "Elegir quién lo propone" }));
+    ancianos.forEach(n => s.append(el("option", { value: n, textContent: n })));
+    s.append(el("option", { value: CUERPO, textContent: CUERPO }));
+    s.value = valor || "";
+    return s;
+  }
   function nuevoAsunto(valor) {
     if (asuntos.children.length >= 10) return;
+    // Lo guardado antes de pedir quién lo propone es solo el texto.
+    const a = typeof valor === "string" ? { texto: valor } : (valor || {});
     const b = el("div", { className: "bloque" });
     const t = el("textarea", { name: "asunto", placeholder: "Describid el asunto" });
-    t.value = valor || "";
+    t.value = a.texto || "";
     if (asuntos.children.length >= 1) {
       const quitar = el("button", { type: "button", className: "quitar", textContent: "Quitar" });
       quitar.addEventListener("click", () => { b.remove(); masAsunto.classList.remove("oculto"); cambio(); });
       b.append(el("div", { className: "cab" }, el("span"), quitar));
     }
-    b.append(t);
+    b.append(t, campo("Lo propone", selectorPropone(a.propone || "")));
     asuntos.append(b);
     masAsunto.classList.toggle("oculto", asuntos.children.length >= 10);
   }
@@ -619,21 +644,27 @@ window.VISITA = /*VISITA*/null;
 
   // ---- 6. Archivos: se suben al momento a la carpeta de la visita, en el PC ----
   const MAX_ARCHIVO = 50 * 1024 * 1024;
-  // Por quién los prepara. Todos son obligatorios menos los marcados como opcionales.
+  // Por quién los prepara. Todos son obligatorios menos los marcados como opcionales y los
+  // que se llevarán en papel («fisico», con su casilla marcada). Los de «si» solo salen si la
+  // congregación lo es (Circuito en SCCosmos): las cuentas del Comité de Mantenimiento, la
+  // de contacto; la S-28, la coordinadora de idioma.
   const ARCHIVOS = [
     { cargo: "Coordinador", tipo: "s61", titulo: "Información necesaria para la visita (S-61)" },
     { cargo: "Coordinador", tipo: "grupos", titulo: "Grupos de predicación" },
     { cargo: "Coordinador", tipo: "otros", titulo: "Otros archivos", opcional: true },
     { cargo: "Secretario", tipo: "s21", titulo: "Registro de publicador de la congregación (S-21)" },
     { cargo: "Secretario", tipo: "s88", titulo: "Registro de asistencia a las reuniones de congregación (S-88)" },
-    { cargo: "Secretario", tipo: "cuentas", titulo: "Cuentas de la congregación" },
-    { cargo: "Secretario", tipo: "mantenimiento", titulo: "Cuentas del Comité de Mantenimiento del Salón del Reino", opcional: true },
+    { cargo: "Secretario", tipo: "cuentas", titulo: "Cuentas de la congregación", fisico: "Las llevaré en físico" },
+    { cargo: "Secretario", tipo: "mantenimiento", titulo: "Cuentas del Comité de Mantenimiento del Salón del Reino", si: "contacto", fisico: "Las llevaré en físico" },
     { cargo: "Secretario", tipo: "contactos", titulo: "Datos de contacto de todos los publicadores" },
     { cargo: "Superintendente de servicio", tipo: "s13", titulo: "Registro de asignación de territorio (S-13)" },
-    { cargo: "Superintendente de servicio", tipo: "s28", titulo: "Movimiento mensual de publicaciones (S-28)", opcional: true },
-    { cargo: "Superintendente de servicio", tipo: "territorios", titulo: "Territorios variados para predicar durante la semana de la visita" },
-    { cargo: "Superintendente de servicio", tipo: "exhibidores", titulo: "Predicación pública con exhibidores" }
-  ];
+    { cargo: "Superintendente de servicio", tipo: "s28", titulo: "Movimiento mensual de publicaciones (S-28)", si: "coordinadoraIdioma" },
+    { cargo: "Superintendente de servicio", tipo: "territorios", titulo: "Territorios variados para predicar durante la semana de la visita", fisico: "Los llevaré en físico" },
+    { cargo: "Superintendente de servicio", tipo: "exhibidores", titulo: "Predicación pública con exhibidores",
+      explicacion: ["Como indica el S-61, ", "una lista de los lugares y horarios de predicación pública, con los nombres de los participantes aprobados", "."] }
+  ].filter(a => !a.si || V[a.si]);
+  // Las casillas «Las llevaré en físico», por tipo.
+  const fisicos = {};
   const listas = {};
   let gruposS21 = null, masGrupo = null;
   const tamanoTexto = b => b >= 1048576 ? (b / 1048576).toFixed(1).replace(".", ",") + " MB" : Math.max(1, Math.round(b / 1024)) + " KB";
@@ -709,9 +740,15 @@ window.VISITA = /*VISITA*/null;
       } catch (e) { }
     });
     li.append(el("span", { className: "nombre", textContent: nombre }), el("span", { className: "estado", textContent: texto }), quitar);
-    if (estado === "ok") li.dataset.nombre = nombre;
+    if (estado === "ok") enlazar(li, tipo, nombre);
     ul.append(li);
     return li;
+  }
+
+  // Ya subido: su nombre pasa a ser un enlace para descargarlo.
+  function enlazar(li, tipo, nombre) {
+    li.dataset.nombre = nombre;
+    li.querySelector(".nombre").replaceWith(el("a", { className: "nombre", href: urlArchivo(tipo, nombre), download: nombre, textContent: nombre, title: "Descargar «" + nombre + "»" }));
   }
 
   // De uno en uno, con su porcentaje.
@@ -738,7 +775,7 @@ window.VISITA = /*VISITA*/null;
     const estado = li.querySelector(".estado");
     const fin = (ok, textoEstado, nombre) => {
       li.className = ok ? "ok" : "error";
-      if (ok) { li.dataset.nombre = nombre; li.querySelector(".nombre").textContent = nombre; }
+      if (ok) enlazar(li, tipo, nombre);
       estado.textContent = textoEstado;
       subiendo = false;
       siguiente();
@@ -791,7 +828,16 @@ window.VISITA = /*VISITA*/null;
         nuevoGrupoS21();
       } else {
         const s = subida(a.tipo);
-        b.append(el("div", { className: "cab" }, titulo, s.subir), s.ul, s.input);
+        b.append(el("div", { className: "cab" }, titulo, s.subir));
+        // La explicación (en exhibidores, lo que pide el S-61, en cursiva).
+        if (a.explicacion) b.append(el("p", { className: "ayuda" }, a.explicacion[0], el("em", { textContent: a.explicacion[1] }), a.explicacion[2]));
+        b.append(s.ul, s.input);
+        if (a.fisico) {
+          const casilla = el("input", { type: "checkbox", name: "fisico-" + a.tipo });
+          casilla.setAttribute("aria-label", a.fisico + ": " + a.titulo);
+          fisicos[a.tipo] = casilla;
+          b.append(el("label", { className: "fisico" }, casilla, a.fisico));
+        }
       }
       archivos.append(b);
     });
@@ -828,7 +874,11 @@ window.VISITA = /*VISITA*/null;
       const l = leerLugar(b, "direccion");
       d.pastoreo.push({ nombre: val(b, "nombre"), acompanante: val(b, "acompanante"), dia: val(b, "dia"), hora: val(b, "hora"), direccion: l.texto, lat: l.lat, lon: l.lon, descripcion: val(b, "descripcion") });
     });
-    asuntos.querySelectorAll('[name="asunto"]').forEach(t => t.value.trim() && d.asuntos.push(t.value.trim()));
+    asuntos.querySelectorAll(".bloque").forEach(b => {
+      const texto = val(b, "asunto");
+      if (texto) d.asuntos.push({ texto, propone: val(b, "propone") });
+    });
+    d.fisico = Object.keys(fisicos).filter(t => fisicos[t].checked);
     return d;
   }
 
@@ -871,6 +921,7 @@ window.VISITA = /*VISITA*/null;
     asuntos.replaceChildren();
     (d.asuntos || []).slice(0, 10).forEach(a => nuevoAsunto(a));
     if (asuntos.children.length === 0) nuevoAsunto();
+    Object.keys(fisicos).forEach(t => { fisicos[t].checked = (d.fisico || []).includes(t); });
     resumir();
   }
 
@@ -970,9 +1021,17 @@ window.VISITA = /*VISITA*/null;
       direccion(b, "direccion", donde, true);
     });
 
-    // Archivos: todos menos los opcionales; de la S-21, cada grupo.
+    // Cada asunto, con quién lo propone (y si se elige quién sin escribir el asunto, falta el asunto).
+    asuntos.querySelectorAll(".bloque").forEach((b, i) => {
+      const donde = "Asunto " + (i + 1);
+      const texto = val(b, "asunto"), quien = val(b, "propone");
+      if (texto && !quien) falta(b.querySelector('[name="propone"]'), "Elegid quién lo propone", donde);
+      else if (quien && !texto) falta(b.querySelector('[name="asunto"]'), "Falta el asunto", donde);
+    });
+
+    // Archivos: todos menos los opcionales y los que se llevarán en papel; de la S-21, cada grupo.
     if (V.archivos) {
-      ARCHIVOS.filter(a => !a.opcional).forEach(a => {
+      ARCHIVOS.filter(a => !a.opcional && !(fisicos[a.tipo] && fisicos[a.tipo].checked)).forEach(a => {
         if (a.tipo === "s21") {
           [...gruposS21.children].forEach((g, i, grupos) => {
             if (g.querySelector("li.ok")) return;

@@ -22,6 +22,11 @@
     public string ClaveZoom { get; set; }
     public string EmailAV { get; set; }
 
+    // Congregación de contacto (sus cuentas del Comité de Mantenimiento) y coordinadora
+    // de idioma (su S-28): el formulario de los ancianos las pide.
+    public bool CongregacionContacto { get; set; }
+    public bool CoordinadoraIdioma { get; set; }
+
     // Solo para la tabla de Circuito (se guardan en Configuracion, no aquí):
     // días que coméis con la congregación y si son los de Configuración.
     public string TextoComidas { get; set; } = "";

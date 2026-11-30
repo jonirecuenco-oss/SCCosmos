@@ -123,6 +123,17 @@ public partial class CongregacionEdicionPage : ContentPage
         TxtEmailAV.Text =
             extras.EmailAV;
 
+        var tipos =
+            DatabaseHelper
+                .ObtenerTiposCongregacionMobile(
+                    c.Codigo);
+
+        ChkContacto.IsChecked =
+            tipos.Contacto;
+
+        ChkCoordinadoraIdioma.IsChecked =
+            tipos.CoordinadoraIdioma;
+
         TxtDiaEntre.Text =
             c.DiaEntreSemana;
 
@@ -259,6 +270,12 @@ public partial class CongregacionEdicionPage : ContentPage
                 Poblacion = poblacion
             };
 
+        bool contacto =
+            ChkContacto.IsChecked;
+
+        bool coordinadoraIdioma =
+            ChkCoordinadoraIdioma.IsChecked;
+
         try
         {
             await Task.Run(
@@ -284,6 +301,12 @@ public partial class CongregacionEdicionPage : ContentPage
                             cong.IdZoom,
                             cong.ClaveZoom,
                             cong.EmailAV);
+
+                    DatabaseHelper
+                        .GuardarTiposCongregacionMobile(
+                            cong.Codigo,
+                            contacto,
+                            coordinadoraIdioma);
                 });
 
             _resultado.TrySetResult(

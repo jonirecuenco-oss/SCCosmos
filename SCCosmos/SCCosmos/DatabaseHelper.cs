@@ -2713,7 +2713,9 @@ namespace SCCosmos
                             Latitud = columnas.Contains("Latitud") && !reader.IsDBNull(reader.GetOrdinal("Latitud")) ? reader.GetDouble(reader.GetOrdinal("Latitud")) : 0,
                             Longitud = columnas.Contains("Longitud") && !reader.IsDBNull(reader.GetOrdinal("Longitud")) ? reader.GetDouble(reader.GetOrdinal("Longitud")) : 0,
                             Capacidad = columnas.Contains("Capacidad") && !reader.IsDBNull(reader.GetOrdinal("Capacidad")) ? Convert.ToInt32(reader["Capacidad"]) : 0,
-                            Poblacion = columnas.Contains("Poblacion") && !reader.IsDBNull(reader.GetOrdinal("Poblacion")) ? Convert.ToInt32(reader["Poblacion"]) : 0
+                            Poblacion = columnas.Contains("Poblacion") && !reader.IsDBNull(reader.GetOrdinal("Poblacion")) ? Convert.ToInt32(reader["Poblacion"]) : 0,
+                            CongregacionContacto = columnas.Contains("CongregacionContacto") && !reader.IsDBNull(reader.GetOrdinal("CongregacionContacto")) && Convert.ToInt64(reader["CongregacionContacto"]) != 0,
+                            CoordinadoraIdioma = columnas.Contains("CoordinadoraIdioma") && !reader.IsDBNull(reader.GetOrdinal("CoordinadoraIdioma")) && Convert.ToInt64(reader["CoordinadoraIdioma"]) != 0
                         });
                     }
                 }
@@ -2730,8 +2732,10 @@ namespace SCCosmos
                 connection.Open();
                 var cmd = connection.CreateCommand();
                 cmd.CommandText = @"
-                    INSERT INTO Congregaciones (Codigo, Nombre, Email, SeccionId, Provincia, Municipio, DireccionSR, DiaEntreSemana, HoraEntreSemana, DiaFinSemana, HoraFinSemana, Capacidad, Poblacion, IdZoom, ClaveZoom, EmailAV)
-                    VALUES (@Codigo, @Nombre, @Email, @SeccionId, @Provincia, @Municipio, @DireccionSR, @DiaEntreSemana, @HoraEntreSemana, @DiaFinSemana, @HoraFinSemana, @Capacidad, @Poblacion, @IdZoom, @ClaveZoom, @EmailAV)";
+                    INSERT INTO Congregaciones (Codigo, Nombre, Email, SeccionId, Provincia, Municipio, DireccionSR, DiaEntreSemana, HoraEntreSemana, DiaFinSemana, HoraFinSemana, Capacidad, Poblacion, IdZoom, ClaveZoom, EmailAV, CongregacionContacto, CoordinadoraIdioma)
+                    VALUES (@Codigo, @Nombre, @Email, @SeccionId, @Provincia, @Municipio, @DireccionSR, @DiaEntreSemana, @HoraEntreSemana, @DiaFinSemana, @HoraFinSemana, @Capacidad, @Poblacion, @IdZoom, @ClaveZoom, @EmailAV, @Contacto, @CoordinadoraIdioma)";
+                cmd.Parameters.AddWithValue("@Contacto", cong.CongregacionContacto ? 1 : 0);
+                cmd.Parameters.AddWithValue("@CoordinadoraIdioma", cong.CoordinadoraIdioma ? 1 : 0);
                 cmd.Parameters.AddWithValue("@Codigo", cong.Codigo ?? "");
                 cmd.Parameters.AddWithValue("@Nombre", cong.Nombre ?? "");
                 cmd.Parameters.AddWithValue("@Email", cong.Email ?? "");
@@ -2764,8 +2768,11 @@ namespace SCCosmos
                         Provincia = @Provincia, Municipio = @Municipio,
                         DireccionSR = @DireccionSR, DiaEntreSemana = @DiaEntreSemana, HoraEntreSemana = @HoraEntreSemana, 
                         DiaFinSemana = @DiaFinSemana, HoraFinSemana = @HoraFinSemana, Capacidad = @Capacidad, Poblacion = @Poblacion,
-                        IdZoom = @IdZoom, ClaveZoom = @ClaveZoom, EmailAV = @EmailAV
+                        IdZoom = @IdZoom, ClaveZoom = @ClaveZoom, EmailAV = @EmailAV,
+                        CongregacionContacto = @Contacto, CoordinadoraIdioma = @CoordinadoraIdioma
                     WHERE Codigo = @Codigo";
+                cmd.Parameters.AddWithValue("@Contacto", cong.CongregacionContacto ? 1 : 0);
+                cmd.Parameters.AddWithValue("@CoordinadoraIdioma", cong.CoordinadoraIdioma ? 1 : 0);
                 cmd.Parameters.AddWithValue("@Codigo", cong.Codigo ?? "");
                 cmd.Parameters.AddWithValue("@Nombre", cong.Nombre ?? "");
                 cmd.Parameters.AddWithValue("@Email", cong.Email ?? "");

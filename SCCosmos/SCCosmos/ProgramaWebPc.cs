@@ -518,6 +518,9 @@ namespace SCCosmos
                 ["buscador"] = Buscador(),
                 ["archivos"] = true,
                 ["extensiones"] = new JsonArray(ArchivosProgramaWeb.Extensiones.Select(x => (JsonNode)x).ToArray()),
+                // La de contacto sube las cuentas del Comité de Mantenimiento; la coordinadora de idioma, la S-28.
+                ["contacto"] = datosCongregacion?.CongregacionContacto ?? false,
+                ["coordinadoraIdioma"] = datosCongregacion?.CoordinadoraIdioma ?? false,
                 ["envio"] = envio,
                 ["enviadoEn"] = enviadoEn
             };

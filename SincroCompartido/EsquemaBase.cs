@@ -129,6 +129,20 @@ public static class EsquemaBase
             "Conciliacion",
             "INTEGER");
 
+        // Si es la congregación de contacto (el formulario de los ancianos pide las cuentas del
+        // Comité de Mantenimiento) y si es la coordinadora de idioma (pide la S-28): 1 o 0.
+        AnadirSiFalta(
+            conexion,
+            "Congregaciones",
+            "CongregacionContacto",
+            "INTEGER DEFAULT 0");
+
+        AnadirSiFalta(
+            conexion,
+            "Congregaciones",
+            "CoordinadoraIdioma",
+            "INTEGER DEFAULT 0");
+
         // La asistencia a las reuniones (S-88), tabla añadida después del esquema original.
         Ejecutar(
             conexion,

@@ -1211,6 +1211,14 @@ internal static class Programa
             "JuM Esposa|JuM SC|ViT Esposa Ana (Territorio)|ViT SC / JuM SC|ViT SC Ana (Territorio)");
         Ver("Web: pastoreo", eventosWeb.Where(e => e.TipoActividad == "Visita de pastoreo").Select(e => $"{e.DiaSemana} {e.Hora} {e.Responsable} {e.Notas}").Single(), "Jueves 18:00 SC Familia López · Ánimo");
         Ver("Web: alojamiento a las 22:00 y comida siempre a las 13:30", string.Join("|", ProgramaWeb.AEventos("{\"version\":1,\"alojamiento\":{\"familia\":\"Familia Ruiz\"},\"comidas\":[{\"dia\":\"Jueves\",\"familia\":\"Familia Gil\",\"hora\":\"14:15\"}]}").Eventos.Where(e => e.DiaSemana == "Jueves").Select(e => e.TipoActividad + " " + e.Hora)), "Comida 13:30|Alojamiento 22:00");
+        Ver("Web: asuntos con quién los propone (y los de antes, solo el texto)",
+            string.Join(" | ", ProgramaWeb.AEventos("{\"version\":1,\"asuntos\":[{\"texto\":\"Limpieza del salón\",\"propone\":\"Juan Pérez\"},{\"texto\":\"Grupos\",\"propone\":\"El cuerpo de ancianos\"},"
+                + "{\"texto\":\" Sin quien \",\"propone\":\"\"},{\"texto\":\"\",\"propone\":\"Ana\"},\"Antiguo\"]}").Asuntos),
+            "Limpieza del salón (lo propone Juan Pérez) | Grupos (lo propone el cuerpo de ancianos) | Sin quien | Antiguo");
+        Ver("Web: lo que llevarán en papel (y nada, sin marcar o sin datos)",
+            ProgramaWeb.TextoEnFisico("{\"fisico\":[\"territorios\",\"cuentas\",\"otro\"]}") + " | " + ProgramaWeb.TextoEnFisico("{\"fisico\":[\"mantenimiento\"]}")
+                + " | " + ProgramaWeb.TextoEnFisico("{\"version\":1}") + " | " + ProgramaWeb.TextoEnFisico("no es JSON"),
+            "Llevarán en físico: las cuentas de la congregación y los territorios variados para predicar. | Llevarán en físico: las cuentas del Comité de Mantenimiento. |  | ");
         Ver("Web: pastoreo con acompañante", ProgramaWeb.AEventos("{\"version\":1,\"pastoreo\":[{\"nombre\":\"Familia Sanz\",\"acompanante\":\"Juan Pérez\",\"dia\":\"Viernes\",\"hora\":\"17:00\",\"descripcion\":\"Ánimo\"}]}").Eventos.Single().Notas, "Familia Sanz · Acompañante: Juan Pérez · Ánimo");
         Ver("Web: coordenadas", eventosWeb.First().Latitud, 39.9);
         Ver("Web: asuntos", string.Join("|", asuntosWeb), "Limpieza del salón|Grupos");
@@ -1423,9 +1431,16 @@ internal static class Programa
             Ver("Servidor: quitar un archivo", (int)quitada.StatusCode + " " + System.IO.File.Exists(tarjeta), "200 False");
             Ver("Servidor: archivos de un código que no existe", (int)http.GetAsync("/programa/" + ProgramaWeb.NuevoCodigo() + "/archivos").Result.StatusCode, 404);
 
-            // Descarga desde otro PC del usuario: solo firmada con la clave de sincronización.
+            // Desde el formulario (sin firma): los ancianos descargan lo que han subido; basta el
+            // código del enlace, como para subirlo. Llega con su nombre.
             servidor.ClaveDescarga = () => "clave-de-sincronizacion";
             var sinFirma = http.GetAsync(baseArchivos + "otros/fuera.pdf").Result;
+            Ver("Servidor: descargar desde el formulario (sin firma), con su nombre",
+                $"{(int)sinFirma.StatusCode} {sinFirma.Content.Headers.ContentDisposition?.FileNameStar} {sinFirma.Content.ReadAsByteArrayAsync().Result.Length}",
+                "200 fuera.pdf 1");
+
+            // Desde otro PC del usuario: firmada con la clave de sincronización (una firma mala, no).
+            var firmaMala = http.GetAsync(baseArchivos + "otros/fuera.pdf?h=" + DateTimeOffset.UtcNow.ToUnixTimeSeconds() + "&f=mala").Result;
             string destinoDescarga = carpetaPrueba + "_descarga";
             var primeraDeOtroPc = ArchivosProgramaWeb.DescargarAsync(http, "http://127.0.0.1:47399", codigoPrueba, "clave-de-sincronizacion", destinoDescarga, CancellationToken.None).Result;
             var segundaDeOtroPc = ArchivosProgramaWeb.DescargarAsync(http, "http://127.0.0.1:47399", codigoPrueba, "clave-de-sincronizacion", destinoDescarga, CancellationToken.None).Result;
@@ -1442,8 +1457,8 @@ internal static class Programa
             long haceDiezMinutos = DateTimeOffset.UtcNow.AddMinutes(-10).ToUnixTimeSeconds();
             var caducada = http.GetAsync(baseArchivos + "otros/fuera.pdf?h=" + haceDiezMinutos + "&f="
                 + ArchivosProgramaWeb.FirmaDescarga("clave-de-sincronizacion", codigoPrueba, "otros", "fuera.pdf", haceDiezMinutos)).Result;
-            Ver("Servidor: descargar desde otro PC (sin firma, con la clave, otra vez, con otra clave y caducada)",
-                $"{(int)sinFirma.StatusCode} {primeraDeOtroPc} {segundaDeOtroPc} {conOtraClave} {(int)caducada.StatusCode} "
+            Ver("Servidor: descargar desde otro PC (firma mala, con la clave, otra vez, con otra clave y caducada)",
+                $"{(int)firmaMala.StatusCode} {primeraDeOtroPc} {segundaDeOtroPc} {conOtraClave} {(int)caducada.StatusCode} "
                 + $"{System.IO.File.Exists(System.IO.Path.Combine(destinoDescarga, "Otros", "fuera.pdf"))} {System.IO.File.Exists(System.IO.Path.Combine(destinoDescarga, "S-21", "G2", "Tarjeta Pérez (2).pdf"))}",
                 "403 (2, 0) (0, 2) UnauthorizedAccessException 403 True True");
             try { System.IO.Directory.Delete(destinoDescarga, true); } catch { }
@@ -1569,6 +1584,22 @@ internal static class Programa
         ProgramaWebPc.GuardarDiasComida("WEB1", null);
         Ver("Comidas: «Como en Configuración» vuelve a las generales", ComidasWeb1(), "Jueves,Viernes False");
         DatabaseHelper.GuardarConfiguracion(ProgramaWeb.ClaveDiasComida, "");
+
+        // La de contacto (pide las cuentas del Comité de Mantenimiento) y la coordinadora de idioma
+        // (la S-28): se marcan en Circuito y el formulario lo recibe.
+        string Tipos()
+        {
+            string datos = ProgramaWebPc.DatosVisitaJson(codigo, "WEB1", "2026-12");
+            return $"{datos.Contains("\"contacto\":true")} {datos.Contains("\"coordinadoraIdioma\":true")}";
+        }
+        string sinMarcar = Tipos();
+        Congregacion web1 = DatabaseHelper.ObtenerCongregaciones().First(c => c.Codigo == "WEB1");
+        web1.CongregacionContacto = true;
+        web1.CoordinadoraIdioma = true;
+        DatabaseHelper.ActualizarCongregacion(web1);
+        Congregacion leida = DatabaseHelper.ObtenerCongregaciones().First(c => c.Codigo == "WEB1");
+        Ver("Web: la de contacto y la coordinadora de idioma (sin marcar; marcadas, guardadas y en el formulario)",
+            $"{sinMarcar} / {leida.CongregacionContacto} {leida.CoordinadoraIdioma} {Tipos()}", "False False / True True True True");
     }
 
     // Tarjeta S-21 «Registro de publicador» con las casillas escritas como «☐» y «☒», como las

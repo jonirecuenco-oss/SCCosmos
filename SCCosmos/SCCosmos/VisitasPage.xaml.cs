@@ -1017,6 +1017,9 @@ namespace SCCosmos
 
         private void PintarProgramaRecibido()
         {
+            // Lo que llevarán en papel va con los archivos recibidos.
+            PintarArchivosRecibidos();
+
             try
             {
                 string mes = _mesPrograma.ToString("yyyy-MM");
@@ -1427,15 +1430,25 @@ namespace SCCosmos
         {
             try
             {
-                string carpeta = ProgramaWebPc.CarpetaArchivos(_congreCodigo, _mesPrograma.ToString("yyyy-MM"));
+                string mes = _mesPrograma.ToString("yyyy-MM");
+                string carpeta = ProgramaWebPc.CarpetaArchivos(_congreCodigo, mes);
 
                 var subidos = System.IO.Directory.Exists(carpeta)
                     ? SCCosmos.Sincro.ArchivosProgramaWeb.Subidos(carpeta)
                     : new System.Collections.Generic.List<(string Tipo, string Nombre, long Tamano)>();
 
-                TxtArchivosRecibidos.Text = SCCosmos.Sincro.ArchivosProgramaWeb.Resumen(subidos);
+                // Lo que marcaron en el formulario para traerlo en papel.
+                string enFisico = ProgramaWebPc.Recibido(_congreCodigo, mes) is { } recibido
+                    ? ProgramaWeb.TextoEnFisico(recibido.Json)
+                    : "";
+
+                TxtArchivosRecibidos.Text = string.Join("\n", new[]
+                    {
+                        subidos.Count > 0 ? SCCosmos.Sincro.ArchivosProgramaWeb.Resumen(subidos) : "",
+                        enFisico
+                    }.Where(t => t.Length > 0));
                 PanelArchivosRecibidos.Tag = carpeta;
-                PanelArchivosRecibidos.Visibility = subidos.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+                PanelArchivosRecibidos.Visibility = subidos.Count > 0 || enFisico.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
             }
             catch
             {

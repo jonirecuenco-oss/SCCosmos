@@ -88,6 +88,22 @@
                         <Entry x:Name="TxtEmailAV"
                                TextColor="{StaticResource TextoPrincipal}" />
 
+                        <!-- El formulario de los ancianos pide, a la de contacto, las cuentas
+                             del Comité de Mantenimiento y, a la coordinadora de idioma, la S-28. -->
+                        <HorizontalStackLayout>
+                            <CheckBox x:Name="ChkContacto"/>
+                            <Label Text="Congregación de contacto"
+                                   TextColor="{StaticResource TextoPrincipal}"
+                                   VerticalOptions="Center"/>
+                        </HorizontalStackLayout>
+
+                        <HorizontalStackLayout>
+                            <CheckBox x:Name="ChkCoordinadoraIdioma"/>
+                            <Label Text="Congregación coordinadora de idioma"
+                                   TextColor="{StaticResource TextoPrincipal}"
+                                   VerticalOptions="Center"/>
+                        </HorizontalStackLayout>
+
                         <Grid ColumnDefinitions="*,*"
                               ColumnSpacing="12">
                             <VerticalStackLayout Grid.Column="0"

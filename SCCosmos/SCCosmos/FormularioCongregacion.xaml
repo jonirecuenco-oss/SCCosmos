@@ -60,6 +60,11 @@
             <TextBlock Text="Email del AV:" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,5"/>
             <TextBox x:Name="TxtEmailAV" Margin="0,0,0,15" Padding="6"/>
 
+            <CheckBox x:Name="ChkContacto" Content="Congregación de contacto" Margin="0,0,0,6"
+                      ToolTip="El formulario de los ancianos pide las cuentas del Comité de Mantenimiento del Salón del Reino"/>
+            <CheckBox x:Name="ChkCoordinadoraIdioma" Content="Congregación coordinadora de idioma" Margin="0,0,0,15"
+                      ToolTip="El formulario de los ancianos pide el movimiento mensual de publicaciones (S-28)"/>
+
             <!-- BLOQUE: REUNIÓN DE ENTRE SEMANA -->
             <Grid Margin="0,0,0,15">
                 <Grid.ColumnDefinitions>
