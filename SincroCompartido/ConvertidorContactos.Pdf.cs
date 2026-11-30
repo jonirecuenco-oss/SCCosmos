@@ -112,7 +112,14 @@ public static partial class ConvertidorContactos
                 var escucha = new EscuchaPdf();
                 new PdfCanvasProcessor(escucha).ProcessPageContent(documento.GetPage(p));
                 letras += escucha.Letras.Count(l => l.Texto.Trim().Length > 0);
-                paginas.Add(LineasPdf(escucha.Letras).Where(l => !EsPie(l)).ToList());
+                List<List<Trozo>> lineasPagina = LineasPdf(escucha.Letras).Where(l => !EsPie(l)).ToList();
+
+                if (lineasPagina.Count > 1 && EsPieConTexto(lineasPagina[^2], lineasPagina[^1], Mediana(escucha.Letras.Select(l => l.Alto))))
+                {
+                    lineasPagina.RemoveAt(lineasPagina.Count - 1);
+                }
+
+                paginas.Add(lineasPagina);
             }
         }
 
@@ -120,6 +127,8 @@ public static partial class ConvertidorContactos
         {
             throw new NotSupportedException("Es un PDF escaneado (una imagen, sin texto): todavía no se puede leer. Si la lista está también en Excel o Word, elige esa.");
         }
+
+        QuitarTitulosDePagina(paginas);
 
         var tablas = new List<Tabla>();
         List<string[]>? filas = null;
@@ -170,9 +179,26 @@ public static partial class ConvertidorContactos
             if (cabecera >= 0)
             {
                 hayTitulos = true;
-                datos = lineas.Skip(cabecera + 1).ToList();
-                cortes = Cortes(datos, lineas[cabecera], alto);
-                string[] celdas = Celdas(lineas[cabecera], cortes);
+
+                // Títulos en dos líneas con las celdas centradas («Teléfono de» arriba y
+                // «contacto» abajo de los demás): también son de la cabecera.
+                int primeraCabecera = cabecera;
+                int ultimaCabecera = cabecera;
+
+                while (primeraCabecera > 0 && Entrelazadas(lineas[primeraCabecera - 1], lineas[primeraCabecera], alto))
+                {
+                    primeraCabecera--;
+                }
+
+                while (ultimaCabecera + 1 < lineas.Count && Entrelazadas(lineas[ultimaCabecera], lineas[ultimaCabecera + 1], alto))
+                {
+                    ultimaCabecera++;
+                }
+
+                List<List<Trozo>> lineasCabecera = lineas.GetRange(primeraCabecera, ultimaCabecera - primeraCabecera + 1);
+                datos = lineas.Skip(ultimaCabecera + 1).ToList();
+                cortes = Cortes(datos, lineasCabecera.SelectMany(l => l).ToList(), alto);
+                string[] celdas = CeldasDeBanda(lineasCabecera, cortes);
                 string nueva = string.Join("|", celdas.Select(Normalizar));
 
                 // Los mismos títulos que la página anterior: la tabla sigue.
@@ -565,21 +591,81 @@ public static partial class ConvertidorContactos
     }
 
     /// <summary>
+    /// Dos líneas seguidas de una misma fila con las celdas centradas en vertical: arriba
+    /// y abajo, las celdas de dos líneas; en medio, las de una (el nombre). Están a media
+    /// línea (de 0,5 a 0,8 altos de letra con el interlineado de siempre), más juntas que
+    /// dos de una misma columna, y no comparten ninguna columna; dos filas distintas no se
+    /// entrelazan así.
+    /// </summary>
+    private static bool Entrelazadas(List<Trozo> arriba, List<Trozo> abajo, float alto) =>
+        arriba[0].Y - abajo[0].Y < alto * 0.9f
+        && !arriba.Any(a => abajo.Any(b => a.X0 < b.X1 && b.X0 < a.X1));
+
+    // Las celdas de varias líneas de una misma fila: cada columna, de arriba abajo.
+    private static string[] CeldasDeBanda(List<List<Trozo>> banda, List<float> cortes)
+    {
+        string[] celdas = Celdas(banda[0], cortes);
+
+        foreach (List<Trozo> linea in banda.Skip(1))
+        {
+            string[] mas = Celdas(linea, cortes);
+
+            for (int c = 0; c < celdas.Length; c++)
+            {
+                celdas[c] = Unir(celdas[c], mas[c]);
+            }
+        }
+
+        return celdas;
+    }
+
+    // Lo de la línea de abajo de una celda, a continuación de lo de arriba. Un email partido
+    // al final de la línea («ana.perez@gmail.co» y «m», «ana@gmail.» y «com»), sin espacio.
+    private static string Unir(string arriba, string abajo)
+    {
+        if (arriba.Length == 0 || abajo.Length == 0)
+        {
+            return (arriba + abajo).Trim();
+        }
+
+        bool emailPartido = Regex.IsMatch(arriba, @"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]*$")
+            && !Regex.IsMatch(arriba, @"\.(com|es|net|org|info|eu|cat|edu)$", RegexOptions.IgnoreCase)
+            && Regex.IsMatch(abajo, @"^[A-Za-z0-9.\-]+$");
+
+        return (arriba + (emailPartido ? "" : " ") + abajo).Trim();
+    }
+
+    /// <summary>
     /// Cada línea, una fila; la que va pegada a la anterior sin nombre (una dirección en
     /// dos líneas) se suma a ella. Si las filas están más separadas que las líneas de una
-    /// celda, también la que va más pegada (un nombre largo en dos líneas).
+    /// celda, también la que va más pegada (un nombre largo en dos líneas). Las líneas
+    /// entrelazadas (una fila con las celdas centradas) cuentan como una sola.
     /// </summary>
     private static void AnadirFilas(List<string[]> filas, List<List<Trozo>> lineas, List<float> cortes, int columnaNombre, float alto)
     {
-        float hueco = lineas.Count > 1 ? Mediana(lineas.Zip(lineas.Skip(1), (a, b) => a[0].Y - b[0].Y)) : alto * 2;
-        int primera = filas.Count;
-        float anterior = float.NaN;
+        var bandas = new List<List<List<Trozo>>>();
 
         foreach (List<Trozo> linea in lineas)
         {
-            string[] celdas = Celdas(linea, cortes);
-            float distancia = float.IsNaN(anterior) ? float.MaxValue : anterior - linea[0].Y;
-            anterior = linea[0].Y;
+            if (bandas.Count > 0 && Entrelazadas(bandas[^1][^1], linea, alto))
+            {
+                bandas[^1].Add(linea);
+            }
+            else
+            {
+                bandas.Add(new List<List<Trozo>> { linea });
+            }
+        }
+
+        float hueco = bandas.Count > 1 ? Mediana(bandas.Zip(bandas.Skip(1), (a, b) => a[^1][0].Y - b[0][0].Y)) : alto * 2;
+        int primera = filas.Count;
+        float anterior = float.NaN;
+
+        foreach (List<List<Trozo>> banda in bandas)
+        {
+            string[] celdas = CeldasDeBanda(banda, cortes);
+            float distancia = float.IsNaN(anterior) ? float.MaxValue : anterior - banda[0][0].Y;
+            anterior = banda[^1][0].Y;
 
             bool sinNombre = columnaNombre >= 0 && columnaNombre < celdas.Length && celdas[columnaNombre].Length == 0;
             bool pegada = filas.Count > primera
@@ -598,11 +684,45 @@ public static partial class ConvertidorContactos
             {
                 if (celdas[c].Length > 0)
                 {
-                    ultima[c] = (ultima[c] + " " + celdas[c]).Trim();
+                    ultima[c] = Unir(ultima[c], celdas[c]);
                 }
             }
         }
     }
+
+    // El título de cada página («JARANDILLA 2025 - LISTA DE CONTACTOS»): la primera línea, muy
+    // por encima de la tabla, igual (salvo los números) en otras páginas y sin ser la fila de
+    // títulos. Si se queda, sale como una persona.
+    private static void QuitarTitulosDePagina(List<List<List<Trozo>>> paginas)
+    {
+        static string Firma(List<Trozo> linea) => Regex.Replace(Normalizar(string.Join(" ", linea.Select(t => t.Texto))), @"\d+", "#");
+
+        var primeras = paginas.Where(l => l.Count > 1).Select(l => Firma(l[0])).ToList();
+
+        foreach (List<List<Trozo>> lineas in paginas)
+        {
+            if (lineas.Count < 2)
+            {
+                continue;
+            }
+
+            float alto = Mediana(lineas.SelectMany(l => l).Select(w => w.Alto));
+
+            if (lineas[0][0].Y - lineas[1][0].Y > alto * 3
+                && primeras.Count(f => f == Firma(lineas[0])) >= 2
+                && Segmentos(lineas[0], alto * 0.6f).Count(s => CampoDeTitulo(s.Texto) != Campo.Ignorar) < 2)
+            {
+                lineas.RemoveAt(0);
+            }
+        }
+    }
+
+    // El pie con texto («Lista de contactos · 1 / 4», «… Página 2 de 5»): la última línea,
+    // muy apartada de las demás, que acaba en el número de página. Cruza las columnas: si
+    // se queda, descoloca los cortes (y no es una persona).
+    private static bool EsPieConTexto(List<Trozo> penultima, List<Trozo> ultima, float alto) =>
+        penultima[0].Y - ultima[0].Y > alto * 3
+        && Regex.IsMatch(string.Join(" ", ultima.Select(p => p.Texto)), @"(\b\d{1,3}\s*(/|de)\s*\d{1,3}|p[aá]g(ina|\.)?\s*\d{1,3})\s*$", RegexOptions.IgnoreCase);
 
     // «3», «- 3 -», «Página 3», «Pág. 3 de 5», «3/5»: el número de página.
     private static bool EsPie(List<Trozo> linea) =>

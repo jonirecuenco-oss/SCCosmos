@@ -490,6 +490,36 @@ internal static class Programa
                 + "Luis Pérez Sanz|622 333 444|luis@correo.es|Plaza Sol 3|Rosa Sanz (esposa)|633 444 555 / "
                 + "Eva Toro López|644 555 666|eva@correo.es|Avenida Luna 7|Juan Toro (padre)|655 666 777");
 
+            // PDF con las celdas centradas en vertical, como el de Puente Real: en una fila de varias
+            // líneas, arriba y abajo lo que ocupa dos (también un nombre, un email partido y el título
+            // «Teléfono de contacto») y en medio lo de una; abajo, un pie con texto y el número de página.
+            string pdfCentrado = Path.Combine(carpeta, "centrado.pdf");
+            using (var documento = new iText.Layout.Document(new iText.Kernel.Pdf.PdfDocument(new iText.Kernel.Pdf.PdfWriter(pdfCentrado)), iText.Kernel.Geom.PageSize.A4.Rotate()))
+            {
+                var tablaCentrada = new iText.Layout.Element.Table(new float[] { 4, 3, 4, 5, 3, 3 }).UseAllAvailableWidth();
+                void Celda(string texto) => tablaCentrada.AddCell(new iText.Layout.Element.Cell()
+                    .Add(new iText.Layout.Element.Paragraph(texto))
+                    .SetVerticalAlignment(iText.Layout.Properties.VerticalAlignment.MIDDLE));
+                foreach (string contenido in new[]
+                {
+                    "Apellidos, nombre", "Teléfono", "Correo electrónico", "Dirección", "Persona de contacto", "Teléfono de\ncontacto",
+                    "García López, Ana", "600 111 222 / 611\n222 333", "ana.garcia@gmail.co\nm", "Calle Mayor 5, 2º B,\n06800 Mérida", "Luis García", "622 333 444",
+                    "(SC) de la Fuente Martín,\nMaría José", "633 444 555", "", "Plaza de España 1", "Rosa Martín", "644 555 666",
+                    "Ruiz Gil, Pedro", "655 666 777", "pedro@correo.es", "Calle Sol 3", "", ""
+                })
+                {
+                    Celda(contenido);
+                }
+                documento.Add(tablaCentrada);
+                documento.Add(new iText.Layout.Element.Paragraph("Lista de contactos de la congregación · preparada por el secretario · 1 / 1").SetFixedPosition(1, 36, 30, 700));
+            }
+            var tablasCentrado = ConvertidorContactos.Leer(pdfCentrado);
+            Ver("Contactos PDF: celdas centradas en vertical (cada persona en su fila aunque ocupe varias líneas, el email entero y sin el pie)",
+                $"{tablasCentrado.Count} tabla · {tablasCentrado[0].Filas.Count} filas · {Contactos(pdfCentrado)}",
+                "1 tabla · 4 filas · García López, Ana|600 111 222 / 611 222 333|ana.garcia@gmail.com|Calle Mayor 5, 2º B, 06800 Mérida|Luis García|622 333 444 / "
+                + "(SC) de la Fuente Martín, María José|633 444 555||Plaza de España 1|Rosa Martín|644 555 666 / "
+                + "Ruiz Gil, Pedro|655 666 777|pedro@correo.es|Calle Sol 3||");
+
             string pdfEscaneado = Path.Combine(carpeta, "escaneado.pdf");
             using (var pdf = new iText.Kernel.Pdf.PdfDocument(new iText.Kernel.Pdf.PdfWriter(pdfEscaneado)))
             {
