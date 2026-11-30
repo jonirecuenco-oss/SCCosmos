@@ -358,7 +358,8 @@ public partial class JsonImportSelectPage
             LblPdfS21.Text =
                 resultado.Tarjetas.Count + " tarjetas de " +
                 pdfs.Count + " PDFs (" +
-                resultado.Repetidas + " repetidas). " +
+                resultado.Repetidas + " repetidas): " +
+                ConvertidorS21.PersonasYAnios(resultado.Tarjetas) + ". " +
                 "El JSON está listo para analizar.";
 
             LblPdfS21.TextColor =

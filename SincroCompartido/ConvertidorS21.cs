@@ -31,7 +31,7 @@ namespace SCCosmos.Sincro;
 //   1. PDF rellenable (campos de formulario 900_1, 901_20...).
 //   2. PDF impreso «Últimos 12 Meses» (casillas vectoriales).
 //   3. PDF impreso «Registro de publicador» (casillas vectoriales
-//      o glifos; una o dos secciones de año).
+//      o glifos; una o dos secciones de año: una tarjeta por año).
 //
 // Es el mismo motor que la herramienta de escritorio
 // (Herramientas\convertir_s21.py), portado a C# con iText para
@@ -138,6 +138,36 @@ public static class ConvertidorS21
     {
         var hoy = fecha ?? DateTime.Today;
         return hoy.Month >= 9 ? hoy.Year : hoy.Year - 1;
+    }
+
+
+    /// <summary>
+    /// Para el resumen de la conversión: «72 personas · años de servicio 2026 y 2027»
+    /// (cada tarjeta es una persona en un año de servicio).
+    /// </summary>
+    public static string PersonasYAnios(IEnumerable<TarjetaS21> tarjetas)
+    {
+        var lista = tarjetas.ToList();
+        int personas = lista.Select(t => ClaveNombre(t.Nombre)).Distinct().Count();
+        var anios = lista
+            .Select(t => (t.AnioServicio ?? "").Trim())
+            .Where(a => a.Length > 0)
+            .Distinct()
+            .OrderBy(a => a, StringComparer.Ordinal)
+            .ToList();
+
+        string texto = personas + (personas == 1 ? " persona" : " personas");
+
+        if (anios.Count == 0)
+        {
+            return texto;
+        }
+
+        return texto
+            + (anios.Count == 1 ? " · año de servicio " : " · años de servicio ")
+            + (anios.Count == 1
+                ? anios[0]
+                : string.Join(", ", anios.Take(anios.Count - 1)) + " y " + anios[^1]);
     }
 
 
@@ -396,21 +426,21 @@ public static class ConvertidorS21
             var impresa = TarjetaCasillasTexto(contenido, anioServicio)
                 ?? TarjetaImpresa(contenido, anioServicio);
 
-            if (impresa == null)
-            {
-                impresa = TarjetaAntigua(contenido, anioServicio);
-            }
+            // La antigua puede traer dos años de servicio: una tarjeta por año.
+            var tarjetas = impresa != null
+                ? new List<TarjetaS21> { impresa }
+                : TarjetasAntiguas(contenido, anioServicio) ?? new List<TarjetaS21>();
 
-            if (impresa != null)
+            foreach (var tarjeta in tarjetas)
             {
                 int grupo = GrupoDeRuta(ruta);
 
                 if (grupo > 0)
                 {
-                    impresa.Grupo = grupo;
+                    tarjeta.Grupo = grupo;
                 }
 
-                lista.Add(impresa);
+                lista.Add(tarjeta);
             }
         }
     }
@@ -2524,7 +2554,7 @@ public static class ConvertidorS21
     // FORMATO 3: IMPRESO «REGISTRO DE PUBLICADOR»
     // ========================================================
 
-    private static TarjetaS21 TarjetaAntigua(
+    private static List<TarjetaS21> TarjetasAntiguas(
         ContenidoPagina contenido,
         int anioDefecto)
     {
@@ -2870,10 +2900,7 @@ public static class ConvertidorS21
             }
         }
 
-        var mejorDatos = elegida.Datos;
         string mejorAnio = elegida.Anio;
-
-        var porMes = mejorDatos.ToDictionary(i => i.Mes, i => i);
 
         string anioJson = mejorAnio != null
             && mejorAnio.Length > 0
@@ -2881,20 +2908,43 @@ public static class ConvertidorS21
                 ? mejorAnio
                 : anioDefecto.ToString(CultureInfo.InvariantCulture);
 
-        return new TarjetaS21
+        TarjetaS21 Tarjeta(List<InformeS21> datos, string anio)
         {
-            Nombre = nombre,
-            FechaNacimiento = nacimiento,
-            Sexo = sexo,
-            FechaBautismo = bautismo,
-            Esperanza = esperanza,
-            Nombramiento = nombramiento,
-            Servicio = servicio,
-            AnioServicio = anioJson,
-            Informe = Meses.Select(m => porMes.TryGetValue(m, out var i)
-                ? i
-                : new InformeS21 { Mes = m }).ToList(),
-        };
+            var porMes = datos.ToDictionary(i => i.Mes, i => i);
+
+            return new TarjetaS21
+            {
+                Nombre = nombre,
+                FechaNacimiento = nacimiento,
+                Sexo = sexo,
+                FechaBautismo = bautismo,
+                Esperanza = esperanza,
+                Nombramiento = nombramiento,
+                Servicio = servicio,
+                AnioServicio = anio,
+                Informe = Meses.Select(m => porMes.TryGetValue(m, out var i)
+                    ? i
+                    : new InformeS21 { Mes = m }).ToList(),
+            };
+        }
+
+        // La elegida va primero; las demás secciones con datos y con su año
+        // impreso también son tarjetas: cada año de servicio de la página
+        // se guarda (en Puente Real, por ejemplo, traen 2027 y 2026).
+        var tarjetas = new List<TarjetaS21> { Tarjeta(elegida.Datos, anioJson) };
+
+        foreach (var otra in evaluadas)
+        {
+            if (otra.Rellenos > 0
+                && otra.Clave > 0
+                && !ReferenceEquals(otra.Datos, elegida.Datos)
+                && !tarjetas.Any(t => t.AnioServicio == otra.Anio))
+            {
+                tarjetas.Add(Tarjeta(otra.Datos, otra.Anio));
+            }
+        }
+
+        return tarjetas;
     }
 
 

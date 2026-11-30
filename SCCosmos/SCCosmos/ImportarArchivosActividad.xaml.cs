@@ -339,7 +339,9 @@ namespace SCCosmos
 
             TxtPdfS21.Text = resultado.Tarjetas.Count + " tarjetas de "
                 + resultado.ArchivosPdf + " PDFs ("
-                + resultado.Repetidas + " repetidas). Puedes ver el JSON generado.";
+                + resultado.Repetidas + " repetidas): "
+                + SCCosmos.Sincro.ConvertidorS21.PersonasYAnios(resultado.Tarjetas)
+                + ". Puedes ver el JSON generado.";
             TxtPdfS21.Foreground = System.Windows.Media.Brushes.LightGreen;
 
             // Casi todas las personas llevan marcado el sexo en alguna tarjeta: si

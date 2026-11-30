@@ -56,6 +56,7 @@ internal static class Programa
             ProgramaWebRecibido();
             DireccionesGoogle();
             TarjetaS21CasillasDeTexto();
+            TarjetaS21DosAnios();
             Ver("Tailscale: qué hacer según su estado (conectado, desconectado, sin sesión, sin servicio)",
                 string.Join("|", new[] { "{\"BackendState\":\"Running\"}", "{\"BackendState\":\"Stopped\"}", "{\"BackendState\":\"NeedsLogin\"}", "failed to connect to local tailscaled" }
                     .Select(s => TailscalePc.Interpretar(s).Accion)),
@@ -1622,6 +1623,65 @@ internal static class Programa
         Ver("S-21 con casillas de texto: los meses (participó, auxiliar, cursos, horas y notas)",
             string.Join(" · ", new[] { "septiembre", "octubre", "noviembre", "abril", "agosto" }.Select(Mes)),
             "P- /50/ · PA /51/ · P- 3/52/ · -- // · P- /61/55 HORAS - 5 CRÉDITO");
+
+        try { Directory.Delete(raiz, true); } catch (IOException) { }
+    }
+
+    // Tarjeta S-21 «Registro de publicador» con dos años de servicio en la misma página (arriba el
+    // más reciente), como las de Puente Real: inventada, solo con texto (sin rejilla ni casillas).
+    private static void TarjetaS21DosAnios()
+    {
+        string raiz = Path.Combine(Path.GetTempPath(), "sccosmos_s21_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(raiz, "S-21"));
+
+        using (var escritor = new iText.Kernel.Pdf.PdfWriter(Path.Combine(raiz, "S-21", "S-21.pdf")))
+        using (var documento = new iText.Kernel.Pdf.PdfDocument(escritor))
+        {
+            var fuente = iText.Kernel.Font.PdfFontFactory.CreateFont(iText.IO.Font.Constants.StandardFonts.HELVETICA);
+            string[] meses = { "Septiembre", "Octubre", "Noviembre", "Diciembre", "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto" };
+
+            // La segunda página no trae nada en el año anterior: una sola tarjeta, como hasta ahora.
+            foreach (var (nombre, conAnterior) in new[] { ("Prueba Ejemplo, Ana", true), ("Prueba Ejemplo, Luis", false) })
+            {
+                var pagina = documento.AddNewPage(iText.Kernel.Geom.PageSize.A4);
+                float alto = pagina.GetPageSize().GetHeight();
+                var lienzo = new iText.Kernel.Pdf.Canvas.PdfCanvas(pagina);
+
+                void Texto(float x, float y, string texto) =>
+                    lienzo.BeginText().SetFontAndSize(fuente, 7).MoveText(x, alto - y).ShowText(texto).EndText();
+
+                Texto(150, 30, "REGISTRO DE PUBLICADOR DE LA CONGREGACION");
+                Texto(17, 50, "Nombre:"); Texto(60, 50, nombre);
+
+                foreach (var (anio, arriba) in new[] { ("2027", 130f), ("2026", 340f) })
+                {
+                    Texto(17, arriba, "Ano de servicio"); Texto(17, arriba + 10, anio);
+                    Texto(270, arriba, "Horas"); Texto(360, arriba, "Notas");
+
+                    for (int i = 0; i < 12; i++)
+                    {
+                        float y = arriba + 30 + i * 14;
+                        Texto(17, y, meses[i]);
+
+                        if (anio == "2027" && i < 2)
+                        {
+                            Texto(270, y, i == 0 ? "30" : "25");
+                        }
+                        else if (anio == "2026" && conAnterior && i != 7)
+                        {
+                            Texto(270, y, (12 + i).ToString(CultureInfo.InvariantCulture));
+                        }
+                    }
+                }
+            }
+        }
+
+        var tarjetas = ConvertidorS21.ConvertirCarpeta(Path.Combine(raiz, "S-21"), 2025).Tarjetas;
+        Ver("S-21 con dos años de servicio en la página: una tarjeta por año con datos (primero el más reciente)",
+            string.Join(" | ", tarjetas.Select(t => $"{t.Nombre} {t.AnioServicio}: "
+                + string.Join(" ", t.Informe.Where(i => !(i.Horas is string h && h.Length == 0)).Select(i => $"{i.Mes[..3]}={i.Horas}")))),
+            "Prueba Ejemplo, Ana 2027: sep=30 oct=25 | Prueba Ejemplo, Ana 2026: sep=12 oct=13 nov=14 dic=15 ene=16 feb=17 mar=18 may=20 jun=21 jul=22 ago=23 | Prueba Ejemplo, Luis 2027: sep=30 oct=25");
+        Ver("S-21 con dos años: el resumen de la conversión", ConvertidorS21.PersonasYAnios(tarjetas), "2 personas · años de servicio 2026 y 2027");
 
         try { Directory.Delete(raiz, true); } catch (IOException) { }
     }
