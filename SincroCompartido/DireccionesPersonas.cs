@@ -267,7 +267,9 @@ public static class DireccionesPersonas
 
     private static async Task<(Ubicacion?, bool)> GoogleAsync(HttpClient http, string direccion, string clave, CancellationToken token)
     {
-        if (_googleNo is { } no && no.Clave == clave && DateTime.UtcNow < no.Hasta)
+        // Una clave rechazada, en pausa; sin cupo gratis (CupoGoogle), no se pregunta: lo buscan los demás.
+        if ((_googleNo is { } no && no.Clave == clave && DateTime.UtcNow < no.Hasta)
+            || !CupoGoogle.Gastar(CupoGoogle.Servicio.Geocoding))
         {
             return (null, false);
         }
@@ -560,12 +562,13 @@ public static class DireccionesPersonas
 
     /// <summary>
     /// La dirección de las teselas del callejero de Google para Leaflet («…/{z}/{x}/{y}?session=…»).
-    /// La sesión dura días: se reutiliza mientras no caduque. Null sin clave o si Google no la da
-    /// (la Map Tiles API sin activar): entonces, OpenStreetMap.
+    /// La sesión dura días: se reutiliza mientras no caduque. Null sin clave, sin cupo gratis de
+    /// teselas (CupoGoogle) o si Google no la da (la Map Tiles API sin activar): entonces, OpenStreetMap.
+    /// Cada tesela que pide el mapa se apunta aparte (en el mapa, con window.external).
     /// </summary>
     public static async Task<string?> CallejeroGoogleAsync(HttpClient http, string? clave, CancellationToken token)
     {
-        if (string.IsNullOrWhiteSpace(clave))
+        if (string.IsNullOrWhiteSpace(clave) || !CupoGoogle.Queda(CupoGoogle.Servicio.Teselas))
         {
             return null;
         }
@@ -578,6 +581,12 @@ public static class DireccionesPersonas
             {
                 return sesion.Url;
             }
+        }
+
+        // Crear la sesión también se apunta, por si Google la cuenta.
+        if (!CupoGoogle.Gastar(CupoGoogle.Servicio.Teselas))
+        {
+            return null;
         }
 
         var peticion = new HttpRequestMessage(HttpMethod.Post, $"{UrlSesionTeselas}?key={Uri.EscapeDataString(clave)}")

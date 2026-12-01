@@ -288,6 +288,10 @@ namespace SCCosmos
             // Requisito fijado, salud delicada y crédito (comunes con Android).
             SCCosmos.Sincro.EsquemaBase.AsegurarColumnasNuevas(connection);
 
+            // Lo gastado del cupo gratis de Google Maps: en este PC, junto a la base (no se sincroniza).
+            SCCosmos.Sincro.CupoGoogle.Archivo = System.IO.Path.Combine(
+                System.IO.Path.GetDirectoryName(RutaBaseDatos) ?? "", "cupo_google.json");
+
             AsegurarColumna(connection, "NotasVisita", "EsAlerta", "INTEGER DEFAULT 0");
 
             // Programa de la visita: ubicación del evento.

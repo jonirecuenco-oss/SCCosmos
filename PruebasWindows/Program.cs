@@ -59,6 +59,7 @@ internal static class Programa
             TarjetaS21DosAnios();
             ContactoFrenteAJwHub();
             DireccionesDePersonas();
+            CupoDeGoogle(carpeta);
             Ver("Tailscale: qué hacer según su estado (conectado, desconectado, sin sesión, sin servicio)",
                 string.Join("|", new[] { "{\"BackendState\":\"Running\"}", "{\"BackendState\":\"Stopped\"}", "{\"BackendState\":\"NeedsLogin\"}", "failed to connect to local tailscaled" }
                     .Select(s => TailscalePc.Interpretar(s).Accion)),
@@ -1943,6 +1944,63 @@ internal static class Programa
             (DireccionesPersonas.CallejeroGoogleAsync(Con("{}"), "", CancellationToken.None).Result ?? "null") + " "
             + (DireccionesPersonas.CallejeroGoogleAsync(Con("{}", teselas: """{"error":{"code":403}}"""), "CLAVE-T2", CancellationToken.None).Result ?? "null"),
             "null null");
+    }
+
+    // El cupo gratis de Google (CupoGoogle): lo que se apunta, los límites del día y del mes, y qué pasa sin cupo.
+    private static void CupoDeGoogle(string carpeta)
+    {
+        string? archivoAntes = CupoGoogle.Archivo;
+        var ahora = new DateTime(2026, 12, 10, 12, 0, 0, DateTimeKind.Utc);
+
+        try
+        {
+            CupoGoogle.Archivo = Path.Combine(carpeta, "cupo_prueba.json");
+            CupoGoogle.AhoraUtc = () => ahora;
+
+            int bien = Enumerable.Range(0, 301).Count(_ => CupoGoogle.Gastar(CupoGoogle.Servicio.Geocoding));
+            Ver("Cupo de Google: como mucho 300 consultas al día (la 301, no; y no se apunta)",
+                $"{bien} {CupoGoogle.Queda(CupoGoogle.Servicio.Geocoding)} {CupoGoogle.Gastado(CupoGoogle.Servicio.Geocoding)} {CupoGoogle.Queda(CupoGoogle.Servicio.Teselas)}",
+                "300 False (300, 300) True");
+
+            var segunda = new FalsoPorServidor(new Dictionary<string, string>
+            {
+                ["maps.googleapis.com"] = """{"status":"OK","results":[]}""",
+                ["nominatim.openstreetmap.org"] = """[{"lat":"38.2","lon":"-5.6"}]"""
+            });
+            var (ubicacion, _) = DireccionesPersonas.SituarAsync(new System.Net.Http.HttpClient(segunda), "Calle Mayor 5, Azuaga", "CLAVE-CUPO", "", CancellationToken.None).Result;
+            Ver("Cupo de Google: agotado, no se le pregunta (lo busca OpenStreetMap)", $"{ubicacion?.Fuente} {string.Join(",", segunda.Pedidos)}", "OpenStreetMap nominatim.openstreetmap.org");
+            Ver("Cupo de Google: agotado, sin callejero de Google (y el mapa, con OpenStreetMap)",
+                (CupoGoogle.Gastar(CupoGoogle.Servicio.Teselas, 3000) ? "" : "no apuntó ")
+                + (DireccionesPersonas.CallejeroGoogleAsync(new System.Net.Http.HttpClient(new FalsoPorServidor(new Dictionary<string, string>
+                    { ["tile.googleapis.com"] = """{"session":"SES-CUPO","expiry":"1893456000"}""" })), "CLAVE-CUPO", CancellationToken.None).Result ?? "null")
+                + " " + SCCosmos.CallejeroMapa.Js("https://tile.googleapis.com/v1/2dtiles/{z}/{x}/{y}?session=S&key=K").Contains("openstreetmap", StringComparison.Ordinal)
+                + " " + SCCosmos.CallejeroMapa.Js("https://tile.googleapis.com/v1/2dtiles/{z}/{x}/{y}?session=S&key=K").Contains("googleapis", StringComparison.Ordinal),
+                "null True False");
+
+            ahora = ahora.AddDays(1);
+            Ver("Cupo de Google: al día siguiente vuelve a haber (lo del mes sigue contando)",
+                $"{CupoGoogle.Queda(CupoGoogle.Servicio.Geocoding)} {CupoGoogle.Gastado(CupoGoogle.Servicio.Geocoding)} {CupoGoogle.Gastado(CupoGoogle.Servicio.Teselas)}",
+                "True (0, 300) (0, 3000)");
+            Ver("Cupo de Google: con cupo, el mapa usa el de Google y apunta cada tesela",
+                SCCosmos.CallejeroMapa.Js("https://tile.googleapis.com/v1/2dtiles/{z}/{x}/{y}?session=S&key=K").Contains("window.external.Tesela()", StringComparison.Ordinal),
+                true);
+
+            File.WriteAllText(CupoGoogle.Archivo, """{"Mes":"2026-12","Dia":"2026-12-11","GeocodingDia":0,"GeocodingMes":8999}""");
+            Ver("Cupo de Google: como mucho 9.000 al mes (se lee lo apuntado en el archivo)",
+                $"{CupoGoogle.Gastar(CupoGoogle.Servicio.Geocoding, 2)} {CupoGoogle.Gastar(CupoGoogle.Servicio.Geocoding)} {CupoGoogle.Queda(CupoGoogle.Servicio.Geocoding)}",
+                "False True False");
+
+            ahora = new DateTime(2027, 1, 1, 7, 59, 0, DateTimeKind.Utc);
+            bool aunDiciembre = !CupoGoogle.Queda(CupoGoogle.Servicio.Geocoding);
+            ahora = ahora.AddMinutes(2);
+            Ver("Cupo de Google: el mes cambia a la medianoche del Pacífico (8:00 UTC)",
+                $"{aunDiciembre} {CupoGoogle.Queda(CupoGoogle.Servicio.Geocoding)} {CupoGoogle.Gastado(CupoGoogle.Servicio.Geocoding)}", "True True (0, 0)");
+        }
+        finally
+        {
+            CupoGoogle.Archivo = archivoAntes;
+            CupoGoogle.AhoraUtc = () => DateTime.UtcNow;
+        }
     }
 
     // Sin conexión: ninguna petición llega.

@@ -667,10 +667,10 @@ namespace SCCosmos
         {
             var sb = new System.Text.StringBuilder();
 
-            // El callejero: el de Google si se ha podido (CallejeroGoogleAsync); si no, el de OpenStreetMap.
-            string callejero = _callejeroGoogle is { Length: > 0 } google
-                ? $"L.tileLayer('{google}', {{ attribution: 'Datos del mapa © Google', maxZoom: 21 }}).addTo(map);"
-                : "L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap contributors' }).addTo(map);";
+            // El callejero: el de Google si se ha podido (CallejeroGoogleAsync) y queda cupo; si no, el de
+            // OpenStreetMap. Sus teselas se apuntan al cupo por window.external.
+            string callejero = CallejeroMapa.Js(_callejeroGoogle);
+            MapaWebBrowser.ObjectForScripting ??= new PuenteCallejero();
 
             var personasConCoords = _todasLasPersonas.Where(p => string.IsNullOrWhiteSpace(p.FechaEliminacion) && p.Latitud != 0 && p.Latitud != 999 && p.Longitud != 0 && p.Longitud != 999).ToList();
 

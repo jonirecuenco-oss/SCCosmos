@@ -4535,10 +4535,8 @@ namespace SCCosmos
                 }
             }
 
-            // El callejero: el de Google si se ha podido (CallejeroGoogleAsync); si no, el de OpenStreetMap.
-            string callejero = _callejeroGoogle is { Length: > 0 } google
-                ? $"L.tileLayer('{EscapeJsString(google)}', {{ attribution: 'Datos del mapa © Google', maxZoom: 21 }}).addTo(map);"
-                : "L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap contributors', maxZoom: 19 }).addTo(map);";
+            // El callejero: el de Google si se ha podido (CallejeroGoogleAsync) y queda cupo; si no, el de OpenStreetMap.
+            string callejero = CallejeroMapa.Js(_callejeroGoogle);
 
             // La leyenda de las demás (las que están en el mapa, por orden alfabético).
             string leyendaOtras = string.Join(",", enElMapa
@@ -4669,6 +4667,9 @@ namespace SCCosmos
             // Fuera de la llamada del mapa: la ficha es una ventana modal.
             public void EditarPersona(int id) =>
                 _pagina.Dispatcher.BeginInvoke(new Action(() => _pagina.EditarPersonaDesdeMapa(id)));
+
+            // Cada tesela del callejero de Google, al cupo gratis (CallejeroMapa).
+            public bool Tesela() => CallejeroMapa.Tesela();
         }
 
         // «Editar» en el mapa: su ficha y, si se guardó, el mapa otra vez (con la dirección nueva).
