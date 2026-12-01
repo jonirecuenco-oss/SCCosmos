@@ -4417,10 +4417,12 @@ namespace SCCosmos
             MapaWebBrowser.Visibility = Visibility.Collapsed;
         }
 
-        // El mapa de la visita: de esta congregación, sus publicadores (chinchetas), su salón del
-        // Reino (cuadrado «SR») y sus territorios (borde continuo). En dos capas que se activan en
-        // el mapa (desactivadas al abrirlo): los territorios (borde discontinuo) y los salones de las
-        // demás congregaciones, y sus publicadores (círculos). Nada se distingue solo por el color.
+        // El mapa de la visita. De esta congregación: sus publicadores (chincheta azul), su salón del
+        // Reino (casita) y sus territorios (borde azul). En dos capas que se activan en el mapa
+        // (desactivadas al abrirlo), las demás congregaciones, cada una con su color y su trazo
+        // (continuo, discontinuo o de puntos): sus territorios y salones, y sus publicadores (la misma
+        // chincheta, de su color). Nada depende solo del color: al pasar el ratón sale de qué
+        // congregación es, y una leyenda las nombra. Cada publicador lleva «Editar» (abre su ficha).
         // El navegador es el de Internet Explorer: JavaScript sin sintaxis moderna.
         private void DibujarMapa(List<Persona> personas)
         {
@@ -4429,12 +4431,19 @@ namespace SCCosmos
             string Html(string? texto) => EscapeJsString(System.Net.WebUtility.HtmlEncode(texto ?? ""));
             string PopupTerritorio(string nombre, string descripcion) =>
                 $"'<div style=\\'max-height:250px; overflow-y:auto; font-family:Segoe UI;\\'><h3 style=\\'margin-top:0px; margin-bottom:5px; color:#1e1e1e;\\'>{EscapeJsString(nombre)}</h3>{EscapeJsString((descripcion ?? "").Replace("\n", "<br>"))}</div>'";
+            // Nombre, su congregación (si es de otra) y dirección, con el botón para abrir su ficha.
+            string PopupPersona(Persona p, string? congregacion) =>
+                $"'<b>{Html(p.Nombre)}</b><br>{(congregacion is null ? "" : Html(congregacion) + "<br>")}{Html(p.Direccion)}"
+                + $"<br><button class=\"editar\" onclick=\"editar({p.Id})\">Editar</button>'";
+
+            // El botón «Editar» de cada publicador llama a SCCosmos (window.external).
+            MapaWebBrowser.ObjectForScripting ??= new PuenteMapa(this);
 
             var sb = new System.Text.StringBuilder();
 
             foreach (var p in personas.Where(p => ConCoordenadas(p.Latitud, p.Longitud)))
             {
-                sb.AppendLine($"markers.push(L.marker([{Num(p.Latitud)}, {Num(p.Longitud)}]).addTo(map).bindPopup('<b>{Html(p.Nombre)}</b><br>{Html(p.Direccion)}'));");
+                sb.AppendLine($"markers.push(L.marker([{Num(p.Latitud)}, {Num(p.Longitud)}], {{ icon: chincheta(AZUL) }}).addTo(map).bindPopup({PopupPersona(p, null)}));");
             }
 
             var congregaciones = DatabaseHelper.ObtenerCongregaciones();
@@ -4442,7 +4451,7 @@ namespace SCCosmos
 
             if (congre != null && ConCoordenadas(congre.Latitud, congre.Longitud))
             {
-                sb.AppendLine($"markers.push(salon({Num(congre.Latitud)}, {Num(congre.Longitud)}, true, '<b>Salón del Reino</b><br><b>{Html(congre.Nombre)}</b><br>{Html(congre.DireccionSR)}').addTo(map));");
+                sb.AppendLine($"markers.push(salon({Num(congre.Latitud)}, {Num(congre.Longitud)}, AZUL_SALON, true, '<b>Salón del Reino</b><br><b>{Html(congre.Nombre)}</b><br>{Html(congre.DireccionSR)}').addTo(map));");
             }
 
             var poligonos = DatabaseHelper.ObtenerElementosMapa().Where(e => e.Tipo == "Polygon").ToList();
@@ -4454,19 +4463,56 @@ namespace SCCosmos
                 sb.AppendLine($"polygons.push(L.polygon({terr.Coordenadas}, {{color: '#4BA3E3', weight: 2, fillOpacity: 0.15}}).addTo(map).bindPopup({PopupTerritorio(terr.Nombre, terr.Descripcion)}));");
             }
 
-            // Las demás congregaciones: sus territorios y salones, y sus publicadores con ubicación.
+            // Las demás congregaciones, cada una con su color y su trazo (por orden alfabético, para
+            // que no cambien de un día a otro): colores que se distinguen con daltonismo y, como no
+            // basta, tres trazos y su nombre al pasar el ratón y en la leyenda.
+            string[] colores = { "#CC6677", "#332288", "#117733", "#882255", "#44AA99", "#999933", "#AA4499", "#DDCC77" };
+            string[] trazos = { "", "10 6", "3 6" };
+            var otras = congregaciones
+                .Where(c => c.Codigo != _congreCodigo)
+                .OrderBy(c => c.Nombre, StringComparer.Create(CultureInfo.GetCultureInfo("es-ES"), true))
+                .ToList();
+            var estilo = otras
+                .Select((c, i) => (c.Codigo, Color: colores[i % colores.Length], Trazo: trazos[i / colores.Length % trazos.Length]))
+                .ToDictionary(x => x.Codigo, x => (x.Color, x.Trazo));
+            var enElMapa = new List<(string Nombre, string Color, string Trazo)>();
+            var yaEnLeyenda = new HashSet<string>();
+
+            void ALaLeyenda(string nombre, string color, string trazo)
+            {
+                if (yaEnLeyenda.Add(nombre)) enElMapa.Add((nombre, color, trazo));
+            }
+
+            // De qué congregación es un territorio, por el nombre (como los de esta): la que se llama
+            // igual o, si no, la de nombre más largo contenido en el suyo (o que lo contiene).
+            Congregacion DeQuien(string territorio) =>
+                otras.FirstOrDefault(c => string.Equals(c.Nombre, territorio, StringComparison.OrdinalIgnoreCase))
+                ?? otras
+                    .Where(c => !string.IsNullOrWhiteSpace(c.Nombre)
+                                && (territorio.IndexOf(c.Nombre, StringComparison.OrdinalIgnoreCase) >= 0
+                                    || c.Nombre.IndexOf(territorio, StringComparison.OrdinalIgnoreCase) >= 0))
+                    .OrderByDescending(c => c.Nombre.Length)
+                    .FirstOrDefault();
+
             foreach (var terr in poligonos.Except(deEsta))
             {
-                sb.AppendLine($"L.polygon({terr.Coordenadas}, {{color: '#E8A33D', weight: 2, dashArray: '6 5', fillOpacity: 0.08}}).bindPopup({PopupTerritorio(terr.Nombre, terr.Descripcion)}).addTo(otrasCongregaciones);");
+                Congregacion deQuien = DeQuien(terr.Nombre ?? "");
+                (string color, string trazo) = deQuien != null ? estilo[deQuien.Codigo] : ("#777777", "2 5");
+                string nombreDeQuien = deQuien?.Nombre ?? "Sin congregación";
+                ALaLeyenda(nombreDeQuien, color, trazo);
+                sb.AppendLine($"L.polygon({terr.Coordenadas}, {{color: '{color}', weight: 3, dashArray: '{trazo}', fillColor: '{color}', fillOpacity: 0.12}}).bindTooltip('{Html(nombreDeQuien)}', {{sticky: true}}).bindPopup({PopupTerritorio(terr.Nombre, terr.Descripcion)}).addTo(otrasCongregaciones);");
             }
 
             int conUbicacion = 0;
 
-            foreach (var otra in congregaciones.Where(c => c.Codigo != _congreCodigo))
+            foreach (var otra in otras)
             {
+                (string color, string trazo) = estilo[otra.Codigo];
+
                 if (ConCoordenadas(otra.Latitud, otra.Longitud))
                 {
-                    sb.AppendLine($"salon({Num(otra.Latitud)}, {Num(otra.Longitud)}, false, '<b>Salón del Reino</b><br><b>{Html(otra.Nombre)}</b><br>{Html(otra.DireccionSR)}').addTo(otrasCongregaciones);");
+                    ALaLeyenda(otra.Nombre, color, trazo);
+                    sb.AppendLine($"salon({Num(otra.Latitud)}, {Num(otra.Longitud)}, '{color}', false, '<b>Salón del Reino</b><br><b>{Html(otra.Nombre)}</b><br>{Html(otra.DireccionSR)}').bindTooltip('{Html(otra.Nombre)}').addTo(otrasCongregaciones);");
                 }
 
                 // Los que siguen en esa congregación (sin bajas ni trasladados), con ubicación.
@@ -4474,9 +4520,15 @@ namespace SCCosmos
                              .Where(p => string.IsNullOrWhiteSpace(p.FechaEliminacion) && p.TrasladoSiguienteId == 0 && ConCoordenadas(p.Latitud, p.Longitud)))
                 {
                     conUbicacion++;
-                    sb.AppendLine($"L.circleMarker([{Num(p.Latitud)}, {Num(p.Longitud)}], {{radius: 5, color: '#7A4100', weight: 1, fillColor: '#E8A33D', fillOpacity: 0.9}}).bindPopup('<b>{Html(p.Nombre)}</b><br>{Html(otra.Nombre)}<br>{Html(p.Direccion)}').addTo(otrosPublicadores);");
+                    ALaLeyenda(otra.Nombre, color, trazo);
+                    sb.AppendLine($"L.marker([{Num(p.Latitud)}, {Num(p.Longitud)}], {{ icon: chincheta('{color}') }}).bindTooltip('{Html(otra.Nombre)}').bindPopup({PopupPersona(p, otra.Nombre)}).addTo(otrosPublicadores);");
                 }
             }
+
+            // La leyenda de las demás (las que están en el mapa, por orden alfabético).
+            string leyendaOtras = string.Join(",", enElMapa
+                .OrderBy(x => x.Nombre, StringComparer.Create(CultureInfo.GetCultureInfo("es-ES"), true))
+                .Select(x => $"{{ n: '{Html(x.Nombre)}', c: '{x.Color}', d: '{x.Trazo}' }}"));
 
             string html = $@"
             <!DOCTYPE html>
@@ -4487,11 +4539,12 @@ namespace SCCosmos
                 <script src='https://unpkg.com/leaflet@1.7.1/dist/leaflet.js'></script>
                 <style>
                     body{{margin:0;padding:0;overflow:hidden;background:#252526;font-family:Segoe UI, sans-serif;}} #map{{height:100vh;width:100vw;background:#252526;}}
-                    .sr{{box-sizing:border-box;text-align:center;line-height:24px;font:bold 12px 'Segoe UI', sans-serif;border-radius:6px;box-shadow:0 1px 4px rgba(0,0,0,.5);}}
-                    .sr-propio{{background:#1E4A6E;color:#fff;border:2px solid #fff;}}
-                    .sr-otro{{background:#fff;color:#7A4100;border:2px dashed #7A4100;}}
+                    .pin, .casita{{background:none;border:none;}}
+                    .editar{{margin-top:6px;padding:3px 12px;font:12px 'Segoe UI', sans-serif;cursor:pointer;}}
                     .leaflet-control-layers label{{font:13px 'Segoe UI', sans-serif;}}
                     .leyenda{{background:#fff;padding:6px 9px;border-radius:6px;font:12px 'Segoe UI', sans-serif;line-height:1.6;box-shadow:0 1px 4px rgba(0,0,0,.3);}}
+                    .leyenda-otras{{max-height:45vh;overflow-y:auto;}}
+                    .leyenda svg{{vertical-align:middle;}}
                 </style>
             </head><body>
                 <div id='map'></div>
@@ -4504,10 +4557,30 @@ namespace SCCosmos
                     var otrasCongregaciones = L.layerGroup();
                     var otrosPublicadores = L.layerGroup();
 
-                    // El salón del Reino: un cuadrado con «SR» (el de esta congregación, relleno; el de las demás, con borde discontinuo).
-                    function salon(lat, lon, propio, texto) {{
-                        var icono = L.divIcon({{ className: propio ? 'sr sr-propio' : 'sr sr-otro', html: 'SR', iconSize: [28, 28], iconAnchor: [14, 14], popupAnchor: [0, -12] }});
+                    var AZUL = '#2A81CB', AZUL_SALON = '#1E4A6E';
+
+                    // Un publicador: la misma chincheta para todos, de su color.
+                    function chincheta(color) {{
+                        var svg = '<svg width=""25"" height=""41"" viewBox=""0 0 25 41"">'
+                            + '<path d=""M12.5 1C6.2 1 1 6.2 1 12.5c0 8.6 11.5 27 11.5 27S24 21.1 24 12.5C24 6.2 18.8 1 12.5 1z"" fill=""' + color + '"" stroke=""#333333"" stroke-opacity=""0.6"" stroke-width=""1.5""/>'
+                            + '<circle cx=""12.5"" cy=""12.5"" r=""4.5"" fill=""#ffffff""/></svg>';
+                        return L.divIcon({{ className: 'pin', html: svg, iconSize: [25, 41], iconAnchor: [12, 40], popupAnchor: [1, -34], tooltipAnchor: [12, -24] }});
+                    }}
+
+                    // El salón del Reino: una casita (la de esta congregación, algo mayor).
+                    function salon(lat, lon, color, propio, texto) {{
+                        var t = propio ? 34 : 28;
+                        var svg = '<svg width=""' + t + '"" height=""' + t + '"" viewBox=""0 0 30 30"">'
+                            + '<path d=""M15 2.5 L28.5 14 L24.5 14 L24.5 27.5 L5.5 27.5 L5.5 14 L1.5 14 Z"" fill=""' + color + '"" stroke=""#ffffff"" stroke-width=""2"" stroke-linejoin=""round""/>'
+                            + '<rect x=""12"" y=""18"" width=""6"" height=""9.5"" fill=""#ffffff""/></svg>';
+                        var icono = L.divIcon({{ className: 'casita', html: svg, iconSize: [t, t], iconAnchor: [t / 2, t - 2], popupAnchor: [0, -t + 6], tooltipAnchor: [t / 2, -t / 2] }});
                         return L.marker([lat, lon], {{ icon: icono, zIndexOffset: 1000 }}).bindPopup(texto);
+                    }}
+
+                    // «Editar»: SCCosmos abre la ficha del publicador.
+                    function editar(id) {{
+                        map.closePopup();
+                        try {{ window.external.EditarPersona(id); }} catch (e) {{ }}
                     }}
                     
                     {sb}
@@ -4520,11 +4593,34 @@ namespace SCCosmos
                     var leyenda = L.control({{ position: 'bottomleft' }});
                     leyenda.onAdd = function () {{
                         var div = L.DomUtil.create('div', 'leyenda');
-                        div.innerHTML = '<b>Esta congregación:</b> chincheta = publicador · SR relleno = salón del Reino · borde continuo = territorio<br>'
-                            + '<b>Otras:</b> círculo = publicador · SR con borde discontinuo = salón · borde discontinuo = territorio';
+                        div.innerHTML = '<b>Esta congregación:</b> chincheta azul = publicador · casita = salón del Reino · borde azul = territorio<br>'
+                            + '<b>Otras:</b> cada una con su color y su trazo (al pasar el ratón sale cuál es)';
                         return div;
                     }};
                     leyenda.addTo(map);
+
+                    // Al activar las demás congregaciones: cuál es cada color y trazo.
+                    var otras = [{leyendaOtras}];
+                    var leyendaOtras = L.control({{ position: 'bottomright' }});
+                    var leyendaOtrasPuesta = false;
+                    leyendaOtras.onAdd = function () {{
+                        var div = L.DomUtil.create('div', 'leyenda leyenda-otras');
+                        var html = '<b>Otras congregaciones</b>';
+                        for (var i = 0; i < otras.length; i++) {{
+                            html += '<div><svg width=""36"" height=""10""><line x1=""1"" y1=""5"" x2=""35"" y2=""5"" stroke=""' + otras[i].c + '"" stroke-width=""4""'
+                                + (otras[i].d ? ' stroke-dasharray=""' + otras[i].d + '""' : '') + '/></svg> ' + otras[i].n + '</div>';
+                        }}
+                        div.innerHTML = html;
+                        L.DomEvent.disableScrollPropagation(div);
+                        return div;
+                    }};
+                    function ponerLeyendaOtras() {{
+                        var ver = map.hasLayer(otrasCongregaciones) || map.hasLayer(otrosPublicadores);
+                        if (ver && !leyendaOtrasPuesta && otras.length) {{ leyendaOtras.addTo(map); leyendaOtrasPuesta = true; }}
+                        else if (!ver && leyendaOtrasPuesta) {{ map.removeControl(leyendaOtras); leyendaOtrasPuesta = false; }}
+                    }}
+                    map.on('overlayadd', ponerLeyendaOtras);
+                    map.on('overlayremove', ponerLeyendaOtras);
                     
                     var bounds = L.latLngBounds();
                     markers.forEach(function(m) {{ bounds.extend(m.getLatLng()); }});
@@ -4545,6 +4641,35 @@ namespace SCCosmos
         {
             if (string.IsNullOrEmpty(s)) return "";
             return s.Replace("\\", "\\\\").Replace("'", "\\'").Replace("\r", "").Replace("\n", "").Replace("\u2028", "").Replace("\u2029", "");
+        }
+
+        /// <summary>Lo que puede pedir el mapa (su JavaScript, con window.external): abrir la ficha de un publicador.</summary>
+        [System.Runtime.InteropServices.ComVisible(true)]
+        public class PuenteMapa
+        {
+            private readonly VisitasPage _pagina;
+
+            public PuenteMapa(VisitasPage pagina) => _pagina = pagina;
+
+            // Fuera de la llamada del mapa: la ficha es una ventana modal.
+            public void EditarPersona(int id) =>
+                _pagina.Dispatcher.BeginInvoke(new Action(() => _pagina.EditarPersonaDesdeMapa(id)));
+        }
+
+        // «Editar» en el mapa: su ficha y, si se guardó, el mapa otra vez (con la dirección nueva).
+        private void EditarPersonaDesdeMapa(int id)
+        {
+            if (id <= 0)
+            {
+                return;
+            }
+
+            AbrirFormularioPersona(id);
+
+            if (!_mapaCargado && ReferenceEquals(TabsVisita.SelectedItem, TabMapa))
+            {
+                TabMapa_Selected(TabMapa, new RoutedEventArgs());
+            }
         }
 
         // =====================================
