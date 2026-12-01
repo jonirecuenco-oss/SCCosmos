@@ -27,12 +27,13 @@ namespace SCCosmos.Sincro;
 //     "ancianos":    { "hora", "lugar", "lat", "lon" },          (viernes)
 //     "precursores": { "dia", "hora", "lugar", "lat", "lon" }    (miércoles o sábado)
 //   },
-//   "comidas":     [ { "dia", "familia", "telefono", "direccion", "lat", "lon" } ],
-//   "alojamiento": { "familia", "telefono", "direccion", "lat", "lon" },
+//   "comidas":     [ { "dia", "familia", "telefono", "direccion", "direccion2", "lat", "lon" } ],
+//   "alojamiento": { "familia", "telefono", "direccion", "direccion2", "lat", "lon" },
 //   "predicacion": [ { "franja": "Miércoles mañana", "hora", "lugar", "lat", "lon",
 //                      "sc":     [ { "nombre", "faceta", "leccion", "notas" } ],
 //                      "esposa": [ ... ] } ],
-//   "pastoreo":    [ { "nombre", "dia", "hora", "direccion", "lat", "lon", "descripcion" } ],
+//   "pastoreo":    [ { "nombre", "dia", "hora", "direccion", "direccion2", "lat", "lon", "descripcion" } ],
+//   («direccion2»: el piso, la escalera… opcional; va en las notas, no en la ubicación: no cuenta para el mapa ni los trayectos)
 //   "asuntos":     [ { "texto", "propone" } ],   (antes, solo el texto: [ "..." ])
 //   "fisico":      [ "cuentas", "mantenimiento", "territorios" ]   (los llevarán en papel)
 // }
@@ -493,7 +494,7 @@ public static class ProgramaWeb
                 Hora = "13:30",
                 TipoActividad = "Comida",
                 Responsable = "Ambos",
-                Notas = Juntar(familia, Texto(comida, "telefono")),
+                Notas = Juntar(Juntar(familia, Texto(comida, "telefono")), Texto(comida, "direccion2")),
                 Ubicacion = Texto(comida, "direccion"),
                 Latitud = Numero(comida, "lat"),
                 Longitud = Numero(comida, "lon")
@@ -513,7 +514,7 @@ public static class ProgramaWeb
                     Hora = "22:00",
                     TipoActividad = "Alojamiento",
                     Responsable = "Ambos",
-                    Notas = Juntar(familiaAlojamiento, Texto(alojamiento, "telefono")),
+                    Notas = Juntar(Juntar(familiaAlojamiento, Texto(alojamiento, "telefono")), Texto(alojamiento, "direccion2")),
                     Ubicacion = Texto(alojamiento, "direccion"),
                     Latitud = Numero(alojamiento, "lat"),
                     Longitud = Numero(alojamiento, "lon")
@@ -607,9 +608,10 @@ public static class ProgramaWeb
                 Hora = Hora(Texto(visita, "hora")),
                 TipoActividad = "Visita de pastoreo",
                 Responsable = "SC",
-                // Quién visita, con quién va (como los publicadores de una salida) y la descripción.
-                Notas = Juntar(
+                // Quién visita, con quién va (como los publicadores de una salida), la línea 2 de la dirección y la descripción.
+                Notas = Juntar(Juntar(
                     Juntar(nombre, Texto(visita, "acompanante") is { Length: > 0 } acompanante ? "Acompañante: " + acompanante : ""),
+                    Texto(visita, "direccion2")),
                     Texto(visita, "descripcion")),
                 Ubicacion = Texto(visita, "direccion"),
                 Latitud = Numero(visita, "lat"),

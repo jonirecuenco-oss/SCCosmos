@@ -305,6 +305,10 @@ public partial class PersonaDetallePage : ContentPage
             TxtTelefonoEmergencia.Text =
                 _extra?.TelefonoEmergencia
                 ?? "";
+
+            TxtDireccion2.Text =
+                _extra?.Direccion2
+                ?? "";
         }
         catch
         {
@@ -1209,6 +1213,9 @@ public partial class PersonaDetallePage : ContentPage
             string telefonoEmergencia =
                 TxtTelefonoEmergencia.Text?.Trim() ?? "";
 
+            string direccion2 =
+                TxtDireccion2.Text?.Trim() ?? "";
+
             await Task.Run(() =>
             {
                 DatabaseHelper
@@ -1227,6 +1234,11 @@ public partial class PersonaDetallePage : ContentPage
                         _personaId,
                         contactoEmergencia,
                         telefonoEmergencia);
+
+                DatabaseHelper
+                    .GuardarDireccion2PersonaMobile(
+                        _personaId,
+                        direccion2);
             });
 
             // Los cambios se envían de inmediato (dispositivos y carpeta):

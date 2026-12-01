@@ -1081,7 +1081,7 @@ namespace SCCosmos
                                     NombreComun, Direccion, Latitud, Longitud, ConyugeId, EmailJW,
                                     Notas, OrigenRegistro, AprobadoExhibidores, RequisitoHoras,
                                     TrasladoAnteriorId, TrasladoSiguienteId, FechaTraslado,
-                                    RequisitoFijado, SaludDelicada, ContactoEmergencia, TelefonoEmergencia
+                                    RequisitoFijado, SaludDelicada, ContactoEmergencia, TelefonoEmergencia, Direccion2
                                 )
                                 VALUES
                                 (
@@ -1095,7 +1095,9 @@ namespace SCCosmos
                                     COALESCE((SELECT RequisitoFijado FROM Personas WHERE Id = $anteriorId), 0),
                                     COALESCE((SELECT SaludDelicada FROM Personas WHERE Id = $anteriorId), 0),
                                     (SELECT ContactoEmergencia FROM Personas WHERE Id = $anteriorId),
-                                    (SELECT TelefonoEmergencia FROM Personas WHERE Id = $anteriorId)
+                                    (SELECT TelefonoEmergencia FROM Personas WHERE Id = $anteriorId),
+                                    -- La línea 2, solo si sigue en la misma dirección.
+                                    (SELECT Direccion2 FROM Personas WHERE Id = $anteriorId AND COALESCE(Direccion, '') = COALESCE($dir, ''))
                                 );
                                 SELECT last_insert_rowid();";
 
@@ -1375,6 +1377,42 @@ namespace SCCosmos
                         ? (reader.GetString(0), reader.GetString(1))
                         : ("", "");
                 }
+            }
+        }
+
+        /// <summary>
+        /// La línea 2 de la dirección (el piso, la escalera, la puerta…; la guarda el
+        /// registro raíz, como el contacto de emergencia). No cuenta para las coordenadas.
+        /// </summary>
+        public static string ObtenerDireccion2Persona(int personaId)
+        {
+            using (var connection = new SqliteConnection(ConnectionString))
+            {
+                connection.Open();
+                var cmd = connection.CreateCommand();
+                cmd.CommandText = @"
+                    SELECT COALESCE(Direccion2, '')
+                    FROM Personas
+                    WHERE Id = COALESCE(NULLIF((SELECT PersonaRaizId FROM Personas WHERE Id = $id), 0), $id);";
+                cmd.Parameters.AddWithValue("$id", personaId);
+                return cmd.ExecuteScalar() as string ?? "";
+            }
+        }
+
+        public static void GuardarDireccion2Persona(int personaId, string direccion2)
+        {
+            using (var connection = new SqliteConnection(ConnectionString))
+            {
+                connection.Open();
+                var cmd = connection.CreateCommand();
+                cmd.CommandText = @"
+                    UPDATE Personas
+                    SET Direccion2 = $direccion2
+                    WHERE Id = COALESCE(NULLIF((SELECT PersonaRaizId FROM Personas WHERE Id = $id), 0), $id)
+                      AND COALESCE(Direccion2, '') <> $direccion2;";
+                cmd.Parameters.AddWithValue("$direccion2", (direccion2 ?? "").Trim());
+                cmd.Parameters.AddWithValue("$id", personaId);
+                cmd.ExecuteNonQuery();
             }
         }
 

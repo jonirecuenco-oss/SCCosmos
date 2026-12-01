@@ -416,6 +416,17 @@
                                 x:Name="TxtDireccion"
                                 TextColor="{StaticResource TextoPrincipal}"/>
 
+                            <!-- El piso, la escalera…: no cuenta para el mapa -->
+                            <Label Text="Dirección (línea 2)"
+                                   TextColor="{StaticResource TextoTerciario}"
+                                   FontSize="12"/>
+
+                            <Entry
+                                x:Name="TxtDireccion2"
+                                Placeholder="Piso, escalera, puerta… (opcional)"
+                                PlaceholderColor="{StaticResource TextoTerciario}"
+                                TextColor="{StaticResource TextoPrincipal}"/>
+
                             <Grid
                                 ColumnDefinitions="*,*"
                                 ColumnSpacing="10"

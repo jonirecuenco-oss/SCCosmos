@@ -114,6 +114,14 @@ public static class EsquemaBase
             "TelefonoEmergencia",
             "TEXT");
 
+        // La línea 2 de la dirección (el piso, la escalera, la puerta…): la guarda
+        // el registro raíz; no cuenta para las coordenadas ni se busca en los mapas.
+        AnadirSiFalta(
+            conexion,
+            "Personas",
+            "Direccion2",
+            "TEXT");
+
         // Horas en otras actividades que se suman a las de predicación.
         AnadirSiFalta(
             conexion,

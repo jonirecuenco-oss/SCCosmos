@@ -28,6 +28,7 @@ public static partial class DatabaseHelper
     public bool SaludDelicada { get; set; }
         public string ContactoEmergencia { get; set; } = "";
         public string TelefonoEmergencia { get; set; } = "";
+        public string Direccion2 { get; set; } = "";
         public int TrasladoAnteriorId { get; set; }
         public int TrasladoSiguienteId { get; set; }
         public string FechaTraslado { get; set; } = "";
@@ -68,7 +69,8 @@ public static partial class DatabaseHelper
                 (SELECT COALESCE(r.RequisitoFijado, 0) FROM Personas r WHERE r.Id = COALESCE(NULLIF(Personas.PersonaRaizId, 0), Personas.Id)),
                 (SELECT COALESCE(r.SaludDelicada, 0) FROM Personas r WHERE r.Id = COALESCE(NULLIF(Personas.PersonaRaizId, 0), Personas.Id)),
                 (SELECT COALESCE(r.ContactoEmergencia, '') FROM Personas r WHERE r.Id = COALESCE(NULLIF(Personas.PersonaRaizId, 0), Personas.Id)),
-                (SELECT COALESCE(r.TelefonoEmergencia, '') FROM Personas r WHERE r.Id = COALESCE(NULLIF(Personas.PersonaRaizId, 0), Personas.Id))
+                (SELECT COALESCE(r.TelefonoEmergencia, '') FROM Personas r WHERE r.Id = COALESCE(NULLIF(Personas.PersonaRaizId, 0), Personas.Id)),
+                (SELECT COALESCE(r.Direccion2, '') FROM Personas r WHERE r.Id = COALESCE(NULLIF(Personas.PersonaRaizId, 0), Personas.Id))
             FROM Personas
             WHERE Id = $id
             LIMIT 1;
@@ -122,8 +124,48 @@ public static partial class DatabaseHelper
                 Texto(reader, 10, ""),
 
             TelefonoEmergencia =
-                Texto(reader, 11, "")
+                Texto(reader, 11, ""),
+
+            Direccion2 =
+                Texto(reader, 12, "")
         };
+    }
+
+
+    /// <summary>
+    /// La línea 2 de la dirección (el piso, la escalera, la puerta…): en el registro
+    /// raíz, como el contacto de emergencia. No cuenta para las coordenadas.
+    /// </summary>
+    public static void GuardarDireccion2PersonaMobile(
+        int personaId,
+        string direccion2)
+    {
+        if (personaId <= 0)
+        {
+            return;
+        }
+
+        using var connection =
+            new SqliteConnection(
+                ConnectionString);
+
+        connection.Open();
+
+        using SqliteCommand cmd =
+            connection.CreateCommand();
+
+        cmd.CommandText =
+            """
+            UPDATE Personas
+            SET Direccion2 = $direccion2
+            WHERE Id = COALESCE(NULLIF((SELECT PersonaRaizId FROM Personas WHERE Id = $id), 0), $id)
+              AND COALESCE(Direccion2, '') <> $direccion2;
+            """;
+
+        cmd.Parameters.AddWithValue("$direccion2", (direccion2 ?? "").Trim());
+        cmd.Parameters.AddWithValue("$id", personaId);
+
+        cmd.ExecuteNonQuery();
     }
 
 

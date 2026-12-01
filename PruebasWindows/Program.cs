@@ -1233,6 +1233,14 @@ internal static class Programa
                 + " | " + ProgramaWeb.TextoEnFisico("{\"version\":1}") + " | " + ProgramaWeb.TextoEnFisico("no es JSON"),
             "Llevarán en físico: las cuentas de la congregación y los territorios variados para predicar. | Llevarán en físico: las cuentas del Comité de Mantenimiento. |  | ");
         Ver("Web: pastoreo con acompañante", ProgramaWeb.AEventos("{\"version\":1,\"pastoreo\":[{\"nombre\":\"Familia Sanz\",\"acompanante\":\"Juan Pérez\",\"dia\":\"Viernes\",\"hora\":\"17:00\",\"descripcion\":\"Ánimo\"}]}").Eventos.Single().Notas, "Familia Sanz · Acompañante: Juan Pérez · Ánimo");
+        Ver("Web: la línea 2 de la dirección va en las notas, no en la ubicación (comida, alojamiento y pastoreo)",
+            string.Join(" | ", ProgramaWeb.AEventos("{\"version\":1,"
+                + "\"comidas\":[{\"dia\":\"Jueves\",\"familia\":\"Familia Gil\",\"telefono\":\"600\",\"direccion\":\"Calle Mayor 1\",\"direccion2\":\"2º B\"}],"
+                + "\"alojamiento\":{\"familia\":\"Familia Ruiz\",\"direccion\":\"Calle Sol 2\",\"direccion2\":\"Bajo izquierda\"},"
+                + "\"pastoreo\":[{\"nombre\":\"Familia Sanz\",\"acompanante\":\"Juan Pérez\",\"dia\":\"Viernes\",\"hora\":\"17:00\",\"direccion\":\"Calle Luna 3\",\"direccion2\":\"Esc. 2, 1º A\",\"descripcion\":\"Ánimo\"}]}")
+                .Eventos.Where(e => e.TipoActividad != "Alojamiento" || e.DiaSemana == "Jueves")
+                .Select(e => $"{e.TipoActividad}: {e.Notas} @ {e.Ubicacion}")),
+            "Comida: Familia Gil · 600 · 2º B @ Calle Mayor 1 | Alojamiento: Familia Ruiz · Bajo izquierda @ Calle Sol 2 | Visita de pastoreo: Familia Sanz · Acompañante: Juan Pérez · Esc. 2, 1º A · Ánimo @ Calle Luna 3");
         Ver("Web: coordenadas", eventosWeb.First().Latitud, 39.9);
         Ver("Web: asuntos", string.Join("|", asuntosWeb), "Limpieza del salón|Grupos");
         Ver("Web: código del enlace", ProgramaWeb.CodigoValido(ProgramaWeb.NuevoCodigo()) && !ProgramaWeb.CodigoValido("../../etc/passwd"), true);
@@ -1284,6 +1292,11 @@ internal static class Programa
             $"{DatabaseHelper.ObtenerEmergenciaPersona((int)raizEmergencia)} {DatabaseHelper.ObtenerEmergenciaPersona(versionEmergencia)} "
             + Texto($"SELECT COALESCE(ContactoEmergencia, '-') FROM Personas WHERE Id = {versionEmergencia}"),
             "(Ana (hija), 600 111 222) (Ana (hija), 600 111 222) -");
+        DatabaseHelper.GuardarDireccion2Persona(versionEmergencia, " 2º B, escalera 1 ");
+        Ver("Personas: la línea 2 de la dirección en el registro raíz (también desde una versión del mes; la dirección no cambia)",
+            $"{DatabaseHelper.ObtenerDireccion2Persona((int)raizEmergencia)} | {DatabaseHelper.ObtenerDireccion2Persona(versionEmergencia)} | "
+            + Texto($"SELECT COALESCE(Direccion2, '-') || ' ' || COALESCE(Direccion, '') FROM Personas WHERE Id = {versionEmergencia}"),
+            "2º B, escalera 1 | 2º B, escalera 1 | - ");
         var t0 = new DateTime(2026, 11, 24, 16, 0, 0);
         var (cocheL1, cocheB1) = SCCosmos.Sincro.Coche.Aplicar(t0.AddMinutes(2), "SC", 64, 36344, null, null, new SCCosmos.Sincro.Coche.KmPuestos(187500, t0));
         var (cocheL2, cocheB2) = SCCosmos.Sincro.Coche.Aplicar(t0.AddMinutes(30), "SC", 60, 36400, cocheL1, cocheB1, new SCCosmos.Sincro.Coche.KmPuestos(187500, t0));

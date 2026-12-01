@@ -296,6 +296,8 @@ namespace SCCosmos
                 var emergencia = DatabaseHelper.ObtenerEmergenciaPersona(PersonaActualizada.Id);
                 TxtContactoEmergencia.Text = emergencia.Contacto;
                 TxtTelefonoEmergencia.Text = emergencia.Telefono;
+
+                TxtDireccion2.Text = DatabaseHelper.ObtenerDireccion2Persona(PersonaActualizada.Id);
             }
 
             ActualizarPanelRequisito();
@@ -1766,6 +1768,10 @@ namespace SCCosmos
                     PersonaActualizada.Id,
                     TxtContactoEmergencia.Text,
                     TxtTelefonoEmergencia.Text);
+
+                DatabaseHelper.GuardarDireccion2Persona(
+                    PersonaActualizada.Id,
+                    TxtDireccion2.Text);
 
                 foreach (var item in _actividadEditada)
                 {
