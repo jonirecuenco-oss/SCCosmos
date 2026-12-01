@@ -1036,16 +1036,27 @@ internal static class Programa
             Ver("Contactos, paso 2: el resumen", ((TextBlock)ventana.FindName("TxtResumen")).Text,
                 "5 en la lista · 4 con persona (3 seguras) · 1 sin persona · 3 para guardar");
 
+            // De cada persona, qué datos: Ana, sin el email (lo demás suyo, sí); Eva, sin su único
+            // dato nuevo se desmarca, y al volver a marcarlo, se marca otra vez.
+            filaAna.Email.Guardar = false;
+            var filaEva = filas.Single(f => f.Nombre == "Eva Gómez Toro");
+            filaEva.Direccion.Guardar = false;
+            string evaSinDato = $"{filaEva.Aplicar}";
+            filaEva.Direccion.Guardar = true;
+            Ver("Contactos, paso 2: de cada persona, qué datos (Ana sin el email; Eva sin su único dato y otra vez con él)",
+                $"{filaAna.Aplicar} {filaAna.HayElegidos} {filaAna.Cambios().Email ?? "-"} {filaAna.Cambios().Telefono} / {evaSinDato} {filaEva.Aplicar}",
+                "True True - 600 111 222 / False True");
+
             Ver("Contactos, paso 2: guarda las marcadas", ventana.GuardarMarcadas(), 3);
-            Ver("Contactos, paso 2: en la base, solo lo nuevo (la emergencia en la raíz) y sin borrar nada",
+            Ver("Contactos, paso 2: en la base, solo lo nuevo y marcado (la emergencia en la raíz) y sin borrar nada",
                 string.Join(" / ",
-                    Texto($"SELECT Telefono || '|' || Email || '|' || Direccion || '|' || ContactoEmergencia || '|' || TelefonoEmergencia FROM Personas WHERE Id = {ana}"),
+                    Texto($"SELECT Telefono || '|' || COALESCE(NULLIF(Email, ''), '-') || '|' || Direccion || '|' || ContactoEmergencia || '|' || TelefonoEmergencia FROM Personas WHERE Id = {ana}"),
                     Texto($"SELECT COALESCE(ContactoEmergencia, '-') FROM Personas WHERE Id = {versionAna}"),
                     Texto($"SELECT Telefono FROM Personas WHERE Id = {luis}"),
                     Texto($"SELECT COALESCE(Telefono, '-') || '|' || Direccion FROM Personas WHERE Id = {eva}"),
                     Texto($"SELECT Telefono FROM Personas WHERE Id = {jose}"),
                     Texto($"SELECT COALESCE(Telefono, '-') FROM Personas WHERE Id = {baja}")),
-                "600 111 222|ana@correo.es|Calle Mayor, 5, 06800 Mérida, Badajoz|María Gil (madre)|611 000 111 / - / 600 222 333 / -|Plaza Sol 3 / 600 444 555 / -");
+                "600 111 222|-|Calle Mayor, 5, 06800 Mérida, Badajoz|María Gil (madre)|611 000 111 / - / 600 222 333 / -|Plaza Sol 3 / 600 444 555 / -");
 
             List<ContactosWindow.ColumnaContacto> Columnas(ContactosWindow v) =>
                 ((List<ContactosWindow.TablaContacto>)((ItemsControl)v.FindName("ListaTablas")).ItemsSource).SelectMany(t => t.Columnas).ToList();

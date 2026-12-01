@@ -196,7 +196,7 @@ namespace SCCosmos
         {
             int conPersona = _filas.Count(f => f.TienePersona);
             int seguras = _filas.Count(f => f.Segura);
-            int marcadas = _filas.Count(f => f.Aplicar && f.HayCambios);
+            int marcadas = _filas.Count(f => f.Aplicar && f.HayElegidos);
 
             TxtResumen.Text = _filas.Count == 0
                 ? "No sale ninguna persona con datos: abre «Qué es cada columna» y elige cuál es el nombre."
@@ -259,7 +259,7 @@ namespace SCCosmos
 
             if (guardadas < 0)
             {
-                var repetida = _filas.Where(f => f.Aplicar && f.HayCambios).GroupBy(f => f.Seleccion.Persona.Id).First(g => g.Count() > 1);
+                var repetida = _filas.Where(f => f.Aplicar && f.HayElegidos).GroupBy(f => f.Seleccion.Persona.Id).First(g => g.Count() > 1);
                 MessageBox.Show(this, $"«{repetida.First().Seleccion.Persona.Nombre}» está elegida en {repetida.Count()} filas marcadas: deja marcada solo una.",
                     "Datos de contacto", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
@@ -277,7 +277,7 @@ namespace SCCosmos
         /// </summary>
         public int GuardarMarcadas()
         {
-            List<FilaContacto> marcadas = _filas.Where(f => f.Aplicar && f.HayCambios).ToList();
+            List<FilaContacto> marcadas = _filas.Where(f => f.Aplicar && f.HayElegidos).ToList();
 
             if (marcadas.GroupBy(f => f.Seleccion.Persona.Id).Any(g => g.Count() > 1))
             {
@@ -417,19 +417,51 @@ namespace SCCosmos
                 : Persona.Nombre;
         }
 
-        /// <summary>Lo nuevo de un campo y, aparte, lo que tiene ahora («antes: …», «sin cambios»…).</summary>
-        public sealed class DatoContacto
+        /// <summary>
+        /// Lo nuevo de un campo y, aparte, lo que tiene ahora («antes: …», «sin cambios»…). Si
+        /// cambia, su casilla: desmarcada, ese dato de esa persona no se guarda.
+        /// </summary>
+        public sealed class DatoContacto : INotifyPropertyChanged
         {
             public static readonly DatoContacto Nada = new("", "", false);
 
-            public DatoContacto(string nuevo, string nota, bool cambia, bool cambiaContacto = false, bool cambiaTelefono = false)
+            private readonly Action<bool> _alElegir;
+            private bool _guardar;
+
+            public DatoContacto(string nuevo, string nota, bool cambia, bool cambiaContacto = false, bool cambiaTelefono = false,
+                bool guardar = true, Action<bool> alElegir = null)
             {
                 Nuevo = nuevo;
                 Nota = nota;
                 Cambia = cambia;
                 CambiaContacto = cambiaContacto;
                 CambiaTelefono = cambiaTelefono;
+                _guardar = guardar;
+                _alElegir = alElegir;
             }
+
+            public event PropertyChangedEventHandler PropertyChanged;
+
+            /// <summary>Si cambia, si se guarda (su casilla).</summary>
+            public bool Guardar
+            {
+                get => _guardar;
+                set
+                {
+                    if (value == _guardar)
+                    {
+                        return;
+                    }
+
+                    _guardar = value;
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Guardar)));
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SeGuarda)));
+                    _alElegir?.Invoke(value);
+                }
+            }
+
+            /// <summary>Cambia y tiene su casilla marcada.</summary>
+            public bool SeGuarda => Cambia && Guardar;
 
             public string Nuevo { get; }
 
@@ -452,6 +484,12 @@ namespace SCCosmos
             private readonly bool _seguraAutomatica;
             private OpcionPersona _seleccion;
             private bool _aplicar;
+
+            // De cada dato que cambia, si se guarda (su casilla): se conserva al elegir otra persona.
+            private bool _guardarTelefono = true;
+            private bool _guardarEmail = true;
+            private bool _guardarDireccion = true;
+            private bool _guardarEmergencia = true;
 
             public FilaContacto(ContactosWindow ventana, ConvertidorContactos.Contacto contacto, List<OpcionPersona> opciones,
                 OpcionPersona elegida, string textoParecido, bool segura)
@@ -484,6 +522,9 @@ namespace SCCosmos
 
             public bool HayCambios { get; private set; }
 
+            /// <summary>Si hay algo que guardar: lo que cambia y tiene su casilla marcada.</summary>
+            public bool HayElegidos => Telefono.SeGuarda || Email.SeGuarda || Direccion.SeGuarda || Emergencia.SeGuarda;
+
             public string TextoParecido { get; private set; } = "";
 
             public DatoContacto Telefono { get; private set; } = DatoContacto.Nada;
@@ -508,8 +549,8 @@ namespace SCCosmos
                     Calcular();
                     Avisar(nameof(Seleccion), nameof(TienePersona));
 
-                    // Elegida a mano: se marca si trae algo nuevo.
-                    Aplicar = TienePersona && HayCambios;
+                    // Elegida a mano: se marca si trae algo nuevo (de lo marcado).
+                    Aplicar = TienePersona && HayElegidos;
                     _ventana.ActualizarResumen();
                 }
             }
@@ -536,9 +577,12 @@ namespace SCCosmos
                 Persona persona = _seleccion?.Persona;
                 bool hayPersona = persona is not null;
 
-                Telefono = Dato(Contacto.Telefono, persona?.Telefono, hayPersona, _ventana.Guarda(Campo.Telefono), MismoTelefono);
-                Email = Dato(Contacto.Email, persona?.Email, hayPersona, _ventana.Guarda(Campo.Email), MismoEmail);
-                Direccion = Dato(Contacto.Direccion, persona?.Direccion, hayPersona, _ventana.Guarda(Campo.Direccion), MismaDireccion);
+                Telefono = Dato(Contacto.Telefono, persona?.Telefono, hayPersona, _ventana.Guarda(Campo.Telefono), MismoTelefono,
+                    _guardarTelefono, v => { _guardarTelefono = v; AlElegirDato(v); });
+                Email = Dato(Contacto.Email, persona?.Email, hayPersona, _ventana.Guarda(Campo.Email), MismoEmail,
+                    _guardarEmail, v => { _guardarEmail = v; AlElegirDato(v); });
+                Direccion = Dato(Contacto.Direccion, persona?.Direccion, hayPersona, _ventana.Guarda(Campo.Direccion), MismaDireccion,
+                    _guardarDireccion, v => { _guardarDireccion = v; AlElegirDato(v); });
                 Emergencia = DatoEmergencia(persona);
                 HayCambios = Telefono.Cambia || Email.Cambia || Direccion.Cambia || Emergencia.Cambia;
 
@@ -546,19 +590,37 @@ namespace SCCosmos
                     : hayPersona ? $"{_seleccion.Porcentaje} % · elegida a mano"
                     : "sin persona";
 
-                Avisar(nameof(Telefono), nameof(Email), nameof(Direccion), nameof(Emergencia), nameof(HayCambios), nameof(TextoParecido));
+                Avisar(nameof(Telefono), nameof(Email), nameof(Direccion), nameof(Emergencia), nameof(HayCambios), nameof(HayElegidos), nameof(TextoParecido));
             }
 
-            /// <summary>Lo que se guarda (null, lo que no cambia).</summary>
+            // Marcar un dato es querer guardarlo: se marca la fila; sin ninguno marcado, se desmarca.
+            private void AlElegirDato(bool marcado)
+            {
+                Avisar(nameof(HayElegidos));
+
+                if (marcado && TienePersona)
+                {
+                    Aplicar = true;
+                }
+                else if (!HayElegidos)
+                {
+                    Aplicar = false;
+                }
+
+                _ventana.ActualizarResumen();
+            }
+
+            /// <summary>Lo que se guarda (null, lo que no cambia o tiene su casilla desmarcada).</summary>
             public (int PersonaId, string Telefono, string Email, string Direccion, string ContactoEmergencia, string TelefonoEmergencia) Cambios() =>
                 (_seleccion.Persona.Id,
-                 Telefono.Cambia ? Contacto.Telefono : null,
-                 Email.Cambia ? Contacto.Email : null,
-                 Direccion.Cambia ? Contacto.Direccion : null,
-                 Emergencia.CambiaContacto ? Contacto.ContactoEmergencia : null,
-                 Emergencia.CambiaTelefono ? Contacto.TelefonoEmergencia : null);
+                 Telefono.SeGuarda ? Contacto.Telefono : null,
+                 Email.SeGuarda ? Contacto.Email : null,
+                 Direccion.SeGuarda ? Contacto.Direccion : null,
+                 Emergencia.CambiaContacto && Emergencia.Guardar ? Contacto.ContactoEmergencia : null,
+                 Emergencia.CambiaTelefono && Emergencia.Guardar ? Contacto.TelefonoEmergencia : null);
 
-            private static DatoContacto Dato(string nuevo, string antes, bool hayPersona, bool guarda, Func<string, string, bool> mismo)
+            private static DatoContacto Dato(string nuevo, string antes, bool hayPersona, bool guarda, Func<string, string, bool> mismo,
+                bool guardar, Action<bool> alElegir)
             {
                 nuevo = (nuevo ?? "").Trim();
                 antes = (antes ?? "").Trim();
@@ -583,7 +645,7 @@ namespace SCCosmos
                     return new DatoContacto(nuevo, antes.Length == 0 ? "no se guarda" : "no se guarda · ahora: " + antes, false);
                 }
 
-                return new DatoContacto(nuevo, antes.Length == 0 ? "nuevo (no tenía)" : "antes: " + antes, true);
+                return new DatoContacto(nuevo, antes.Length == 0 ? "nuevo (no tenía)" : "antes: " + antes, true, guardar: guardar, alElegir: alElegir);
             }
 
             private DatoContacto DatoEmergencia(Persona persona)
@@ -617,7 +679,8 @@ namespace SCCosmos
                     return new DatoContacto(nuevo, antes.Length == 0 ? "no se guarda" : "no se guarda · ahora: " + antes, false);
                 }
 
-                return new DatoContacto(nuevo, antes.Length == 0 ? "nuevo (no tenía)" : "antes: " + antes, true, cambiaContacto, cambiaTelefono);
+                return new DatoContacto(nuevo, antes.Length == 0 ? "nuevo (no tenía)" : "antes: " + antes, true, cambiaContacto, cambiaTelefono,
+                    _guardarEmergencia, v => { _guardarEmergencia = v; AlElegirDato(v); });
             }
 
             private static string Compacto(string texto) => ConvertidorContactos.Normalizar(texto).Replace(" ", "");

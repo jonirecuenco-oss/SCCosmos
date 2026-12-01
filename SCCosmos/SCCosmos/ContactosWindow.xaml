@@ -6,22 +6,38 @@
         WindowStartupLocation="CenterOwner" Background="{DynamicResource ApplicationBackgroundBrush}">
 
     <Window.Resources>
-        <!-- Lo nuevo y, debajo, lo que hay ahora («antes: …», «sin cambios»…). -->
+        <BooleanToVisibilityConverter x:Key="SiVisible"/>
+
+        <!-- Lo nuevo y, debajo, lo que hay ahora («antes: …», «sin cambios»…). Si cambia, su
+             casilla: desmarcada, ese dato de esa persona no se guarda (y sale tachado). -->
         <DataTemplate x:Key="PlantillaDato">
-            <StackPanel VerticalAlignment="Center" Margin="0,4,6,4">
-                <TextBlock Text="{Binding Nuevo}" TextWrapping="Wrap">
-                    <TextBlock.Style>
-                        <Style TargetType="TextBlock">
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding Cambia}" Value="True">
-                                    <Setter Property="FontWeight" Value="SemiBold"/>
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </TextBlock.Style>
-                </TextBlock>
-                <TextBlock Text="{Binding Nota}" FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
-            </StackPanel>
+            <Grid VerticalAlignment="Center" Margin="0,4,6,4">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <CheckBox IsChecked="{Binding Guardar, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                          Visibility="{Binding Cambia, Converter={StaticResource SiVisible}}"
+                          VerticalAlignment="Top" MinWidth="0" Margin="0,0,2,0" ToolTip="Guardar este dato de esta persona"/>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Nuevo}" TextWrapping="Wrap">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Cambia}" Value="True">
+                                        <Setter Property="FontWeight" Value="SemiBold"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding Guardar}" Value="False">
+                                        <Setter Property="FontWeight" Value="Normal"/>
+                                        <Setter Property="TextDecorations" Value="Strikethrough"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <TextBlock Text="{Binding Nota}" FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
+                </StackPanel>
+            </Grid>
         </DataTemplate>
     </Window.Resources>
 
@@ -110,7 +126,7 @@
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
 
-                <DataGridTemplateColumn Header="En la lista" Width="1.7*">
+                <DataGridTemplateColumn Header="En la lista" Width="1.5*">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
                             <StackPanel VerticalAlignment="Center" Margin="0,4,6,4">
@@ -133,7 +149,7 @@
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
 
-                <DataGridTemplateColumn Header="Teléfono" Width="1.4*">
+                <DataGridTemplateColumn Header="Teléfono" Width="1.6*">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
                             <ContentPresenter Content="{Binding Telefono}" ContentTemplate="{StaticResource PlantillaDato}"/>
@@ -173,7 +189,7 @@
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
-            <TextBlock Text="Solo se guardan las filas marcadas y, de ellas, lo que trae la lista: lo que en la lista está vacío no borra nada. Las coordenadas del mapa no cambian."
+            <TextBlock Text="Solo se guardan las filas marcadas y, de cada una, los datos con su casilla marcada: lo que en la lista está vacío no borra nada. Las coordenadas del mapa no cambian."
                        TextWrapping="Wrap" FontSize="12" VerticalAlignment="Center" Margin="0,0,16,0" Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
             <StackPanel Grid.Column="1" Orientation="Horizontal">
                 <ui:Button Content="Omitir" Cursor="Hand" Appearance="Secondary" Margin="0,0,10,0" Click="BtnOmitir_Click"/>
