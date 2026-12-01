@@ -652,11 +652,13 @@ window.VISITA = /*VISITA*/null;
     { cargo: "Coordinador", tipo: "s61", titulo: "Información necesaria para la visita (S-61)" },
     { cargo: "Coordinador", tipo: "grupos", titulo: "Grupos de predicación" },
     { cargo: "Coordinador", tipo: "otros", titulo: "Otros archivos", opcional: true },
-    { cargo: "Secretario", tipo: "s21", titulo: "Registro de publicador de la congregación (S-21)" },
-    { cargo: "Secretario", tipo: "s88", titulo: "Registro de asistencia a las reuniones de congregación (S-88)" },
+    { cargo: "Secretario", tipo: "s21", titulo: "Registro de publicador de la congregación (S-21)",
+      explicacion: "Del año de servicio actual y el anterior. Súbelas por grupos de predicación." },
+    { cargo: "Secretario", tipo: "s88", titulo: "Registro de asistencia a las reuniones de congregación (S-88)",
+      explicacion: "Del año de servicio actual y el anterior." },
     { cargo: "Secretario", tipo: "cuentas", titulo: "Cuentas de la congregación", fisico: "Las llevaré en físico" },
     { cargo: "Secretario", tipo: "mantenimiento", titulo: "Cuentas del Comité de Mantenimiento del Salón del Reino", si: "contacto", fisico: "Las llevaré en físico" },
-    { cargo: "Secretario", tipo: "contactos", titulo: "Datos de contacto de todos los publicadores" },
+    { cargo: "Secretario", tipo: "contactos", titulo: "Datos de contacto de todos los publicadores (incluidos los inactivos)" },
     { cargo: "Superintendente de servicio", tipo: "s13", titulo: "Registro de asignación de territorio (S-13)" },
     { cargo: "Superintendente de servicio", tipo: "s28", titulo: "Movimiento mensual de publicaciones (S-28)", si: "coordinadoraIdioma" },
     { cargo: "Superintendente de servicio", tipo: "territorios", titulo: "Territorios variados para predicar durante la semana de la visita", fisico: "Los llevaré en físico" },
@@ -665,6 +667,10 @@ window.VISITA = /*VISITA*/null;
   ].filter(a => !a.si || V[a.si]);
   // Las casillas «Las llevaré en físico», por tipo.
   const fisicos = {};
+  // La explicación bajo el título: un texto o, como en exhibidores, [antes, en cursiva, después].
+  const explicacion = e => Array.isArray(e)
+    ? el("p", { className: "ayuda" }, e[0], el("em", { textContent: e[1] }), e[2])
+    : el("p", { className: "ayuda", textContent: e });
   const listas = {};
   let gruposS21 = null, masGrupo = null;
   const tamanoTexto = b => b >= 1048576 ? (b / 1048576).toFixed(1).replace(".", ",") + " MB" : Math.max(1, Math.round(b / 1024)) + " KB";
@@ -824,13 +830,14 @@ window.VISITA = /*VISITA*/null;
         gruposS21 = el("div");
         masGrupo = el("button", { type: "button", className: "secundario", textContent: "+ Añadir grupo" });
         masGrupo.addEventListener("click", () => { nuevoGrupoS21(); cambio(); });
-        b.append(titulo, gruposS21, masGrupo);
+        b.append(titulo);
+        if (a.explicacion) b.append(explicacion(a.explicacion));
+        b.append(gruposS21, masGrupo);
         nuevoGrupoS21();
       } else {
         const s = subida(a.tipo);
         b.append(el("div", { className: "cab" }, titulo, s.subir));
-        // La explicación (en exhibidores, lo que pide el S-61, en cursiva).
-        if (a.explicacion) b.append(el("p", { className: "ayuda" }, a.explicacion[0], el("em", { textContent: a.explicacion[1] }), a.explicacion[2]));
+        if (a.explicacion) b.append(explicacion(a.explicacion));
         b.append(s.ul, s.input);
         if (a.fisico) {
           const casilla = el("input", { type: "checkbox", name: "fisico-" + a.tipo });
