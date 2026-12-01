@@ -57,6 +57,7 @@ internal static class Programa
             DireccionesGoogle();
             TarjetaS21CasillasDeTexto();
             TarjetaS21DosAnios();
+            ContactoFrenteAJwHub();
             Ver("Tailscale: qué hacer según su estado (conectado, desconectado, sin sesión, sin servicio)",
                 string.Join("|", new[] { "{\"BackendState\":\"Running\"}", "{\"BackendState\":\"Stopped\"}", "{\"BackendState\":\"NeedsLogin\"}", "failed to connect to local tailscaled" }
                     .Select(s => TailscalePc.Interpretar(s).Accion)),
@@ -1882,6 +1883,45 @@ internal static class Programa
     {
         _total++;
         if (!Equals(obtenido, esperado)) { _fallos++; Console.WriteLine($"[FALLO] {que}: {obtenido} (se esperaba {esperado})"); }
+    }
+
+    // Datos de contacto frente a JW Hub: de lo que SCCosmos tiene distinto a propósito (las listas de
+    // contacto) solo se avisa si JW Hub cambia (ContactoJwHub, lo anotado en JwHubUltimo).
+    private static void ContactoFrenteAJwHub()
+    {
+        Ver("JW Hub: del teléfono, el email y la dirección, avisa sin nada aquí o si JW Hub cambia",
+            string.Join(" ",
+                ContactoJwHub.Avisar("", "600 1", null),
+                ContactoJwHub.Avisar("600 1", " 600  1 ", null),
+                ContactoJwHub.Avisar("600 1", "", null),
+                ContactoJwHub.Avisar("600 1", "611 2", null),
+                ContactoJwHub.Avisar("600 1", "611 2", "600 1"),
+                ContactoJwHub.Avisar("622 3", "611 2", "600 1")),
+            "False False True False False True");
+
+        var anotacion = ContactoJwHub.Anotacion(("622 3", "ana@correo.es", ""), ("611 2", "", "Calle 1"), ("600 1", null, null));
+        Ver("JW Hub: se anota lo que no avisa (lo que avisa, al resolverlo o descartarlo)",
+            $"{anotacion.Telefono ?? "-"}|{anotacion.Email ?? "-"}|{anotacion.Direccion ?? "-"}", "-|-|");
+
+        // La revisión del PC con una ficha inventada a la que se le cambiaron aquí el teléfono y la dirección.
+        long ana = Ficha("JW1", "Prueba Jw, Ana", hub: "Prueba Jw, Ana");
+        Exec($"UPDATE Personas SET Telefono = '611 222 333', Direccion = 'Calle Nueva 1' WHERE Id = {ana}");
+        Persona DeJw(string telefono) => new Persona
+        {
+            Nombre = "Prueba Jw, Ana", NombreJWHub = "Prueba Jw, Ana", NombreComun = "Prueba Jw, Ana", CongregacionCodigo = "JW1",
+            Telefono = telefono, Direccion = "Calle Vieja 9", Email = "", EmailJW = "", Nombramiento = "", Servicio = "",
+            Privilegios = "", Solicitudes = "", Esperanza = "", Sexo = ""
+        };
+        int Conflictos(SyncHubWindow w) => ((System.Collections.IList)typeof(SyncHubWindow)
+            .GetField("_conflictos", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(w)!).Count;
+        string Anotado() { var u = DatabaseHelper.ObtenerUltimoJwHub()[ana]; return $"{u.Telefono}|{u.Direccion}"; }
+
+        string trasLaPrimera = $"{Conflictos(new SyncHubWindow(new List<Persona> { DeJw("600 000 000") }))} {Anotado()}";
+        string conLaMisma = $"{Conflictos(new SyncHubWindow(new List<Persona> { DeJw("600 000 000") }))}";
+        string conOtra = $"{Conflictos(new SyncHubWindow(new List<Persona> { DeJw("622 444 555") }))} {Anotado()}";
+        Ver("JW Hub (PC): distinto aquí, sin aviso y anotado; lo mismo, sin aviso; JW Hub cambia el teléfono, aviso (sin anotarlo hasta resolverlo)",
+            $"{trasLaPrimera} / {conLaMisma} / {conOtra}",
+            "0 600 000 000|Calle Vieja 9 / 0 / 1 600 000 000|Calle Vieja 9");
     }
 
     private static void Exec(string sql) { using var c = new SqliteConnection(_cadena); c.Open(); using var cmd = c.CreateCommand(); cmd.CommandText = sql; cmd.ExecuteNonQuery(); }

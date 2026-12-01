@@ -1036,6 +1036,50 @@ public static partial class DatabaseHelper
         return lista;
     }
 
+
+    /// <summary>
+    /// Lo último que dijo JW Hub del teléfono, el email y la dirección de cada persona
+    /// (ContactoJwHub): de esos datos solo se avisa si JW Hub cambia.
+    /// </summary>
+    public static Dictionary<long, (string? Telefono, string? Email, string? Direccion)>
+        ObtenerUltimoJwHub()
+    {
+        using var connection =
+            new SqliteConnection(ConnectionString);
+
+        connection.Open();
+
+        return SCCosmos.Sincro.ContactoJwHub.Leer(
+            connection);
+    }
+
+
+    /// <summary>Anota lo que dice JW Hub de cada persona (un campo null se deja como estaba).</summary>
+    public static void AnotarUltimoJwHub(
+        IEnumerable<(long PersonaId, string? Telefono, string? Email, string? Direccion)> anotaciones)
+    {
+        using var connection =
+            new SqliteConnection(ConnectionString);
+
+        connection.Open();
+
+        using var transaccion =
+            connection.BeginTransaction();
+
+        foreach (var anotacion in anotaciones)
+        {
+            SCCosmos.Sincro.ContactoJwHub.Anotar(
+                connection,
+                transaccion,
+                anotacion.PersonaId,
+                anotacion.Telefono,
+                anotacion.Email,
+                anotacion.Direccion);
+        }
+
+        transaccion.Commit();
+    }
+
     public static List<Congregacion> ObtenerCongregaciones()
     {
         var lista = new List<Congregacion>();

@@ -16,6 +16,9 @@ namespace SCCosmos
         private List<SyncItemHub> _traslados = new List<SyncItemHub>();
         private List<SyncItemHub> _iguales = new List<SyncItemHub>();
 
+        // Lo último que dijo JW Hub del teléfono, el email y la dirección (ContactoJwHub).
+        private Dictionary<long, (string Telefono, string Email, string Direccion)> _ultimosJw = new();
+
         public SyncHubWindow(List<Persona> personasHubDescargadas)
         {
             InitializeComponent();
@@ -25,6 +28,8 @@ namespace SCCosmos
 
         private void AnalizarDatos()
         {
+            _ultimosJw = DatabaseHelper.ObtenerUltimoJwHub();
+
             var personasDB = DatabaseHelper.ObtenerPersonas()
                 .Where(p => string.IsNullOrEmpty(p.FechaEliminacion) || ParsearFechaSegura(p.FechaEliminacion) > DateTime.Now)
                 .ToList();
@@ -103,7 +108,33 @@ namespace SCCosmos
             }
 
             DetectarPosiblesTraslados();
+
+            // De lo que no avisa (iguales o ya sabido), se anota lo que dice JW Hub ahora.
+            DatabaseHelper.AnotarUltimoJwHub(_iguales.Concat(_conflictos)
+                .Where(i => i.PersonaDB != null && i.PersonaHub != null)
+                .Select(i =>
+                {
+                    var anotacion = SCCosmos.Sincro.ContactoJwHub.Anotacion(
+                        (i.PersonaHub.Telefono, i.PersonaHub.Email, i.PersonaHub.Direccion),
+                        (i.PersonaDB.Telefono, i.PersonaDB.Email, i.PersonaDB.Direccion),
+                        _ultimosJw.TryGetValue(i.PersonaDB.Id, out var ultimo) ? ultimo : null);
+                    return ((long)i.PersonaDB.Id, anotacion.Telefono, anotacion.Email, anotacion.Direccion);
+                })
+                .ToList());
+
             ActualizarListasUI();
+        }
+
+        // Resuelto o descartado: lo que dice ahora JW Hub de su teléfono, email y dirección queda
+        // sabido (no se vuelve a avisar mientras no cambie).
+        private static void AnotarLoDeJw(SyncItemHub item)
+        {
+            if (item?.PersonaDB == null || item.PersonaHub == null) return;
+
+            DatabaseHelper.AnotarUltimoJwHub(new[]
+            {
+                ((long)item.PersonaDB.Id, item.PersonaHub.Telefono ?? "", item.PersonaHub.Email ?? "", item.PersonaHub.Direccion ?? "")
+            });
         }
 
         private void DetectarPosiblesTraslados()
@@ -360,10 +391,13 @@ namespace SCCosmos
 
             if (!string.IsNullOrEmpty(hub.FechaUltimaEscuela) && !MismoTexto(db.FechaUltimaEscuela, hub.FechaUltimaEscuela)) return true;
 
-            if (!string.IsNullOrEmpty(hub.Email) && !MismoTexto(db.Email, hub.Email)) return true;
+            // Teléfono, email y dirección: SCCosmos puede tenerlos distintos a propósito (las listas
+            // de contacto); solo cuentan si JW Hub los ha cambiado desde lo anotado (ContactoJwHub).
+            _ultimosJw.TryGetValue(db.Id, out var ultimo);
+            if (SCCosmos.Sincro.ContactoJwHub.Avisar(hub.Email, db.Email, ultimo.Email)) return true;
             if (!string.IsNullOrEmpty(hub.EmailJW) && !MismoTexto(db.EmailJW, hub.EmailJW)) return true;
-            if (!string.IsNullOrEmpty(hub.Telefono) && !MismoTexto(db.Telefono, hub.Telefono)) return true;
-            if (!string.IsNullOrEmpty(hub.Direccion) && !MismoTexto(db.Direccion, hub.Direccion)) return true;
+            if (SCCosmos.Sincro.ContactoJwHub.Avisar(hub.Telefono, db.Telefono, ultimo.Telefono)) return true;
+            if (SCCosmos.Sincro.ContactoJwHub.Avisar(hub.Direccion, db.Direccion, ultimo.Direccion)) return true;
             if (!string.IsNullOrEmpty(hub.Foto) && db.Foto != hub.Foto) return true;
 
             string hubSols = hub.Solicitudes ?? "";
@@ -392,6 +426,7 @@ namespace SCCosmos
                     ventana.PersonaActualizada.OrigenRegistro = DatabaseHelper.CombinarOrigenes(ventana.PersonaActualizada.OrigenRegistro, "JWHub");
                     DatabaseHelper.ActualizarPersona(ventana.PersonaActualizada);
                     DatabaseHelper.MarcarOrigenPersona(ventana.PersonaActualizada.Id, "JWHub");
+                    AnotarLoDeJw(item);
                     _conflictos.Remove(item);
                     item.Descripcion = "Resuelto manualmente.";
                     _iguales.Add(item);
@@ -553,8 +588,9 @@ namespace SCCosmos
         {
             if (sender is Button btn && btn.Tag is SyncItemHub item)
             {
-                // Buscamos en qué lista está y lo borramos
-                if (_conflictos.Contains(item)) _conflictos.Remove(item);
+                // Buscamos en qué lista está y lo borramos (un conflicto descartado: lo que dice
+                // JW Hub de su teléfono, email y dirección queda sabido)
+                if (_conflictos.Contains(item)) { AnotarLoDeJw(item); _conflictos.Remove(item); }
                 else if (_nuevos.Contains(item)) _nuevos.Remove(item);
                 else if (_bajas.Contains(item)) _bajas.Remove(item);
                 else if (_traslados.Contains(item)) _traslados.Remove(item);

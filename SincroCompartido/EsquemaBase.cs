@@ -148,6 +148,13 @@ public static class EsquemaBase
             conexion,
             null,
             TablaAsistencia);
+
+        // Lo último que dijo JW Hub del teléfono, el email y la dirección de cada persona
+        // (ContactoJwHub): de esos datos solo se avisa si JW Hub cambia.
+        Ejecutar(
+            conexion,
+            null,
+            ContactoJwHub.CrearTabla);
     }
 
     /// <summary>

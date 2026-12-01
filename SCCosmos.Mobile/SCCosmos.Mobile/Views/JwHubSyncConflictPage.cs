@@ -219,6 +219,19 @@ public partial class JwHubSyncConflictPage
             _item.PersonaHub!;
 
 
+        // Lo último que dijo JW Hub (ContactoJwHub): del teléfono,
+        // el email y la dirección solo se propone lo de JW Hub si
+        // lo ha cambiado (lo distinto a propósito no se toca).
+        (string? Telefono, string? Email, string? Direccion)? ultimoJw =
+            DatabaseHelper
+                .ObtenerUltimoJwHub()
+                .TryGetValue(
+                    db.Id,
+                    out var anotadoJw)
+                ? anotadoJw
+                : null;
+
+
         // =====================================================
         // NOMBRE JW HUB
         // =====================================================
@@ -470,11 +483,10 @@ public partial class JwHubSyncConflictPage
         // EMAIL
         // =====================================================
 
-        if (!string.IsNullOrEmpty(
-                hub.Email)
-            &&
-            db.Email !=
-                hub.Email)
+        if (SCCosmos.Sincro.ContactoJwHub.Avisar(
+                hub.Email,
+                db.Email,
+                ultimoJw?.Email))
         {
             AgregarCampo(
                 "Email",
@@ -506,11 +518,10 @@ public partial class JwHubSyncConflictPage
         // TELÉFONO
         // =====================================================
 
-        if (!string.IsNullOrEmpty(
-                hub.Telefono)
-            &&
-            db.Telefono !=
-                hub.Telefono)
+        if (SCCosmos.Sincro.ContactoJwHub.Avisar(
+                hub.Telefono,
+                db.Telefono,
+                ultimoJw?.Telefono))
         {
             AgregarCampo(
                 "Telefono",
@@ -524,11 +535,10 @@ public partial class JwHubSyncConflictPage
         // DIRECCIÓN
         // =====================================================
 
-        if (!string.IsNullOrEmpty(
-                hub.Direccion)
-            &&
-            db.Direccion !=
-                hub.Direccion)
+        if (SCCosmos.Sincro.ContactoJwHub.Avisar(
+                hub.Direccion,
+                db.Direccion,
+                ultimoJw?.Direccion))
         {
             AgregarCampo(
                 "Direccion",
@@ -993,6 +1003,15 @@ public partial class JwHubSyncConflictPage
                         _item);
                 }
             }
+
+
+            // Lo que dice JW Hub de su teléfono, email y
+            // dirección queda anotado (ContactoJwHub): no se
+            // vuelve a avisar mientras no cambie.
+            JwHubSyncReviewPage.AnotarLoDeJw(
+                _modoVinculacion && _itemNuevoVinculado is not null
+                    ? _itemNuevoVinculado
+                    : _item);
 
 
             // =================================================

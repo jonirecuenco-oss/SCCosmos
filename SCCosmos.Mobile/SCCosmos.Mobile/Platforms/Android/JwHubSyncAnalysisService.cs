@@ -415,6 +415,24 @@ public static class JwHubSyncAnalysisService
                 .ToList();
 
 
+        // =====================================================
+        // LO ÚLTIMO QUE DIJO JW HUB (ContactoJwHub)
+        //
+        // Del teléfono, el email y la dirección solo se avisa si
+        // JW Hub cambia: SCCosmos puede tenerlos distintos a
+        // propósito (las listas de contacto). Lo que no avisa se
+        // anota al terminar; lo que avisa, al resolverlo o
+        // descartarlo.
+        // =====================================================
+
+        var ultimosJw =
+            DatabaseHelper
+                .ObtenerUltimoJwHub();
+
+        var anotacionesJw =
+            new List<(long PersonaId, string? Telefono, string? Email, string? Direccion)>();
+
+
         var procesadosDB =
             new HashSet<int>();
 
@@ -571,10 +589,32 @@ public static class JwHubSyncAnalysisService
                 matchDB.Id);
 
 
+            (string? Telefono, string? Email, string? Direccion)? ultimoJw =
+                ultimosJw.TryGetValue(
+                    matchDB.Id,
+                    out var anotadoJw)
+                    ? anotadoJw
+                    : null;
+
+
             List<string> camposCambiados =
                 ObtenerCamposCambiados(
                     matchDB,
-                    hubItem);
+                    hubItem,
+                    ultimoJw);
+
+
+            var anotacionJw =
+                SCCosmos.Sincro.ContactoJwHub.Anotacion(
+                    (hubItem.Telefono, hubItem.Email, hubItem.Direccion),
+                    (matchDB.Telefono, matchDB.Email, matchDB.Direccion),
+                    ultimoJw);
+
+            anotacionesJw.Add(
+                (matchDB.Id,
+                 anotacionJw.Telefono,
+                 anotacionJw.Email,
+                 anotacionJw.Direccion));
 
 
             // =================================================
@@ -643,6 +683,21 @@ public static class JwHubSyncAnalysisService
                             "Coinciden todos los datos."
                     });
             }
+        }
+
+
+        // Lo que no avisa queda anotado (si falla, el análisis sigue: la próxima vez se anota).
+        try
+        {
+            DatabaseHelper
+                .AnotarUltimoJwHub(
+                    anotacionesJw);
+        }
+        catch (Exception ex)
+        {
+            global::SCCosmos.Mobile.Services.RegistroErrores.Anotar(
+                ex,
+                "JwHub.AnotarUltimo");
         }
 
 
@@ -1741,7 +1796,8 @@ public static class JwHubSyncAnalysisService
     private static List<string>
         ObtenerCamposCambiados(
             Persona db,
-            Persona hub)
+            Persona hub,
+            (string? Telefono, string? Email, string? Direccion)? ultimoJw)
     {
         var campos =
             new List<string>();
@@ -2024,13 +2080,17 @@ public static class JwHubSyncAnalysisService
 
 
         // =====================================================
-        // EMAIL PERSONAL
+        // EMAIL PERSONAL, TELÉFONO Y DIRECCIÓN
+        //
+        // SCCosmos puede tenerlos distintos a propósito (las
+        // listas de contacto): solo cuentan si JW Hub los ha
+        // cambiado desde lo anotado (ContactoJwHub).
         // =====================================================
 
-        if (!string.IsNullOrEmpty(
-                hub.Email)
-            &&
-            !MismoTexto(db.Email, hub.Email))
+        if (SCCosmos.Sincro.ContactoJwHub.Avisar(
+                hub.Email,
+                db.Email,
+                ultimoJw?.Email))
         {
             AgregarCampo(
                 campos,
@@ -2057,10 +2117,10 @@ public static class JwHubSyncAnalysisService
         // TELÉFONO
         // =====================================================
 
-        if (!string.IsNullOrEmpty(
-                hub.Telefono)
-            &&
-            !MismoTexto(db.Telefono, hub.Telefono))
+        if (SCCosmos.Sincro.ContactoJwHub.Avisar(
+                hub.Telefono,
+                db.Telefono,
+                ultimoJw?.Telefono))
         {
             AgregarCampo(
                 campos,
@@ -2072,10 +2132,10 @@ public static class JwHubSyncAnalysisService
         // DIRECCIÓN
         // =====================================================
 
-        if (!string.IsNullOrEmpty(
-                hub.Direccion)
-            &&
-            !MismoTexto(db.Direccion, hub.Direccion))
+        if (SCCosmos.Sincro.ContactoJwHub.Avisar(
+                hub.Direccion,
+                db.Direccion,
+                ultimoJw?.Direccion))
         {
             AgregarCampo(
                 campos,

@@ -45,6 +45,10 @@ namespace SCCosmos
         // Contexto de la sincronización que abrió el formulario. Se usa para respetar
         // qué fuente es autoritativa para cada uno de los tres campos de nombre.
         private string _origenSincronizacion = "";
+
+        // Al resolver desde JW Hub: lo último que dijo del teléfono, el email y la dirección
+        // (ContactoJwHub); lo que SCCosmos tiene distinto a propósito no se propone.
+        private (string Telefono, string Email, string Direccion)? _ultimoJw;
         private readonly string _nombreCompletoOriginal;
         private readonly string _nombreComunOriginal;
         private readonly string _nombreJWHubOriginal;
@@ -208,6 +212,7 @@ namespace SCCosmos
         {
             if (pHub == null) return;
             _origenSincronizacion = "JWHub";
+            _ultimoJw = DatabaseHelper.ObtenerUltimoJwHub().TryGetValue(PersonaActualizada.Id, out var ultimo) ? ultimo : null;
 
             _nombreReferenciaVinculacion = !string.IsNullOrWhiteSpace(pHub.NombreJWHub)
                 ? pHub.NombreJWHub
@@ -1177,11 +1182,25 @@ namespace SCCosmos
                 // conflicto engañoso que permita escoger el valor vacío/del JSON.
                 if (!vinculacionDesdeS21)
                 {
-                    string rEm = ResolverConflictoTexto(TxtEmail, TxtEmail.Text, pFusion?.Email, "Email"); if (rEm != null) camposConflictos.Add(rEm);
-                    string rEmJw = ResolverConflictoTexto(TxtEmailJW, TxtEmailJW.Text, pFusion?.EmailJW, "Email JW"); if (rEmJw != null) camposConflictos.Add(rEmJw);
-                    string rTel = ResolverConflictoTexto(TxtTelefono, TxtTelefono.Text, pFusion?.Telefono, "Teléfono"); if (rTel != null) camposConflictos.Add(rTel);
+                    // Desde JW Hub, el teléfono, el email y la dirección que SCCosmos tiene distintos a
+                    // propósito (las listas de contacto) solo se proponen si JW Hub los ha cambiado.
+                    bool Proponer(string enHub, string aqui, string anotado) =>
+                        _origenSincronizacion != "JWHub" || SCCosmos.Sincro.ContactoJwHub.Avisar(enHub, aqui, anotado);
 
-                    string rDir = ResolverConflictoDireccion(TxtDireccion, TxtDireccion.Text, pFusion?.Direccion, pFusion); if (rDir != null) camposConflictos.Add(rDir);
+                    if (Proponer(pFusion?.Email, TxtEmail.Text, _ultimoJw?.Email))
+                    {
+                        string rEm = ResolverConflictoTexto(TxtEmail, TxtEmail.Text, pFusion?.Email, "Email"); if (rEm != null) camposConflictos.Add(rEm);
+                    }
+                    string rEmJw = ResolverConflictoTexto(TxtEmailJW, TxtEmailJW.Text, pFusion?.EmailJW, "Email JW"); if (rEmJw != null) camposConflictos.Add(rEmJw);
+                    if (Proponer(pFusion?.Telefono, TxtTelefono.Text, _ultimoJw?.Telefono))
+                    {
+                        string rTel = ResolverConflictoTexto(TxtTelefono, TxtTelefono.Text, pFusion?.Telefono, "Teléfono"); if (rTel != null) camposConflictos.Add(rTel);
+                    }
+
+                    if (Proponer(pFusion?.Direccion, TxtDireccion.Text, _ultimoJw?.Direccion))
+                    {
+                        string rDir = ResolverConflictoDireccion(TxtDireccion, TxtDireccion.Text, pFusion?.Direccion, pFusion); if (rDir != null) camposConflictos.Add(rDir);
+                    }
                     string rFprec = ResolverConflictoTexto(TxtInicioPrec, TxtInicioPrec.Text, pFusion?.FechaInicioPrec, "Inicio Precursorado"); if (rFprec != null) camposConflictos.Add(rFprec);
                     string rFesc = ResolverConflictoTexto(TxtEscuela, TxtEscuela.Text, pFusion?.FechaUltimaEscuela, "Fecha Escuela"); if (rFesc != null) camposConflictos.Add(rFesc);
                 }

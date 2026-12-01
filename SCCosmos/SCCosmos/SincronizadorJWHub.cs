@@ -41,6 +41,8 @@ namespace SCCosmos
 
                 // Cargamos la BD en memoria para la validación cruzada anti-conflictos
                 var personasDB = DatabaseHelper.ObtenerPersonas().Where(p => string.IsNullOrEmpty(p.FechaEliminacion)).ToList();
+                // Lo último que dijo JW Hub del teléfono, el email y la dirección (ContactoJwHub).
+                var ultimosJw = DatabaseHelper.ObtenerUltimoJwHub();
 
                 var service = FirefoxDriverService.CreateDefaultService();
                 service.HideCommandPromptWindow = true;
@@ -561,7 +563,8 @@ namespace SCCosmos
 
                                     if (matchDB != null)
                                     {
-                                        bool hayConflicto = DetectarConflictoSincronizador(matchDB, tempPersona, codigoDet);
+                                        bool hayConflicto = DetectarConflictoSincronizador(matchDB, tempPersona, codigoDet,
+                                            ultimosJw.TryGetValue(matchDB.Id, out var ultimoJw) ? ultimoJw : default);
                                         if (hayConflicto)
                                         {
                                             if (revision >= 3) break;
@@ -1119,7 +1122,8 @@ namespace SCCosmos
             return resultado.ToString();
         }
 
-        private static bool DetectarConflictoSincronizador(Persona db, PersonaExtraida hub, string codigoDet)
+        private static bool DetectarConflictoSincronizador(Persona db, PersonaExtraida hub, string codigoDet,
+            (string Telefono, string Email, string Direccion) ultimoJw)
         {
             // El texto real de Hub se compara únicamente con NombreJWHub.
             if (!string.IsNullOrEmpty(hub.NombreJWHub) && !MismoTexto(db.NombreJWHub, hub.NombreJWHub)) return true;
@@ -1166,10 +1170,12 @@ namespace SCCosmos
             }
 
             if (!string.IsNullOrEmpty(hub.FechaUltimaEscuela) && !MismoTexto(db.FechaUltimaEscuela, hub.FechaUltimaEscuela)) return true;
-            if (!string.IsNullOrEmpty(hub.Email) && !MismoTexto(db.Email, hub.Email)) return true;
+            // Teléfono, email y dirección distintos a propósito (las listas de contacto) no fuerzan
+            // otra lectura: solo si JW Hub los ha cambiado desde lo anotado (ContactoJwHub).
+            if (SCCosmos.Sincro.ContactoJwHub.Avisar(hub.Email, db.Email, ultimoJw.Email)) return true;
             if (!string.IsNullOrEmpty(hub.EmailJW) && !MismoTexto(db.EmailJW, hub.EmailJW)) return true;
-            if (!string.IsNullOrEmpty(hub.Telefono) && !MismoTexto(db.Telefono, hub.Telefono)) return true;
-            if (!string.IsNullOrEmpty(hub.Direccion) && !MismoTexto(db.Direccion, hub.Direccion)) return true;
+            if (SCCosmos.Sincro.ContactoJwHub.Avisar(hub.Telefono, db.Telefono, ultimoJw.Telefono)) return true;
+            if (SCCosmos.Sincro.ContactoJwHub.Avisar(hub.Direccion, db.Direccion, ultimoJw.Direccion)) return true;
             if (!string.IsNullOrEmpty(hub.Foto) && db.Foto != hub.Foto) return true;
 
             // Si las fechas definitivas proceden de S-21/JSON, Hub no puede generar

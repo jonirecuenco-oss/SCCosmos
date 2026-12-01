@@ -725,15 +725,52 @@ public partial class JwHubSyncReviewPage
     }
 
 
+#if ANDROID
+
+    // Resuelto o descartado: lo que dice JW Hub de su teléfono, email y dirección
+    // queda anotado (ContactoJwHub) y no se vuelve a avisar mientras no cambie.
+    internal static void AnotarLoDeJw(
+        JwHubSyncItemAnalisis item)
+    {
+        if (item.PersonaDB is null ||
+            item.PersonaHub is null)
+        {
+            return;
+        }
+
+        try
+        {
+            DatabaseHelper.AnotarUltimoJwHub(
+                new[]
+                {
+                    ((long)item.PersonaDB.Id,
+                     (string?)(item.PersonaHub.Telefono ?? ""),
+                     (string?)(item.PersonaHub.Email ?? ""),
+                     (string?)(item.PersonaHub.Direccion ?? ""))
+                });
+        }
+        catch (Exception ex)
+        {
+            global::SCCosmos.Mobile.Services.RegistroErrores.Anotar(
+                ex,
+                "JwHub.AnotarLoDeJw");
+        }
+    }
+
+#endif
+
+
     // =========================================================
     // DESCARTAR ELEMENTO
     //
     // IMPORTANTE:
     //
-    // Descartar NO modifica SQLite.
+    // Descartar no cambia la ficha de la persona.
     //
     // Conflicto descartado:
-    //     ignoramos los cambios detectados.
+    //     ignoramos los cambios detectados (del teléfono,
+    //     el email y la dirección queda anotado lo de JW Hub,
+    //     para no volver a avisar mientras no cambie).
     //
     // Nuevo descartado:
     //     no se añadirá.
@@ -783,7 +820,10 @@ public partial class JwHubSyncReviewPage
             {
                 TipoAnalisisJwHub.Conflicto =>
                     "Se ignorarán los cambios detectados " +
-                    "y no se modificará la base de datos.",
+                    "y no se modificará la base de datos. " +
+                    "Del teléfono, el email y la dirección " +
+                    "no volverá a avisar mientras JW Hub " +
+                    "no los cambie.",
 
                 TipoAnalisisJwHub.Nuevo =>
                     "Esta persona no se añadirá a la " +
@@ -825,6 +865,11 @@ public partial class JwHubSyncReviewPage
         if (_analisis.Conflictos.Contains(
                 item))
         {
+            // Lo que dice JW Hub de su teléfono, email y
+            // dirección queda sabido (ContactoJwHub).
+            AnotarLoDeJw(
+                item);
+
             _analisis.Conflictos.Remove(
                 item);
         }

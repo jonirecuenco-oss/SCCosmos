@@ -1324,6 +1324,37 @@ namespace SCCosmos
         }
 
         /// <summary>
+        /// Lo último que dijo JW Hub del teléfono, el email y la dirección de cada persona
+        /// (ContactoJwHub): de esos datos solo se avisa si JW Hub cambia.
+        /// </summary>
+        public static Dictionary<long, (string Telefono, string Email, string Direccion)> ObtenerUltimoJwHub()
+        {
+            using (var connection = new SqliteConnection(ConnectionString))
+            {
+                connection.Open();
+                return SCCosmos.Sincro.ContactoJwHub.Leer(connection);
+            }
+        }
+
+        /// <summary>Anota lo que dice JW Hub de cada persona (un campo null se deja como estaba).</summary>
+        public static void AnotarUltimoJwHub(IEnumerable<(long PersonaId, string Telefono, string Email, string Direccion)> anotaciones)
+        {
+            using (var connection = new SqliteConnection(ConnectionString))
+            {
+                connection.Open();
+                using (var transaction = connection.BeginTransaction())
+                {
+                    foreach (var a in anotaciones)
+                    {
+                        SCCosmos.Sincro.ContactoJwHub.Anotar(connection, transaction, a.PersonaId, a.Telefono, a.Email, a.Direccion);
+                    }
+
+                    transaction.Commit();
+                }
+            }
+        }
+
+        /// <summary>
         /// Contacto de emergencia (nombre y parentesco) y su teléfono (los guarda el
         /// registro raíz, como el requisito).
         /// </summary>
