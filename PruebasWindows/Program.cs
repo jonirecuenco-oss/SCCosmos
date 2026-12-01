@@ -58,6 +58,7 @@ internal static class Programa
             TarjetaS21CasillasDeTexto();
             TarjetaS21DosAnios();
             ContactoFrenteAJwHub();
+            DireccionesDePersonas();
             Ver("Tailscale: qué hacer según su estado (conectado, desconectado, sin sesión, sin servicio)",
                 string.Join("|", new[] { "{\"BackendState\":\"Running\"}", "{\"BackendState\":\"Stopped\"}", "{\"BackendState\":\"NeedsLogin\"}", "failed to connect to local tailscaled" }
                     .Select(s => TailscalePc.Interpretar(s).Accion)),
@@ -1853,14 +1854,105 @@ internal static class Programa
         DatabaseHelper.GuardarConfiguracion(LugaresTomTom.ClaveApi, "");
     }
 
-    // Google y TomTom de mentira a la vez: contesta según a qué servidor se pregunte.
-    private sealed class FalsoPorServidor(Dictionary<string, string> respuestas) : System.Net.Http.HttpMessageHandler
+    // Las direcciones de las personas (DireccionesPersonas), sin red: limpiarlas, situarlas y corregirlas.
+    private static void DireccionesDePersonas()
+    {
+        Ver("Direcciones: limpiar (la vía entera, sin «nº»; mayúsculas si venía toda en mayúsculas o en minúsculas)",
+            string.Join(" | ", new[]
+            {
+                "C/ MAYOR Nº 5 2ºB", "avda. de la constitución, 12 , bajo a", "Plaza de España 3", "Callejón del Gato 2",
+                "PZA ESPAÑA, 1", "c/ los santos y mártires 4", "C/ MAYOR 5 BLOQUE A", "Rdaxxx 3"
+            }.Select(d => DireccionesPersonas.Limpiar(d))),
+            "Calle Mayor, 5 2ºB | Avenida de la Constitución, 12, Bajo A | Plaza de España 3 | Callejón del Gato 2 | Plaza España, 1"
+            + " | Calle los Santos y Mártires 4 | Calle Mayor 5 Bloque A | Rdaxxx 3");
+
+        const string azuaga = """{"long_name":"Azuaga","types":["locality","political"]},{"long_name":"Badajoz","types":["administrative_area_level_2","political"]},"""
+            + """{"long_name":"Extremadura","types":["administrative_area_level_1","political"]},{"long_name":"España","types":["country","political"]},{"long_name":"06920","types":["postal_code"]}""";
+        const string denegada = """{"status":"REQUEST_DENIED","results":[]}""";
+        const string tomTomCasa = """{"results":[{"type":"Point Address","position":{"lat":38.26,"lon":-5.68}}]}""";
+
+        string Google(string calle, string numero, string precision = "ROOFTOP", bool parcial = false) =>
+            "{\"status\":\"OK\",\"results\":[{\"geometry\":{\"location\":{\"lat\":38.2655,\"lng\":-5.6841},\"location_type\":\"" + precision + "\"},"
+            + (parcial ? "\"partial_match\":true," : "")
+            + "\"address_components\":[" + (numero.Length > 0 ? "{\"long_name\":\"" + numero + "\",\"types\":[\"street_number\"]}," : "")
+            + "{\"long_name\":\"" + calle + "\",\"types\":[\"route\"]}," + azuaga + "]}]}";
+
+        System.Net.Http.HttpClient Con(string google, string tomTom = "{}", string osm = "[]", string teselas = "{}") =>
+            new(new FalsoPorServidor(new Dictionary<string, string>
+            {
+                ["maps.googleapis.com"] = google, ["api.tomtom.com"] = tomTom, ["nominatim.openstreetmap.org"] = osm, ["tile.googleapis.com"] = teselas
+            }));
+
+        string Situar(System.Net.Http.HttpClient http, string direccion, string claveGoogle, string claveTomTom)
+        {
+            var (u, contesto) = DireccionesPersonas.SituarAsync(http, direccion, claveGoogle, claveTomTom, CancellationToken.None).Result;
+            return string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                $"{(contesto ? "contesta" : "sin red")}: {u?.Fuente ?? "nada"} {u?.Latitud} {u?.Longitud} {u?.Corregida}").Trim();
+        }
+
+        Ver("Direcciones: Google la encuentra (y la propone bien escrita, con el piso de la original)",
+            Situar(Con(Google("Calle Mayor", "5")), "c/ mayor nº5 2ºb, azuaga", "CLAVE-OK", ""),
+            "contesta: Google 38.2655 -5.6841 Calle Mayor, 5, 2ºB, 06920 Azuaga");
+        Ver("Direcciones: Google rechaza la clave (la API sin activar) → TomTom",
+            Situar(Con(denegada, tomTomCasa), "Calle Mayor 5, Azuaga", "CLAVE-NO", "TT"), "contesta: TomTom 38.26 -5.68");
+        var segunda = new FalsoPorServidor(new Dictionary<string, string> { ["maps.googleapis.com"] = denegada, ["api.tomtom.com"] = tomTomCasa });
+        Situar(new System.Net.Http.HttpClient(segunda), "Calle Mayor 7, Azuaga", "CLAVE-NO", "TT");
+        Ver("Direcciones: una clave rechazada no se vuelve a probar en cada dirección", string.Join(",", segunda.Pedidos), "api.tomtom.com");
+        Ver("Direcciones: Google no la encuentra, TomTom solo da el pueblo → OpenStreetMap, como hasta ahora (aunque sea el pueblo)",
+            Situar(Con("""{"status":"ZERO_RESULTS","results":[]}""", """{"results":[{"type":"Geography","position":{"lat":38.0,"lon":-5.0}}]}""",
+                """[{"lat":"38.2","lon":"-5.6","category":"place","type":"town"}]"""), "Calle Inventada 1, Azuaga", "CLAVE-OK", "TT"),
+            "contesta: OpenStreetMap 38.2 -5.6");
+        Ver("Direcciones: de Google, solo el pueblo no vale; nadie la encuentra",
+            Situar(Con(Google("", "", "APPROXIMATE")), "Calle Inventada 1, Azuaga", "CLAVE-OK", ""), "contesta: nada");
+        Ver("Direcciones: sin conexión, no se da por no encontrada",
+            Situar(new System.Net.Http.HttpClient(new SinRed()), "Calle Mayor 5, Azuaga", "CLAVE-OFF", "TT"), "sin red: nada");
+
+        string Corregir(string google, string direccion) =>
+            DireccionesPersonas.CorregirAsync(Con(google), direccion, "CLAVE-C", CancellationToken.None).Result;
+
+        Ver("Corregir sin clave: la limpia", DireccionesPersonas.CorregirAsync(Con("{}"), "c/ mayor nº5", "", CancellationToken.None).Result, "Calle Mayor, 5");
+        Ver("Corregir: Google arregla el nombre (una letra mal) y pone el código postal",
+            Corregir(Google("Calle José de Espronceda", "3"), "C/ Jose Espronzeda 3, Azuaga (Badajoz)"), "Calle José de Espronceda, 3, 06920 Azuaga");
+        Ver("Corregir: el piso sin «º» se queda", Corregir(Google("Calle Mayor", "5"), "Calle Mayor 5, 3 Izda, 06920 Azuaga"), "Calle Mayor, 5, 3 Izda, 06920 Azuaga");
+        Ver("Corregir: sin número, «s/n»", Corregir(Google("Calle Real", "", "GEOMETRIC_CENTER"), "CALLE REAL S/N AZUAGA"), "Calle Real, s/n, 06920 Azuaga");
+        Ver("Corregir: lo que Google encuentra a medias no se propone (la limpia)",
+            Corregir(Google("Calle Mayor", "5", parcial: true), "c/ mayor 5"), "Calle Mayor 5");
+        Ver("Corregir: con otro número, no", Corregir(Google("Calle Mayor", "5"), "Calle Mayor 7, Azuaga"), "Calle Mayor 7, Azuaga");
+        Ver("Corregir: si se perdería un nombre (la barriada), no",
+            Corregir(Google("Calle B", "5"), "Bda. Llera, Calle B 5, Azuaga"), "Barriada Llera, Calle B 5, Azuaga");
+        Ver("Corregir: si tras el número hay algo que no es el piso ni la puerta, no",
+            Corregir(Google("Calle Mayor", "5"), "Calle Mayor 5, Edificio Los Pinos, Azuaga"), "Calle Mayor 5, Edificio Los Pinos, Azuaga");
+
+        Ver("Callejero de Google: la sesión y la dirección de las teselas",
+            DireccionesPersonas.CallejeroGoogleAsync(Con("{}", teselas: """{"session":"SES-1","expiry":"1893456000","tileWidth":256}"""), "CLAVE-T", CancellationToken.None).Result ?? "null",
+            "https://tile.googleapis.com/v1/2dtiles/{z}/{x}/{y}?session=SES-1&key=CLAVE-T");
+        Ver("Callejero de Google: sin clave o sin sesión (la API sin activar), OpenStreetMap",
+            (DireccionesPersonas.CallejeroGoogleAsync(Con("{}"), "", CancellationToken.None).Result ?? "null") + " "
+            + (DireccionesPersonas.CallejeroGoogleAsync(Con("{}", teselas: """{"error":{"code":403}}"""), "CLAVE-T2", CancellationToken.None).Result ?? "null"),
+            "null null");
+    }
+
+    // Sin conexión: ninguna petición llega.
+    private sealed class SinRed : System.Net.Http.HttpMessageHandler
     {
         protected override Task<System.Net.Http.HttpResponseMessage> SendAsync(System.Net.Http.HttpRequestMessage peticion, CancellationToken token) =>
-            Task.FromResult(new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            Task.FromException<System.Net.Http.HttpResponseMessage>(new System.Net.Http.HttpRequestException("sin red"));
+    }
+
+    // Google y TomTom de mentira a la vez: contesta según a qué servidor se pregunte (y apunta a cuáles).
+    private sealed class FalsoPorServidor(Dictionary<string, string> respuestas) : System.Net.Http.HttpMessageHandler
+    {
+        public List<string> Pedidos { get; } = new();
+
+        protected override Task<System.Net.Http.HttpResponseMessage> SendAsync(System.Net.Http.HttpRequestMessage peticion, CancellationToken token)
+        {
+            Pedidos.Add(peticion.RequestUri?.Host ?? "");
+
+            return Task.FromResult(new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.OK)
             {
                 Content = new System.Net.Http.StringContent(respuestas.TryGetValue(peticion.RequestUri?.Host ?? "", out string? r) ? r : "{}")
             });
+        }
     }
 
     // Google de mentira: apunta lo que se le pide y contesta lo que se le diga.

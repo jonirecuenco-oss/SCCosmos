@@ -142,9 +142,12 @@
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <ui:TextBox x:Name="TxtDireccion" Grid.Column="0" TextChanged="TxtDireccion_TextChanged"/>
-                        <ui:Button Icon="{ui:SymbolIcon Location24}" Padding="10,10,10,10" x:Name="BtnFijarMapa" Grid.Column="1" Appearance="Secondary" Margin="5,0,0,0" Click="BtnFijarMapa_Click" ToolTip="Fijar coordenadas manualmente"/>
+                        <ui:Button x:Name="BtnCorregirDireccion" Content="Corregir" Grid.Column="1" Appearance="Secondary" Margin="5,0,0,0" VerticalAlignment="Stretch" Click="BtnCorregirDireccion_Click"
+                                   ToolTip="Propone la dirección bien escrita (con Google, si hay clave): solo se cambia si la aceptas"/>
+                        <ui:Button Icon="{ui:SymbolIcon Location24}" Padding="10,10,10,10" x:Name="BtnFijarMapa" Grid.Column="2" Appearance="Secondary" Margin="5,0,0,0" Click="BtnFijarMapa_Click" ToolTip="Fijar coordenadas manualmente"/>
                     </Grid>
 
                     <Popup x:Name="PopupDirecciones" StaysOpen="False" PlacementTarget="{Binding ElementName=TxtDireccion}" Placement="Bottom" Width="{Binding ElementName=TxtDireccion, Path=ActualWidth}" MaxHeight="150" AllowsTransparency="True" PopupAnimation="Fade">

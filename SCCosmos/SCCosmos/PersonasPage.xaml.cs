@@ -609,26 +609,26 @@ namespace SCCosmos
 
                     MapaWebBrowser.NavigateToString(htmlCarga);
 
-                    using (var client = new HttpClient())
-                    {
-                        client.DefaultRequestHeaders.Add("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 SCCosmos/1.0");
+                    // Google, TomTom y OpenStreetMap, por ese orden (DireccionesPersonas). Sin conexión
+                    // (nadie contesta) se para: no se da por no encontrada (999) lo que no se ha buscado.
+                    string claveGoogle = DatabaseHelper.ObtenerConfiguracion(SCCosmos.Sincro.LugaresGoogle.ClaveApi, "").Trim();
+                    string claveTomTom = DatabaseHelper.ObtenerConfiguracion(SCCosmos.Sincro.LugaresTomTom.ClaveApi, "").Trim();
 
+                    using (var client = new HttpClient { Timeout = TimeSpan.FromSeconds(15) })
+                    {
                         foreach (var p in pendientes)
                         {
                             try
                             {
-                                string url = $"https://nominatim.openstreetmap.org/search?q={Uri.EscapeDataString(p.Direccion)}&format=json&limit=1&countrycodes=es";
-                                string response = await client.GetStringAsync(url);
-                                var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
-                                var resultados = JsonSerializer.Deserialize<List<NominatimResult>>(response, options);
+                                var (ubicacion, contesto) = await SCCosmos.Sincro.DireccionesPersonas.SituarAsync(client, p.Direccion, claveGoogle, claveTomTom, System.Threading.CancellationToken.None);
 
-                                double lat = 999, lon = 999;
-
-                                if (resultados != null && resultados.Count > 0)
+                                if (!contesto)
                                 {
-                                    if (double.TryParse(resultados[0].lat, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out double latP)) lat = latP;
-                                    if (double.TryParse(resultados[0].lon, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out double lonP)) lon = lonP;
+                                    break;
                                 }
+
+                                double lat = ubicacion?.Latitud ?? 999;
+                                double lon = ubicacion?.Longitud ?? 999;
 
                                 p.Latitud = lat;
                                 p.Longitud = lon;
@@ -645,19 +645,32 @@ namespace SCCosmos
                                 }
                             }
                             catch { break; }
-
-                            await Task.Delay(1500);
                         }
                     }
+                }
+
+                // El callejero de Google si hay clave (y la Map Tiles API activada); si no, OpenStreetMap.
+                using (var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) })
+                {
+                    _callejeroGoogle = await SCCosmos.Sincro.DireccionesPersonas.CallejeroGoogleAsync(
+                        http, DatabaseHelper.ObtenerConfiguracion(SCCosmos.Sincro.LugaresGoogle.ClaveApi, ""), System.Threading.CancellationToken.None);
                 }
 
                 DibujarMapa();
             }
         }
 
+        // Las teselas del callejero de Google (con su sesión) o null: OpenStreetMap.
+        private string _callejeroGoogle;
+
         private void DibujarMapa()
         {
             var sb = new System.Text.StringBuilder();
+
+            // El callejero: el de Google si se ha podido (CallejeroGoogleAsync); si no, el de OpenStreetMap.
+            string callejero = _callejeroGoogle is { Length: > 0 } google
+                ? $"L.tileLayer('{google}', {{ attribution: 'Datos del mapa © Google', maxZoom: 21 }}).addTo(map);"
+                : "L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap contributors' }).addTo(map);";
 
             var personasConCoords = _todasLasPersonas.Where(p => string.IsNullOrWhiteSpace(p.FechaEliminacion) && p.Latitud != 0 && p.Latitud != 999 && p.Longitud != 0 && p.Longitud != 999).ToList();
 
@@ -681,7 +694,7 @@ namespace SCCosmos
                 <div id='map'></div>
                 <script>
                     var map = L.map('map').setView([40.4168, -3.7038], 6);
-                    L.tileLayer('https://{{s}}.tile.openstreetmap.org/{{z}}/{{x}}/{{y}}.png', {{ attribution: '© OpenStreetMap contributors' }}).addTo(map);
+                    {callejero}
                     
                     {sb.ToString()}
                     
@@ -850,12 +863,6 @@ namespace SCCosmos
         private void BtnSiguiente_Click(object sender, RoutedEventArgs e)
         {
             if (_paginaActual < _totalPaginas) { _paginaActual++; RenderizarPagina(); }
-        }
-
-        public class NominatimResult
-        {
-            public string lat { get; set; }
-            public string lon { get; set; }
         }
     }
 

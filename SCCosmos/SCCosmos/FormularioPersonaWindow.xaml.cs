@@ -1895,6 +1895,53 @@ namespace SCCosmos
                 : char.ToUpper(valor[0]) + valor.Substring(1);
         }
 
+        // La dirección bien escrita (DireccionesPersonas: la limpia o, si hay clave, la de Google). Solo se cambia si se acepta.
+        private async void BtnCorregirDireccion_Click(object sender, RoutedEventArgs e)
+        {
+            string actual = TxtDireccion.Text.Trim();
+
+            if (actual.Length == 0)
+            {
+                return;
+            }
+
+            string propuesta;
+            BtnCorregirDireccion.IsEnabled = false;
+
+            try
+            {
+                using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
+                propuesta = await DireccionesPersonas.CorregirAsync(http, actual, DatabaseHelper.ObtenerConfiguracion(LugaresGoogle.ClaveApi, ""),
+                    System.Threading.CancellationToken.None);
+            }
+            finally
+            {
+                BtnCorregirDireccion.IsEnabled = true;
+            }
+
+            if (propuesta == actual)
+            {
+                MessageBox.Show(this, "No hay nada que corregir: la dirección ya está bien escrita (o Google no la encuentra sin dudas).",
+                    "Corregir dirección", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            if (MessageBox.Show(this, $"Ahora:\n{actual}\n\nCorregida:\n{propuesta}\n\n¿La cambio? (No se guarda hasta que pulses Guardar.)",
+                    "Corregir dirección", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            {
+                return;
+            }
+
+            TxtDireccion.Text = propuesta;
+
+            // Las coordenadas se vuelven a buscar al guardar, con la corregida (salvo las fijadas a mano).
+            if (BtnFijarMapa.Appearance != Wpf.Ui.Controls.ControlAppearance.Success)
+            {
+                _latitudActual = 0;
+                _longitudActual = 0;
+            }
+        }
+
         private void BtnFijarMapa_Click(object sender, RoutedEventArgs e)
         {
             var ventanaMapa = new MapaCoordenadasWindow(_latitudActual, _longitudActual, TxtDireccion.Text);
@@ -1916,17 +1963,18 @@ namespace SCCosmos
         {
             if (_latitudActual == 0 && _longitudActual == 0 && !string.IsNullOrWhiteSpace(TxtDireccion.Text))
             {
+                // Google, TomTom y OpenStreetMap, por ese orden (DireccionesPersonas).
                 try
                 {
-                    string url = $"https://nominatim.openstreetmap.org/search?q={Uri.EscapeDataString(TxtDireccion.Text.Trim())}&format=json&limit=1&countrycodes=es";
-                    string response = await _httpClient.GetStringAsync(url);
-                    var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
-                    var resultados = JsonSerializer.Deserialize<List<NominatimResult>>(response, options);
+                    using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+                    var (ubicacion, _) = await DireccionesPersonas.SituarAsync(http, TxtDireccion.Text,
+                        DatabaseHelper.ObtenerConfiguracion(LugaresGoogle.ClaveApi, ""), DatabaseHelper.ObtenerConfiguracion(LugaresTomTom.ClaveApi, ""),
+                        System.Threading.CancellationToken.None);
 
-                    if (resultados != null && resultados.Count > 0)
+                    if (ubicacion is not null)
                     {
-                        if (double.TryParse(resultados[0].lat, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out double lat)) _latitudActual = lat;
-                        if (double.TryParse(resultados[0].lon, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out double lon)) _longitudActual = lon;
+                        _latitudActual = ubicacion.Latitud;
+                        _longitudActual = ubicacion.Longitud;
                     }
                 }
                 catch { }

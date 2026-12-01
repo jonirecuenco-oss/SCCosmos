@@ -2,9 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
+using System.Net.Http;
 using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using ConvertidorContactos = SCCosmos.Sincro.ConvertidorContactos;
+using DireccionesPersonas = SCCosmos.Sincro.DireccionesPersonas;
+using LugaresGoogle = SCCosmos.Sincro.LugaresGoogle;
 using Campo = SCCosmos.Sincro.ConvertidorContactos.Campo;
 
 namespace SCCosmos
@@ -31,6 +36,13 @@ namespace SCCosmos
         private Dictionary<int, (string Contacto, string Telefono)> _emergencias = new();
         private bool _propagando;
 
+        // Las direcciones corregidas por Google (DireccionesPersonas): de una en una y cada dirección una vez.
+        private static readonly HttpClient HttpGoogle = new() { Timeout = TimeSpan.FromSeconds(10) };
+        private readonly SemaphoreSlim _turnoGoogle = new(1, 1);
+        private readonly Dictionary<string, Task<string>> _correcciones = new();
+        private readonly CancellationTokenSource _alCerrar = new();
+        private string _claveGoogle;
+
         public ContactosWindow(string congreCodigo, string congreNombre, string ruta, bool trasPersonas)
         {
             InitializeComponent();
@@ -39,6 +51,7 @@ namespace SCCosmos
             TxtTitulo.Text = trasPersonas ? "Paso 2 · Datos de contacto" : "Datos de contacto";
             TxtSubtitulo.Text = $"{congreNombre} · {System.IO.Path.GetFileName(ruta)}";
             Loaded += (_, _) => Cargar();
+            Closed += (_, _) => _alCerrar.Cancel();
         }
 
         /// <summary>Lee la lista y la cruza con las personas de la congregación (al abrirse).</summary>
@@ -204,6 +217,11 @@ namespace SCCosmos
             BtnGuardar.Content = marcadas > 0 ? $"Guardar ({marcadas})" : "Guardar";
             BtnGuardar.IsEnabled = marcadas > 0;
 
+            int corregidas = _filas.Count(f => f.HayPropuesta);
+            BtnUsarCorregidas.Visibility = corregidas > 0 ? Visibility.Visible : Visibility.Collapsed;
+            BtnUsarCorregidas.Content = corregidas == 1 ? "Usar la dirección corregida" : $"Usar las {corregidas} direcciones corregidas";
+            BtnUsarCorregidas.IsEnabled = _filas.Any(f => f.HayPropuesta && !f.UsarPropuesta);
+
             bool hayNombre = _columnas.Any(c => c.Eleccion.Campo is Campo.NombreCompleto or Campo.Nombre or Campo.Apellidos);
             string[] campos = _columnas
                 .Select(c => c.Eleccion.Campo)
@@ -232,6 +250,61 @@ namespace SCCosmos
 
         private (string Contacto, string Telefono) EmergenciaDe(Persona persona) =>
             persona is not null && _emergencias.TryGetValue(persona.Id, out var emergencia) ? emergencia : ("", "");
+
+        // La dirección de la lista corregida por Google (si hay clave), para proponerla en su fila.
+        private async void PedirCorreccion(FilaContacto fila)
+        {
+            _claveGoogle ??= DatabaseHelper.ObtenerConfiguracion(LugaresGoogle.ClaveApi, "").Trim();
+            string direccion = (fila.Contacto.Direccion ?? "").Trim();
+
+            if (_claveGoogle.Length == 0 || direccion.Length == 0)
+            {
+                return;
+            }
+
+            if (!_correcciones.TryGetValue(direccion, out Task<string> correccion))
+            {
+                _correcciones[direccion] = correccion = CorregirConGoogle(direccion);
+            }
+
+            try
+            {
+                string corregida = await correccion;
+
+                if (!_alCerrar.IsCancellationRequested)
+                {
+                    fila.CorregidaPorGoogle(corregida);
+                    ActualizarResumen();
+                }
+            }
+            catch (OperationCanceledException)
+            {
+            }
+        }
+
+        private async Task<string> CorregirConGoogle(string direccion)
+        {
+            await _turnoGoogle.WaitAsync(_alCerrar.Token);
+
+            try
+            {
+                return await DireccionesPersonas.CorregirAsync(HttpGoogle, direccion, _claveGoogle, _alCerrar.Token);
+            }
+            finally
+            {
+                _turnoGoogle.Release();
+            }
+        }
+
+        private void BtnUsarCorregidas_Click(object sender, RoutedEventArgs e)
+        {
+            foreach (FilaContacto fila in _filas.Where(f => f.HayPropuesta))
+            {
+                fila.UsarPropuesta = true;
+            }
+
+            ActualizarResumen();
+        }
 
         private void CampoGuardado_Click(object sender, RoutedEventArgs e)
         {
@@ -491,6 +564,11 @@ namespace SCCosmos
             private bool _guardarDireccion = true;
             private bool _guardarEmergencia = true;
 
+            // La dirección corregida que se propone (null: nada que corregir) y si se guarda en vez de la de la lista (su casilla).
+            private string _propuesta;
+            private bool _usarPropuesta;
+            private bool _pedidaAGoogle;
+
             public FilaContacto(ContactosWindow ventana, ConvertidorContactos.Contacto contacto, List<OpcionPersona> opciones,
                 OpcionPersona elegida, string textoParecido, bool segura)
             {
@@ -500,6 +578,7 @@ namespace SCCosmos
                 _automatica = _seleccion = elegida;
                 _textoAutomatico = textoParecido;
                 _seguraAutomatica = segura;
+                _propuesta = Distinta(DireccionesPersonas.Limpiar(contacto.Direccion));
                 Calcular();
 
                 // Solo se marcan solas las seguras que traen algo nuevo.
@@ -534,6 +613,42 @@ namespace SCCosmos
             public DatoContacto Direccion { get; private set; } = DatoContacto.Nada;
 
             public DatoContacto Emergencia { get; private set; } = DatoContacto.Nada;
+
+            /// <summary>Si hay dirección corregida que proponer: la de la lista se va a guardar y hay algo que corregir.</summary>
+            public bool HayPropuesta => Direccion.Cambia && _propuesta is not null;
+
+            public string Propuesta => _propuesta;
+
+            /// <summary>Si se guarda la corregida en vez de la de la lista (lo decide el usuario: empieza desmarcada).</summary>
+            public bool UsarPropuesta
+            {
+                get => _usarPropuesta;
+                set
+                {
+                    if (value == _usarPropuesta)
+                    {
+                        return;
+                    }
+
+                    _usarPropuesta = value;
+                    Avisar(nameof(UsarPropuesta));
+                    _ventana.ActualizarResumen();
+                }
+            }
+
+            /// <summary>Lo que propone Google (o la limpia, si no la encontró sin dudas).</summary>
+            public void CorregidaPorGoogle(string corregida)
+            {
+                _propuesta = Distinta(corregida) ?? _propuesta;
+                Avisar(nameof(Propuesta), nameof(HayPropuesta));
+            }
+
+            // Null si no cambia nada frente a la de la lista.
+            private string Distinta(string corregida)
+            {
+                corregida = (corregida ?? "").Trim();
+                return corregida.Length > 0 && corregida != (Contacto.Direccion ?? "").Trim() ? corregida : null;
+            }
 
             public OpcionPersona Seleccion
             {
@@ -590,7 +705,15 @@ namespace SCCosmos
                     : hayPersona ? $"{_seleccion.Porcentaje} % · elegida a mano"
                     : "sin persona";
 
-                Avisar(nameof(Telefono), nameof(Email), nameof(Direccion), nameof(Emergencia), nameof(HayCambios), nameof(HayElegidos), nameof(TextoParecido));
+                // La dirección se va a guardar: se le pide a Google su corrección (una vez).
+                if (Direccion.Cambia && !_pedidaAGoogle)
+                {
+                    _pedidaAGoogle = true;
+                    _ventana.PedirCorreccion(this);
+                }
+
+                Avisar(nameof(Telefono), nameof(Email), nameof(Direccion), nameof(Emergencia), nameof(HayCambios), nameof(HayElegidos), nameof(TextoParecido),
+                    nameof(HayPropuesta));
             }
 
             // Marcar un dato es querer guardarlo: se marca la fila; sin ninguno marcado, se desmarca.
@@ -615,7 +738,7 @@ namespace SCCosmos
                 (_seleccion.Persona.Id,
                  Telefono.SeGuarda ? Contacto.Telefono : null,
                  Email.SeGuarda ? Contacto.Email : null,
-                 Direccion.SeGuarda ? Contacto.Direccion : null,
+                 Direccion.SeGuarda ? (UsarPropuesta && HayPropuesta ? _propuesta : Contacto.Direccion) : null,
                  Emergencia.CambiaContacto && Emergencia.Guardar ? Contacto.ContactoEmergencia : null,
                  Emergencia.CambiaTelefono && Emergencia.Guardar ? Contacto.TelefonoEmergencia : null);
 
