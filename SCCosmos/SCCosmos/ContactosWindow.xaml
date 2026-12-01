@@ -201,7 +201,7 @@
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
-            <TextBlock Text="Solo se guardan las filas marcadas y, de cada una, los datos con su casilla marcada: lo que en la lista está vacío no borra nada. Las coordenadas del mapa no cambian."
+            <TextBlock Text="Solo se guardan las filas marcadas y, de cada una, los datos con su casilla marcada: lo que en la lista está vacío no borra nada. Si cambia la dirección, su chincheta del mapa se vuelve a buscar con la nueva."
                        TextWrapping="Wrap" FontSize="12" VerticalAlignment="Center" Margin="0,0,16,0" Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
             <StackPanel Grid.Column="1" Orientation="Horizontal">
                 <ui:Button x:Name="BtnUsarCorregidas" Cursor="Hand" Appearance="Secondary" Margin="0,0,10,0" Visibility="Collapsed" Click="BtnUsarCorregidas_Click"

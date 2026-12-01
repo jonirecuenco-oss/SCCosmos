@@ -4247,10 +4247,11 @@ namespace SCCosmos
 
             if (altoBase <= 0) return;
 
-            // Reservamos únicamente el título, la cabecera de pestañas y los márgenes.
-            // Así el mapa ocupa prácticamente todo el área visible sin depender de
+            // Lo que hay encima y debajo del mapa (márgenes de la página 32 + 32, título
+            // 37 + 20, pestañas 37 y márgenes del mapa 15 + 10: unos 185) y, del resto,
+            // el 90 %: cabe entero en lo visible, sin desplazar, y sin depender de
             // coordenadas del árbol visual.
-            double altoMapa = Math.Max(320, altoBase - 115);
+            double altoMapa = Math.Max(320, (altoBase - 190) * 0.9);
 
             if (double.IsNaN(ContenedorMapa.Height) ||
                 Math.Abs(ContenedorMapa.Height - altoMapa) > 1)
@@ -4453,7 +4454,7 @@ namespace SCCosmos
 
             foreach (var p in personas.Where(p => ConCoordenadas(p.Latitud, p.Longitud)))
             {
-                sb.AppendLine($"markers.push(L.marker([{Num(p.Latitud)}, {Num(p.Longitud)}], {{ icon: chincheta(AZUL) }}).addTo(map).bindPopup({PopupPersona(p, null)}));");
+                sb.AppendLine($"publicadores.push(L.marker([{Num(p.Latitud)}, {Num(p.Longitud)}], {{ icon: chincheta(AZUL) }}).addTo(map).bindPopup({PopupPersona(p, null)}));");
             }
 
             var congregaciones = DatabaseHelper.ObtenerCongregaciones();
@@ -4565,6 +4566,7 @@ namespace SCCosmos
                     var map = L.map('map').setView([40.4168, -3.7038], 6);
                     {callejero}
                     
+                    var publicadores = [];
                     var markers = [];
                     var polygons = [];
                     var otrasCongregaciones = L.layerGroup();
@@ -4598,7 +4600,7 @@ namespace SCCosmos
                     
                     {sb}
 
-                    L.control.layers(null, {{
+                    var capas = L.control.layers(null, {{
                         'Otras congregaciones: territorios y salones': otrasCongregaciones,
                         'Publicadores de otras congregaciones ({conUbicacion} con ubicación)': otrosPublicadores
                     }}, {{ collapsed: false }}).addTo(map);
@@ -4635,13 +4637,29 @@ namespace SCCosmos
                     map.on('overlayadd', ponerLeyendaOtras);
                     map.on('overlayremove', ponerLeyendaOtras);
                     
+                    // El encuadre: las chinchetas de los publicadores (sin ninguna, el salón y los
+                    // territorios), sin que queden debajo del cuadro de capas (arriba) ni de la leyenda (abajo).
                     var bounds = L.latLngBounds();
-                    markers.forEach(function(m) {{ bounds.extend(m.getLatLng()); }});
-                    polygons.forEach(function(p) {{ bounds.extend(p.getBounds()); }});
-                    
-                    if (bounds.isValid()) {{
-                        map.fitBounds(bounds, {{padding: [30, 30]}});
+                    publicadores.forEach(function(m) {{ bounds.extend(m.getLatLng()); }});
+                    if (!bounds.isValid()) {{
+                        markers.forEach(function(m) {{ bounds.extend(m.getLatLng()); }});
+                        polygons.forEach(function(p) {{ bounds.extend(p.getBounds()); }});
                     }}
+                    
+                    function encuadrar() {{
+                        if (!bounds.isValid()) {{ return; }}
+                        var tam = map.getSize();
+                        var arriba = capas.getContainer().offsetHeight + 20, abajo = leyenda.getContainer().offsetHeight + 20;
+                        // Si el mapa todavía es pequeño (aún sin su tamaño), sin el hueco de los controles.
+                        if (tam.y - arriba - abajo < 150) {{ arriba = 10; abajo = 10; }}
+                        map.fitBounds(bounds, {{ paddingTopLeft: [30, arriba], paddingBottomRight: [30, abajo], maxZoom: 17 }});
+                    }}
+                    encuadrar();
+
+                    // Si el mapa cambia de tamaño antes de que se toque, se vuelve a encuadrar.
+                    var tocado = false;
+                    L.DomEvent.on(map.getContainer(), 'mousedown wheel touchstart keydown', function () {{ tocado = true; }});
+                    map.on('resize', function () {{ if (!tocado) {{ encuadrar(); }} }});
                 </script>
             </body></html>";
 

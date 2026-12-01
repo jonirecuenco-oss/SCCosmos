@@ -1298,6 +1298,17 @@ internal static class Programa
             $"{DatabaseHelper.ObtenerDireccion2Persona((int)raizEmergencia)} | {DatabaseHelper.ObtenerDireccion2Persona(versionEmergencia)} | "
             + Texto($"SELECT COALESCE(Direccion2, '-') || ' ' || COALESCE(Direccion, '') FROM Personas WHERE Id = {versionEmergencia}"),
             "2º B, escalera 1 | 2º B, escalera 1 | - ");
+        long conMapa = Ficha("E1", "Persona de prueba con chincheta");
+        long sinCambio = Ficha("E1", "Persona de prueba con la misma dirección");
+        Exec($"UPDATE Personas SET Direccion = 'Calle Vieja 1', Latitud = 38.5, Longitud = -6.5 WHERE Id IN ({conMapa}, {sinCambio})");
+        DatabaseHelper.GuardarDatosContacto(new[]
+        {
+            ((int)conMapa, (string)null, (string)null, "Calle Nueva 2", (string)null, (string)null),
+            ((int)sinCambio, "600 000 000", (string)null, "Calle Vieja 1", (string)null, (string)null)
+        });
+        Ver("Contactos: con otra dirección, la chincheta se vuelve a buscar (coordenadas a 0); con la misma, no",
+            Texto($"SELECT group_concat(Direccion || ' ' || Latitud || ' ' || Longitud, ' | ') FROM (SELECT * FROM Personas WHERE Id IN ({conMapa}, {sinCambio}) ORDER BY Id)"),
+            "Calle Nueva 2 0.0 0.0 | Calle Vieja 1 38.5 -6.5");
         var t0 = new DateTime(2026, 11, 24, 16, 0, 0);
         var (cocheL1, cocheB1) = SCCosmos.Sincro.Coche.Aplicar(t0.AddMinutes(2), "SC", 64, 36344, null, null, new SCCosmos.Sincro.Coche.KmPuestos(187500, t0));
         var (cocheL2, cocheB2) = SCCosmos.Sincro.Coche.Aplicar(t0.AddMinutes(30), "SC", 60, 36400, cocheL1, cocheB1, new SCCosmos.Sincro.Coche.KmPuestos(187500, t0));

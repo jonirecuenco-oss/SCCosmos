@@ -1457,6 +1457,9 @@ namespace SCCosmos
                         UPDATE Personas
                         SET Telefono = COALESCE($telefono, Telefono),
                             Email = COALESCE($email, Email),
+                            -- Otra dirección: sus coordenadas se vuelven a buscar (a 0, como una nueva).
+                            Latitud = CASE WHEN $direccion IS NOT NULL AND $direccion <> COALESCE(Direccion, '') THEN 0 ELSE Latitud END,
+                            Longitud = CASE WHEN $direccion IS NOT NULL AND $direccion <> COALESCE(Direccion, '') THEN 0 ELSE Longitud END,
                             Direccion = COALESCE($direccion, Direccion)
                         WHERE Id = $id
                           AND ($telefono IS NOT NULL OR $email IS NOT NULL OR $direccion IS NOT NULL);
