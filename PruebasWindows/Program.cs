@@ -1242,6 +1242,16 @@ internal static class Programa
                 .Eventos.Where(e => e.TipoActividad != "Alojamiento" || e.DiaSemana == "Jueves")
                 .Select(e => $"{e.TipoActividad}: {e.Notas} @ {e.Ubicacion}")),
             "Comida: Familia Gil · 600 · 2º B @ Calle Mayor 1 | Alojamiento: Familia Ruiz · Bajo izquierda @ Calle Sol 2 | Visita de pastoreo: Familia Sanz · Acompañante: Juan Pérez · Esc. 2, 1º A · Ánimo @ Calle Luna 3");
+        Ver("Esposa: de una visita de pastoreo, sin la descripción (las notas de ahora y las de antes); lo demás, igual",
+            string.Join(" | ",
+                ProgramaWeb.NotasParaEsposa("Visita de pastoreo", "Familia Sanz · Acompañante: Juan Pérez · Esc. 2, 1º A · Ánimo"),
+                ProgramaWeb.NotasParaEsposa("Visita de pastoreo", "Familia López · Ánimo, que lo están pasando mal\nsegunda línea"),
+                ProgramaWeb.NotasParaEsposa("visita de pastoreo", "Familia Gil"),
+                ProgramaWeb.NotasParaEsposa("Comida", "Familia Gil · 600 · 2º B")),
+            "Familia Sanz · Acompañante: Juan Pérez | Familia López | Familia Gil | Familia Gil · 600 · 2º B");
+        Ver("JW Hub: distinto (sin mirar si ya se avisó): con algo en JW Hub y otra cosa aquí",
+            $"{ContactoJwHub.Distinto("Calle Mayor 1", "Calle  Mayor 1 ")} {ContactoJwHub.Distinto("Calle Mayor 1", "Calle Mayor, 1")} {ContactoJwHub.Distinto("", "Calle Mayor 1")} {ContactoJwHub.Distinto("Calle Mayor 1", "")}",
+            "False True False True");
         Ver("Web: coordenadas", eventosWeb.First().Latitud, 39.9);
         Ver("Web: asuntos", string.Join("|", asuntosWeb), "Limpieza del salón|Grupos");
         Ver("Web: código del enlace", ProgramaWeb.CodigoValido(ProgramaWeb.NuevoCodigo()) && !ProgramaWeb.CodigoValido("../../etc/passwd"), true);

@@ -82,9 +82,6 @@ namespace SCCosmos
         private DateTime _mesS303;
 
         private bool _mapaCargado = false;
-
-        // Las teselas del callejero de Google (con su sesión) o null: OpenStreetMap.
-        private string _callejeroGoogle;
         private string _htmlMapaCache = "";
 
         // Carta generada para esta congregación/mes y selección de aprobaciones.
@@ -4413,13 +4410,6 @@ namespace SCCosmos
                 }
             }
 
-            // El callejero de Google si hay clave (y la Map Tiles API activada); si no, OpenStreetMap.
-            using (var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) })
-            {
-                _callejeroGoogle = await DireccionesPersonas.CallejeroGoogleAsync(
-                    http, DatabaseHelper.ObtenerConfiguracion(LugaresGoogle.ClaveApi, ""), System.Threading.CancellationToken.None);
-            }
-
             DibujarMapa(personasActivas);
         }
 
@@ -4536,8 +4526,9 @@ namespace SCCosmos
                 }
             }
 
-            // El callejero: el de Google si se ha podido (CallejeroGoogleAsync) y queda cupo; si no, el de OpenStreetMap.
-            string callejero = CallejeroMapa.Js(_callejeroGoogle);
+            // El callejero de OpenStreetMap (lo prefiere el usuario, 02/12/2026; las coordenadas, de Google).
+            // Para volver al de Google: la dirección de DireccionesPersonas.CallejeroGoogleAsync en vez de null.
+            string callejero = CallejeroMapa.Js(null);
 
             // La leyenda de las demás (las que están en el mapa, por orden alfabético).
             string leyendaOtras = string.Join(",", enElMapa

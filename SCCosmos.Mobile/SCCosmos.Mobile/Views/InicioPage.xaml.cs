@@ -1326,8 +1326,13 @@ public partial class InicioPage : ContentPage, IActualizableMobile
                             Longitud =
                                 actividad.Longitud,
 
+                            // A la esposa, de una visita de pastoreo, sin la descripción.
                             Notas =
-                                (actividad.NotasLibro ?? "").Trim()
+                                PerfilAccesoService.EsEsposa
+                                    ? ProgramaWeb.NotasParaEsposa(
+                                        actividad.TipoActividad,
+                                        actividad.NotasLibro)
+                                    : (actividad.NotasLibro ?? "").Trim()
                         });
                 }
 

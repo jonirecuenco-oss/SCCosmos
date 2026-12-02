@@ -54,6 +54,13 @@ public static class ContactoJwHub
         return ultimo is not null && Normalizar(ultimo) != enHub;
     }
 
+    /// <summary>Si JW Hub trae algo y es distinto de lo de SCCosmos (sin mirar si ya se avisó).</summary>
+    public static bool Distinto(string? hub, string? db)
+    {
+        string enHub = Normalizar(hub);
+        return enHub.Length > 0 && Normalizar(db) != enHub;
+    }
+
     // Como en la sincronización con JW Hub: sin los espacios de los lados y con los huecos de uno.
     private static string Normalizar(string? texto) =>
         string.Join(" ", (texto ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));

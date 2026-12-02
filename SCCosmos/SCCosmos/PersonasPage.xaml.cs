@@ -649,28 +649,16 @@ namespace SCCosmos
                     }
                 }
 
-                // El callejero de Google si hay clave (y la Map Tiles API activada); si no, OpenStreetMap.
-                using (var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) })
-                {
-                    _callejeroGoogle = await SCCosmos.Sincro.DireccionesPersonas.CallejeroGoogleAsync(
-                        http, DatabaseHelper.ObtenerConfiguracion(SCCosmos.Sincro.LugaresGoogle.ClaveApi, ""), System.Threading.CancellationToken.None);
-                }
-
                 DibujarMapa();
             }
         }
-
-        // Las teselas del callejero de Google (con su sesión) o null: OpenStreetMap.
-        private string _callejeroGoogle;
 
         private void DibujarMapa()
         {
             var sb = new System.Text.StringBuilder();
 
-            // El callejero: el de Google si se ha podido (CallejeroGoogleAsync) y queda cupo; si no, el de
-            // OpenStreetMap. Sus teselas se apuntan al cupo por window.external.
-            string callejero = CallejeroMapa.Js(_callejeroGoogle);
-            MapaWebBrowser.ObjectForScripting ??= new PuenteCallejero();
+            // El callejero de OpenStreetMap (lo prefiere el usuario, 02/12/2026; las coordenadas, de Google).
+            string callejero = CallejeroMapa.Js(null);
 
             var personasConCoords = _todasLasPersonas.Where(p => string.IsNullOrWhiteSpace(p.FechaEliminacion) && p.Latitud != 0 && p.Latitud != 999 && p.Longitud != 0 && p.Longitud != 999).ToList();
 

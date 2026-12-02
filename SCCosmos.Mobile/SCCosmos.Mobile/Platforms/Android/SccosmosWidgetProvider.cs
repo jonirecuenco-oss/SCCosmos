@@ -1437,7 +1437,12 @@ public class SccosmosWidgetProvider : AppWidgetProvider
                 filas.Add((
                     linea.Trim(),
                     consulta,
-                    (actividad.NotasLibro ?? "").Trim(),
+                    // A la esposa, de una visita de pastoreo, sin la descripción.
+                    PerfilAccesoService.EsEsposa
+                        ? SCCosmos.Sincro.ProgramaWeb.NotasParaEsposa(
+                            actividad.TipoActividad,
+                            actividad.NotasLibro)
+                        : (actividad.NotasLibro ?? "").Trim(),
                     actividad.Latitud,
                     actividad.Longitud,
                     (actividad.Direccion ?? "").Trim(),

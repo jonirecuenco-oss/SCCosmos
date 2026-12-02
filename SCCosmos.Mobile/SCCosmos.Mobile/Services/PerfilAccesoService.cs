@@ -86,6 +86,13 @@ public static class PerfilAccesoService
             PefilHombre,
             StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>El móvil de la esposa (sin perfil todavía, no).</summary>
+    public static bool EsEsposa =>
+        string.Equals(
+            Rol,
+            PerfilEsposa,
+            StringComparison.OrdinalIgnoreCase);
+
     public static bool CodigoValidado =>
         Preferences.Default.Get(
             ClaveCodigoOk,

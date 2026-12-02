@@ -182,6 +182,7 @@ namespace SCCosmos
             _latitudActual = PersonaActualizada.Latitud;
             _longitudActual = PersonaActualizada.Longitud;
             _direccionInicial = PersonaActualizada.Direccion ?? "";
+            MostrarCoordenadas();
 
             CargarDatosEnInterfaz();
             RefrescarListaConyugesYVincular();
@@ -869,6 +870,7 @@ namespace SCCosmos
                 cmb.SelectedItem = opt2;
                 _latitudActual = pFusion.Latitud;
                 _longitudActual = pFusion.Longitud;
+                MostrarCoordenadas();
 
                 cmb.SelectionChanged += (s, e) => {
                     if (cmb.SelectedItem != null)
@@ -879,6 +881,7 @@ namespace SCCosmos
                         {
                             _latitudActual = pFusion.Latitud;
                             _longitudActual = pFusion.Longitud;
+                            MostrarCoordenadas();
                         }
                     }
                 };
@@ -957,6 +960,7 @@ namespace SCCosmos
             _latitudActual = personaBBDD.Latitud;
             _longitudActual = personaBBDD.Longitud;
             _direccionInicial = personaBBDD.Direccion ?? "";
+            MostrarCoordenadas();
 
             PersonaActualizada.ConyugeId = personaBBDD.ConyugeId;
             if (CmbConyuge.ItemsSource != null)
@@ -1360,9 +1364,7 @@ namespace SCCosmos
             // El botón vuelve a su estado original
             _latitudActual = 0;
             _longitudActual = 0;
-            BtnFijarMapa.Appearance = Wpf.Ui.Controls.ControlAppearance.Secondary;
-            BtnFijarMapa.Icon = new Wpf.Ui.Controls.SymbolIcon { Symbol = Wpf.Ui.Controls.SymbolRegular.Location24 };
-            BtnFijarMapa.ToolTip = "Fijar coordenadas manualmente";
+            MostrarCoordenadas();
 
             if (query.Length < 4) { PopupDirecciones.IsOpen = false; return; }
 
@@ -1399,6 +1401,7 @@ namespace SCCosmos
                 TxtDireccion.Text = res.display_name;
                 if (double.TryParse(res.lat, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out double lt)) _latitudActual = lt;
                 if (double.TryParse(res.lon, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out double lg)) _longitudActual = lg;
+                MostrarCoordenadas();
                 PopupDirecciones.IsOpen = false;
             }
         }
@@ -1901,51 +1904,20 @@ namespace SCCosmos
                 : char.ToUpper(valor[0]) + valor.Substring(1);
         }
 
-        // La dirección bien escrita (DireccionesPersonas: la limpia o, si hay clave, la de Google). Solo se cambia si se acepta.
-        private async void BtnCorregirDireccion_Click(object sender, RoutedEventArgs e)
+        // El botón de las coordenadas: en verde y con la marca si las tiene (ni sin buscar, 0, ni «no
+        // encontrada», 999); si no, el de siempre. No depende solo del color: cambia el icono y el texto.
+        private void MostrarCoordenadas()
         {
-            string actual = TxtDireccion.Text.Trim();
+            bool tiene = _latitudActual != 0 && _latitudActual != 999 && _longitudActual != 0 && _longitudActual != 999;
 
-            if (actual.Length == 0)
+            BtnFijarMapa.Appearance = tiene ? Wpf.Ui.Controls.ControlAppearance.Success : Wpf.Ui.Controls.ControlAppearance.Secondary;
+            BtnFijarMapa.Icon = new Wpf.Ui.Controls.SymbolIcon
             {
-                return;
-            }
-
-            string propuesta;
-            BtnCorregirDireccion.IsEnabled = false;
-
-            try
-            {
-                using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
-                propuesta = await DireccionesPersonas.CorregirAsync(http, actual, DatabaseHelper.ObtenerConfiguracion(LugaresGoogle.ClaveApi, ""),
-                    System.Threading.CancellationToken.None);
-            }
-            finally
-            {
-                BtnCorregirDireccion.IsEnabled = true;
-            }
-
-            if (propuesta == actual)
-            {
-                MessageBox.Show(this, "No hay nada que corregir: la dirección ya está bien escrita (o Google no la encuentra sin dudas).",
-                    "Corregir dirección", MessageBoxButton.OK, MessageBoxImage.Information);
-                return;
-            }
-
-            if (MessageBox.Show(this, $"Ahora:\n{actual}\n\nCorregida:\n{propuesta}\n\n¿La cambio? (No se guarda hasta que pulses Guardar.)",
-                    "Corregir dirección", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
-            {
-                return;
-            }
-
-            TxtDireccion.Text = propuesta;
-
-            // Las coordenadas se vuelven a buscar al guardar, con la corregida (salvo las fijadas a mano).
-            if (BtnFijarMapa.Appearance != Wpf.Ui.Controls.ControlAppearance.Success)
-            {
-                _latitudActual = 0;
-                _longitudActual = 0;
-            }
+                Symbol = tiene ? Wpf.Ui.Controls.SymbolRegular.Checkmark24 : Wpf.Ui.Controls.SymbolRegular.Location24
+            };
+            BtnFijarMapa.ToolTip = tiene ? "Tiene coordenadas: pulsa para verlas o cambiarlas"
+                : _latitudActual == 999 ? "No se encontró la dirección en el mapa: pulsa para fijar sus coordenadas a mano"
+                : "Fijar coordenadas manualmente";
         }
 
         private void BtnFijarMapa_Click(object sender, RoutedEventArgs e)
@@ -1957,11 +1929,7 @@ namespace SCCosmos
                 // Asignamos las nuevas coordenadas manuales
                 _latitudActual = ventanaMapa.LatitudFinal;
                 _longitudActual = ventanaMapa.LongitudFinal;
-
-                // Bloqueo visual: Botón verde, icono de 'Check' y nueva descripción
-                BtnFijarMapa.Appearance = Wpf.Ui.Controls.ControlAppearance.Success;
-                BtnFijarMapa.Icon = new Wpf.Ui.Controls.SymbolIcon { Symbol = Wpf.Ui.Controls.SymbolRegular.Checkmark24 };
-                BtnFijarMapa.ToolTip = "Coordenadas fijadas";
+                MostrarCoordenadas();
             }
         }
 

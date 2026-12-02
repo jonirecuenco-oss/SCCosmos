@@ -367,6 +367,30 @@ public static class ProgramaWeb
     };
 
     /// <summary>
+    /// Las notas de una actividad tal como las ve la esposa (Inicio y widget del móvil). De una
+    /// visita de pastoreo, solo a quién se visita y con quién: el primer trozo y el del acompañante
+    /// de la primera línea; la descripción (y lo demás) no. Vale para las notas de antes («Familia ·
+    /// descripción») y las de ahora («Familia · Acompañante: … · línea 2 · descripción»). Las demás
+    /// actividades, igual.
+    /// </summary>
+    public static string NotasParaEsposa(string? tipoActividad, string? notas)
+    {
+        string texto = (notas ?? "").Trim();
+
+        if (texto.Length == 0 || !Igual((tipoActividad ?? "").Trim(), "Visita de pastoreo"))
+        {
+            return texto;
+        }
+
+        string[] trozos = texto.Split('\n')[0].TrimEnd('\r').Split(new[] { " · " }, StringSplitOptions.None);
+
+        return string.Join(" · ", trozos
+            .Select((trozo, i) => (Trozo: trozo.Trim(), i))
+            .Where(t => t.i == 0 || t.Trozo.StartsWith("Acompañante:", StringComparison.Ordinal))
+            .Select(t => t.Trozo));
+    }
+
+    /// <summary>
     /// «Llevarán en físico: las cuentas de la congregación y los territorios variados
     /// para predicar.» (lo marcado en el formulario); vacío si nada.
     /// </summary>

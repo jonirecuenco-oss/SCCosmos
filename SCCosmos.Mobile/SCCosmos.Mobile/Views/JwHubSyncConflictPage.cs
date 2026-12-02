@@ -483,17 +483,12 @@ public partial class JwHubSyncConflictPage
         // EMAIL
         // =====================================================
 
-        if (SCCosmos.Sincro.ContactoJwHub.Avisar(
-                hub.Email,
-                db.Email,
-                ultimoJw?.Email))
-        {
-            AgregarCampo(
-                "Email",
-                "Email",
-                db.Email,
-                hub.Email);
-        }
+        AgregarContacto(
+            "Email",
+            "Email",
+            db.Email,
+            hub.Email,
+            ultimoJw?.Email);
 
 
         // =====================================================
@@ -518,34 +513,24 @@ public partial class JwHubSyncConflictPage
         // TELÉFONO
         // =====================================================
 
-        if (SCCosmos.Sincro.ContactoJwHub.Avisar(
-                hub.Telefono,
-                db.Telefono,
-                ultimoJw?.Telefono))
-        {
-            AgregarCampo(
-                "Telefono",
-                "Teléfono",
-                db.Telefono,
-                hub.Telefono);
-        }
+        AgregarContacto(
+            "Telefono",
+            "Teléfono",
+            db.Telefono,
+            hub.Telefono,
+            ultimoJw?.Telefono);
 
 
         // =====================================================
         // DIRECCIÓN
         // =====================================================
 
-        if (SCCosmos.Sincro.ContactoJwHub.Avisar(
-                hub.Direccion,
-                db.Direccion,
-                ultimoJw?.Direccion))
-        {
-            AgregarCampo(
-                "Direccion",
-                "Dirección",
-                db.Direccion,
-                hub.Direccion);
-        }
+        AgregarContacto(
+            "Direccion",
+            "Dirección",
+            db.Direccion,
+            hub.Direccion,
+            ultimoJw?.Direccion);
 
 
         // =====================================================
@@ -593,12 +578,52 @@ public partial class JwHubSyncConflictPage
     // JW Hub
     // =========================================================
 
+    // El teléfono, el email o la dirección (ContactoJwHub): si JW Hub lo ha
+    // cambiado (o SCCosmos no lo tiene), con «JW Hub» elegido. Si no, pero la
+    // revisión lo marcó (se analizó con otros datos o con una versión anterior)
+    // y sigue siendo distinto, también, con «Base de datos» elegido: para
+    // dejarlo pasar (al guardar se anota y no vuelve a salir) o tomar el de JW Hub.
+    private void AgregarContacto(
+        string clave,
+        string nombre,
+        string? valorBd,
+        string? valorHub,
+        string? ultimoJw)
+    {
+        if (SCCosmos.Sincro.ContactoJwHub.Avisar(
+                valorHub,
+                valorBd,
+                ultimoJw))
+        {
+            AgregarCampo(
+                clave,
+                nombre,
+                valorBd,
+                valorHub);
+        }
+        else if (_item.CamposCambiados?.Contains(nombre) == true
+                 &&
+                 SCCosmos.Sincro.ContactoJwHub.Distinto(
+                     valorHub,
+                     valorBd))
+        {
+            AgregarCampo(
+                clave,
+                nombre,
+                valorBd,
+                valorHub,
+                seleccion: "Base de datos");
+        }
+    }
+
+
     private void AgregarCampo(
         string clave,
         string nombre,
         string? valorBd,
         string? valorHub,
-        bool permitirCombinar = false)
+        bool permitirCombinar = false,
+        string? seleccion = null)
     {
         var opciones =
             new List<string>
@@ -608,7 +633,7 @@ public partial class JwHubSyncConflictPage
             };
 
 
-        string seleccion =
+        seleccion ??=
             "JW Hub";
 
 

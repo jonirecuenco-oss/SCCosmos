@@ -524,6 +524,22 @@ public static class JwHubSyncAnalysisService
             }
 
 
+            // La identidad JW Hub ya vinculada aunque una de las dos
+            // fechas no coincida (la de nacimiento o la de bautismo se
+            // ha corregido en JW Hub o en SCCosmos): solo sin homónimos,
+            // es decir, una sola ficha con ese nombre de JW Hub y una
+            // sola persona así en JW Hub. La fecha distinta sale como
+            // un cambio más, no como una persona nueva.
+            if (matchDB is null)
+            {
+                matchDB =
+                    BuscarIdentidadConOtraFecha(
+                        hubItem,
+                        personasCongregacion,
+                        personasHub);
+            }
+
+
             bool matchDetectadoDesdeS21 =
                 false;
 
@@ -1326,6 +1342,80 @@ public static class JwHubSyncAnalysisService
 
 
         return resultado;
+    }
+
+
+    // =========================================================
+    // LA MISMA IDENTIDAD JW HUB CON OTRA FECHA
+    //
+    // Una ficha ya vinculada (NombreJWHub) cuya fecha de nacimiento
+    // o de bautismo ya no coincide con la de JW Hub (no las dos).
+    // Solo si no hay homónimos: si dos fichas o dos personas de JW
+    // Hub se llaman igual, las fechas son lo que las distingue.
+    // =========================================================
+
+    private static Persona?
+        BuscarIdentidadConOtraFecha(
+            Persona hub,
+            List<Persona> candidatos,
+            IEnumerable<Persona> personasHub)
+    {
+        string nombre =
+            hub.NombreJWHub?.Trim()
+            ?? hub.Nombre?.Trim()
+            ?? "";
+
+        if (nombre.Length == 0)
+        {
+            return null;
+        }
+
+        List<Persona> mismaIdentidad =
+            candidatos
+                .Where(p =>
+                    !string.IsNullOrWhiteSpace(
+                        p.NombreJWHub)
+                    &&
+                    string.Equals(
+                        p.NombreJWHub.Trim(),
+                        nombre,
+                        StringComparison.OrdinalIgnoreCase))
+                .ToList();
+
+        int enJwHub =
+            personasHub
+                .Count(h =>
+                    h.CongregacionCodigo ==
+                        hub.CongregacionCodigo
+                    &&
+                    string.Equals(
+                        h.NombreJWHub?.Trim()
+                            ?? h.Nombre?.Trim()
+                            ?? "",
+                        nombre,
+                        StringComparison.OrdinalIgnoreCase));
+
+        if (mismaIdentidad.Count != 1 || enJwHub != 1)
+        {
+            return null;
+        }
+
+        Persona ficha =
+            mismaIdentidad[0];
+
+        bool otroNacimiento =
+            FechasIncompatibles(
+                ficha.FechaNacimiento,
+                hub.FechaNacimiento);
+
+        bool otroBautismo =
+            FechasIncompatibles(
+                ficha.FechaBautismo,
+                hub.FechaBautismo);
+
+        return otroNacimiento && otroBautismo
+            ? null
+            : ficha;
     }
 
 
