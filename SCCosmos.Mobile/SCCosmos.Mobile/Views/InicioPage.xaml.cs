@@ -280,6 +280,36 @@ public partial class InicioPage : ContentPage, IActualizableMobile
     }
 
 
+    // La semana (su martes) de las anotaciones de la tarjeta de esta semana.
+    private DateTime _martesAnotaciones;
+
+    private void MostrarAnotaciones(
+        string texto)
+    {
+        LblAnotacionesSemana.Text =
+            texto.Length > 0
+                ? texto
+                : "Añadir anotaciones de esta semana";
+
+        LblAnotacionesSemana.TextColor =
+            texto.Length > 0
+                ? TemaMovil.Color("TextoPrincipal", "#FFFFFF")
+                : TemaMovil.Color("TextoSecundario", "#B0B6BE");
+
+        PanelAnotacionesSemana.IsVisible =
+            true;
+    }
+
+    private async void Anotaciones_Tapped(
+        object sender,
+        TappedEventArgs e)
+    {
+        await Navigation.PushAsync(
+            new AnotacionesSemanaPage(
+                _martesAnotaciones,
+                MostrarAnotaciones));
+    }
+
     private async Task CargarSemanaActualAsync()
     {
         DateTime hoy =
@@ -312,6 +342,16 @@ public partial class InicioPage : ContentPage, IActualizableMobile
                     fechaIso));
 
         _semanaActual = semana;
+
+        // Las anotaciones de la semana de este perfil (AnotacionesSemana):
+        // cada uno ve las suyas; al tocarlas, se escriben.
+        _martesAnotaciones =
+            martesDeEstaSemana;
+
+        MostrarAnotaciones(
+            await Task.Run(() =>
+                DatabaseHelper.ObtenerAnotacionesSemana(
+                    martesDeEstaSemana)));
 
         CargarHorasMes();
 
@@ -1799,6 +1839,16 @@ public partial class InicioPage : ContentPage, IActualizableMobile
         TxtMediaPrecAux.Text =
             stats.extra.MediaPrecursoresAuxiliares
                 .ToString("0.0");
+
+        // De JW Hub (EstadisticasJwHub): los publicadores activos del circuito
+        // en su último mes; con ellos, también los cursos y los auxiliares.
+        TxtPublicadoresJw.Text =
+            stats.extra.Publicadores?.ToString() ?? "—";
+
+        TxtMesJw.Text =
+            stats.extra.DeJwHub && stats.extra.Mes is DateTime mesJw
+                ? mesJw.ToString("MMMM yyyy", new System.Globalization.CultureInfo("es-ES"))
+                : "sin datos de JW Hub";
     }
 
 

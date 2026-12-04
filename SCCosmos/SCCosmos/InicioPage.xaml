@@ -271,6 +271,15 @@
 
             <TextBlock Text="Servicio" Style="{StaticResource TituloGrupo}"/>
             <WrapPanel>
+                <!-- Los publicadores activos del circuito, de JW Hub (EstadisticasJwHub) -->
+                <Border x:Name="CardPublicadoresJw" Style="{StaticResource TarjetaDato}">
+                    <StackPanel>
+                        <Grid Style="{StaticResource CajaIcono}"><Border Style="{StaticResource FondoIcono}" Background="#4BA3E3"/><ui:SymbolIcon Symbol="People24" Foreground="#4BA3E3" Style="{StaticResource IconoDato}"/></Grid>
+                        <TextBlock Text="Publicadores" Style="{StaticResource EtiquetaDato}"/>
+                        <TextBlock x:Name="TxtPublicadoresJw" Text="-" Style="{StaticResource CifraDato}"/>
+                        <TextBlock x:Name="TxtMesPublicadores" Text="sin datos de JW Hub" Style="{StaticResource NotaDato}"/>
+                    </StackPanel>
+                </Border>
                 <Border Style="{StaticResource TarjetaDatoAccion}" MouseLeftButtonUp="CardPrecReg_Click">
                     <StackPanel>
                         <Grid Style="{StaticResource CajaIcono}"><Border Style="{StaticResource FondoIcono}" Background="#60CDFF"/><ui:SymbolIcon Symbol="Person24" Foreground="#60CDFF" Style="{StaticResource IconoDato}"/></Grid>

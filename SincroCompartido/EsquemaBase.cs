@@ -163,6 +163,18 @@ public static class EsquemaBase
             conexion,
             null,
             ContactoJwHub.CrearTabla);
+
+        // Las anotaciones de cada semana (AnotacionesSemana): un texto libre por semana.
+        Ejecutar(
+            conexion,
+            null,
+            AnotacionesSemana.CrearTabla);
+
+        // Las estadísticas de JW Hub de cada congregación y mes (EstadisticasJwHub).
+        Ejecutar(
+            conexion,
+            null,
+            EstadisticasJwHub.CrearTabla);
     }
 
     /// <summary>

@@ -188,6 +188,14 @@
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>
+                                    <!-- Estadísticas de JW Hub de la congregación (EstadisticasJwHub), mes a mes -->
+                                    <DataGridTemplateColumn Width="44">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <ui:Button Click="BtnEstadisticasCongregacion_Click" Appearance="Transparent" Padding="4" Icon="{ui:SymbolIcon DataBarVertical24}" ToolTip="Estadísticas de JW Hub" HorizontalAlignment="Center"/>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
                                     <DataGridTextColumn Header="Código" Binding="{Binding Codigo}" Width="65"/>
                                     <DataGridTextColumn Header="Nombre" Binding="{Binding Nombre}" Width="140"/>
                                     <DataGridTextColumn Header="Sección" Binding="{Binding NombreSeccion}" Width="70"/>

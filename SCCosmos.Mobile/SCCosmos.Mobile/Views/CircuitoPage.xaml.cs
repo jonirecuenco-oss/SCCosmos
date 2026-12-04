@@ -282,6 +282,19 @@ public partial class CircuitoPage : ContentPage, IActualizableMobile
         }
     }
 
+    // Las estadísticas de JW Hub de la congregación, mes a mes.
+    private async void BtnEstadisticas_Clicked(
+        object sender,
+        EventArgs e)
+    {
+        if ((sender as BindableObject)?.BindingContext is CongregacionCircuito item)
+        {
+            await Navigation.PushAsync(
+                new EstadisticasCongregacionPage(
+                    item.Congregacion));
+        }
+    }
+
     // Despliega (o pliega) el tiempo de AEMET de la congregación, debajo.
     private async void BtnTiempo_Clicked(
         object sender,

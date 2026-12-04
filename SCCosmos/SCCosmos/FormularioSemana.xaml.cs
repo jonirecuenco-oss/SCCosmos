@@ -26,6 +26,14 @@ namespace SCCosmos
 
             TxtRango.Text = semana.RangoFechas;
 
+            // Las anotaciones de la semana (AnotacionesSemana: por la fecha de su martes).
+            using (var conexion = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={DatabaseHelper.RutaBaseDatos};Pooling=True"))
+            {
+                conexion.Open();
+                // En el PC, siempre las del SC.
+                TxtAnotaciones.Text = SCCosmos.Sincro.AnotacionesSemana.Leer(conexion, semana.FechaMartes, SCCosmos.Sincro.AnotacionesSemana.PerfilSC);
+            }
+
             // =================================================================================
             // 1. CARGA DE CONGREGACIONES, CÁLCULO DE MESES Y BÚSQUEDA DE "LA SUGERIDA"
             // =================================================================================
@@ -521,6 +529,13 @@ namespace SCCosmos
                 _semanaActual.RepBetelNombre = "";
                 _semanaActual.RepBetelTelefono = "";
                 _semanaActual.RepBetelEmail = "";
+            }
+
+            // Las anotaciones van aparte (AnotacionesSemana): se guardan aquí, sea cual sea la actividad.
+            using (var conexion = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={DatabaseHelper.RutaBaseDatos};Pooling=True"))
+            {
+                conexion.Open();
+                SCCosmos.Sincro.AnotacionesSemana.Guardar(conexion, _semanaActual.FechaMartes, SCCosmos.Sincro.AnotacionesSemana.PerfilSC, TxtAnotaciones.Text);
             }
 
             this.DialogResult = true;

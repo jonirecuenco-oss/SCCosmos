@@ -70,7 +70,7 @@
                             <VerticalStackLayout>
 
                                 <!-- Al tocar la congregación se edita; el botón del tiempo lo despliega debajo -->
-                                <Grid ColumnDefinitions="*,Auto"
+                                <Grid ColumnDefinitions="*,Auto,Auto"
                                       ColumnSpacing="8"
                                       Padding="13,13,10,13">
 
@@ -91,7 +91,20 @@
                                                TextColor="{StaticResource TextoSecundario}" />
                                     </VerticalStackLayout>
 
-                                    <ImageButton Grid.Column="1"
+                                    <!-- Estadísticas de JW Hub de la congregación, mes a mes -->
+                                    <Button Grid.Column="1"
+                                            Text="📊"
+                                            Clicked="BtnEstadisticas_Clicked"
+                                            SemanticProperties.Description="Estadísticas de JW Hub"
+                                            WidthRequest="40"
+                                            HeightRequest="40"
+                                            Padding="0"
+                                            FontSize="17"
+                                            CornerRadius="20"
+                                            BackgroundColor="{StaticResource SuperficieAlta}"
+                                            VerticalOptions="Center" />
+
+                                    <ImageButton Grid.Column="2"
                                                  Source="tiempo_sol_nubes.png"
                                                  Clicked="BtnTiempo_Clicked"
                                                  SemanticProperties.Description="Tiempo"

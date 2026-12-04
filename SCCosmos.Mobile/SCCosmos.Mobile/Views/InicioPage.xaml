@@ -218,6 +218,38 @@
                         FontSize="14"
                         IsVisible="False"/>
 
+                    <!-- ANOTACIONES DE LA SEMANA (AnotacionesSemana): las de este perfil; al tocarlas, se escriben -->
+
+                    <VerticalStackLayout
+                        x:Name="PanelAnotacionesSemana"
+                        IsVisible="False"
+                        Spacing="4"
+                        Margin="0,6,0,0">
+
+                        <VerticalStackLayout.GestureRecognizers>
+                            <TapGestureRecognizer
+                                Tapped="Anotaciones_Tapped"/>
+                        </VerticalStackLayout.GestureRecognizers>
+
+                        <BoxView
+                            HeightRequest="1"
+                            Color="{StaticResource Borde}"
+                            Margin="0,2,0,4"/>
+
+                        <Label
+                            Text="📝 Anotaciones de la semana"
+                            TextColor="{StaticResource TextoSecundario}"
+                            FontSize="12"
+                            FontAttributes="Bold"/>
+
+                        <Label
+                            x:Name="LblAnotacionesSemana"
+                            TextColor="{StaticResource TextoPrincipal}"
+                            FontSize="14"
+                            LineBreakMode="WordWrap"/>
+
+                    </VerticalStackLayout>
+
                 </VerticalStackLayout>
 
             </Border>
@@ -590,7 +622,7 @@
             <Grid
                 x:Name="GridEstadisticas"
                 ColumnDefinitions="*,*"
-                RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto"
+                RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto"
                 ColumnSpacing="12"
                 RowSpacing="12">
 
@@ -960,6 +992,19 @@
                     <VerticalStackLayout Spacing="4">
                         <Label Text="Betel" TextColor="{StaticResource TextoSecundario}" FontSize="13"/>
                         <Label x:Name="TxtTotalBetel" Text="—" TextColor="{StaticResource TextoPrincipal}" FontSize="27" FontAttributes="Bold"/>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- PUBLICADORES SEGÚN JW HUB (EstadisticasJwHub: los activos del circuito en su último mes) -->
+                <Border Grid.Row="8" Grid.Column="0"
+                        BackgroundColor="{StaticResource Superficie}" Stroke="{StaticResource Borde}" Padding="16">
+                    <Border.StrokeShape>
+                        <RoundRectangle CornerRadius="16"/>
+                    </Border.StrokeShape>
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="Publicadores (JW Hub)" TextColor="{StaticResource TextoSecundario}" FontSize="13"/>
+                        <Label x:Name="TxtPublicadoresJw" Text="—" TextColor="{StaticResource TextoPrincipal}" FontSize="27" FontAttributes="Bold"/>
+                        <Label x:Name="TxtMesJw" Text="" TextColor="{StaticResource TextoTerciario}" FontSize="11"/>
                     </VerticalStackLayout>
                 </Border>
 

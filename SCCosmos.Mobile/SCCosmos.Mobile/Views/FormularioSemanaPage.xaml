@@ -204,6 +204,32 @@
                     </VerticalStackLayout>
                 </Border>
 
+                <!-- ANOTACIONES DE LA SEMANA (AnotacionesSemana): un texto libre, para cualquier actividad -->
+                <Border x:Name="PanelAnotaciones"
+                        IsVisible="False"
+                        BackgroundColor="{StaticResource Superficie}"
+                        Stroke="{StaticResource Borde}"
+                        StrokeThickness="1"
+                        Padding="13">
+                    <Border.StrokeShape>
+                        <RoundRectangle CornerRadius="11" />
+                    </Border.StrokeShape>
+
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="ANOTACIONES DE LA SEMANA"
+                               FontSize="12"
+                               FontAttributes="Bold"
+                               TextColor="#80C4FF" />
+                        <Editor x:Name="TxtAnotaciones"
+                                AutoSize="TextChanges"
+                                MinimumHeightRequest="110"
+                                Placeholder="Lo que quieres hacer esta semana"
+                                BackgroundColor="{StaticResource Superficie}"
+                                TextColor="{StaticResource TextoPrincipal}"
+                                PlaceholderColor="{StaticResource TextoTerciario}" />
+                    </VerticalStackLayout>
+                </Border>
+
                 <Label x:Name="LblAviso"
                        IsVisible="False"
                        TextColor="#FFCC80"

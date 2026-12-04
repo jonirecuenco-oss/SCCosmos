@@ -1308,6 +1308,80 @@ internal static class Programa
             $"{DatabaseHelper.ObtenerDireccion2Persona((int)raizEmergencia)} | {DatabaseHelper.ObtenerDireccion2Persona(versionEmergencia)} | "
             + Texto($"SELECT COALESCE(Direccion2, '-') || ' ' || COALESCE(Direccion, '') FROM Personas WHERE Id = {versionEmergencia}"),
             "2º B, escalera 1 | 2º B, escalera 1 | - ");
+        using (var conexionAnotaciones = new SqliteConnection(_cadena))
+        {
+            conexionAnotaciones.Open();
+            const string sc = AnotacionesSemana.PerfilSC, esposa = AnotacionesSemana.PerfilEsposa;
+            AnotacionesSemana.Guardar(conexionAnotaciones, new DateTime(2026, 12, 1, 15, 30, 0), sc, "  Llamar a los ancianos\nPreparar el discurso  ");
+            AnotacionesSemana.Guardar(conexionAnotaciones, new DateTime(2026, 12, 1), esposa, "Visitar a la hermana");
+            AnotacionesSemana.Guardar(conexionAnotaciones, new DateTime(2026, 12, 8), sc, "");
+            Ver("Anotaciones: un texto por semana (por su martes, sin la hora) y por perfil (cada uno, las suyas); las demás, vacías",
+                $"{AnotacionesSemana.Leer(conexionAnotaciones, new DateTime(2026, 12, 1), sc)}|{AnotacionesSemana.Leer(conexionAnotaciones, new DateTime(2026, 12, 1), esposa)}|"
+                + $"{AnotacionesSemana.Leer(conexionAnotaciones, new DateTime(2026, 12, 8), sc)}|{AnotacionesSemana.Leer(conexionAnotaciones, new DateTime(2026, 12, 15), esposa)}|"
+                + Texto("SELECT count(*) FROM AnotacionesSemana"),
+                "Llamar a los ancianos\nPreparar el discurso|Visitar a la hermana|||2");
+        }
+        using (var conexionJw = new SqliteConnection(_cadena))
+        {
+            conexionJw.Open();
+            Ver("JW Hub: sin estadísticas, Inicio sigue con los informes de SCCosmos",
+                ResumenActividadInicio.Calcular(conexionJw, new DateTime(2026, 12, 3)).DeJwHub, false);
+
+            EstadisticasJwHub.Mes Mes(string codigo, string mes, int publicadores, int aux, int cursos) =>
+                new(codigo, mes, publicadores, 101.5, publicadores - 10, cursos, aux, aux * 15.0, 1, 12, 600, 3);
+
+            var leidos = new[]
+            {
+                Mes("778", "2026-10", 80, 3, 10), Mes("786", "2026-10", 50, 1, 5),
+                Mes("778", "2026-09", 79, 5, 9), Mes("786", "2026-09", 50, 2, 5),
+                Mes("778", "2026-08", 78, 0, 8)
+            };
+            int primera = EstadisticasJwHub.Guardar(conexionJw, leidos);
+            int segunda = EstadisticasJwHub.Guardar(conexionJw, leidos);
+            var resumen = ResumenActividadInicio.Calcular(conexionJw, new DateTime(2026, 12, 3));
+            Ver("JW Hub: se guarda cada mes una vez (lo mismo, no) y en Inicio salen las del circuito: publicadores y cursos del último mes, media de auxiliares",
+                string.Create(CultureInfo.InvariantCulture,
+                    $"{primera} {segunda} | {resumen.DeJwHub} {resumen.MesReferencia:yyyy-MM} {resumen.Publicadores} {resumen.CursosBiblicos} {resumen.MediaAuxiliares:0.00} {resumen.MesesMediaAuxiliares} | "
+                    + $"{EstadisticasJwHub.Leer(conexionJw, "786").Count} {EstadisticasJwHub.Leer(conexionJw, "778")[0].MesReferencia}"),
+                "5 0 | True 2026-10 130 23 3.67 3 | 2 2026-10");
+            using (var borrar = conexionJw.CreateCommand())
+            {
+                borrar.CommandText = "DELETE FROM EstadisticasJwHub";
+                borrar.ExecuteNonQuery();
+            }
+
+            // La tarjeta de octubre de 2026 de Almendralejo, como la lee el móvil de JW Hub.
+            EstadisticasJwHub.Dato D(string rotulo, double? valor) => new(rotulo, valor);
+            var tarjeta = EstadisticasJwHub.DesdeTarjeta("778", "Octubre de 2026",
+                new[] { D("All Active Publishers", 68), D("Average Weekend Meeting Attendance", 68) },
+                new[]
+                {
+                    new EstadisticasJwHub.Grupo("Publishers", new[] { D("Number of Reports", 50), D("Bible Studies", 4) }),
+                    new EstadisticasJwHub.Grupo("Auxiliary Pioneers", new[] { D("Number of Reports", 3), D("Hours", 107), D("Bible Studies", 1) }),
+                    new EstadisticasJwHub.Grupo("Regular Pioneers", new[] { D("Number of Reports", 14), D("Hours", 721), D("Bible Studies", 12) })
+                });
+            var enEspanol = EstadisticasJwHub.DesdeTarjeta("778", "September 2026",
+                new[] { D("Asistencia media del fin de semana", 66), D("Todos los publicadores activos", 69) },
+                new[]
+                {
+                    new EstadisticasJwHub.Grupo("Precursores regulares", new[] { D("Informes", 14), D("Horas", 757), D("Cursos bíblicos", 10) }),
+                    new EstadisticasJwHub.Grupo("Publicadores", new[] { D("Informes", 33), D("Cursos bíblicos", 2) }),
+                    new EstadisticasJwHub.Grupo("Precursores auxiliares", new[] { D("Informes", 20), D("Horas", 405), D("Cursos bíblicos", 3) })
+                });
+            var porOrden = EstadisticasJwHub.DesdeTarjeta("778", "agosto de 2026",
+                new[] { D("?", 68), D("?", 59) },
+                new[]
+                {
+                    new EstadisticasJwHub.Grupo("A", new[] { D("?", 52), D("?", 6) }),
+                    new EstadisticasJwHub.Grupo("B", new[] { D("?", 2), D("?", 44), D("?", null) }),
+                    new EstadisticasJwHub.Grupo("C", new[] { D("?", 13), D("?", 204.5), D("?", 7) })
+                });
+            Ver("JW Hub: la tarjeta de un mes, por sus rótulos (en inglés o en español, en cualquier orden) o, si no, por su orden",
+                string.Join(" | ", new[] { tarjeta, enEspanol, porOrden }.Select(m => m is null ? "null" : string.Create(CultureInfo.InvariantCulture,
+                    $"{m.MesReferencia} {m.Publicadores} {m.AsistenciaFinSemana} {m.PublicadoresInformes}/{m.PublicadoresCursos} {m.AuxiliaresInformes}/{m.AuxiliaresHoras}/{m.AuxiliaresCursos?.ToString() ?? "-"} {m.RegularesInformes}/{m.RegularesHoras}/{m.RegularesCursos} = {m.CursosBiblicos}")))
+                + " | " + (EstadisticasJwHub.DesdeTarjeta("778", "Resumen", Array.Empty<EstadisticasJwHub.Dato>(), Array.Empty<EstadisticasJwHub.Grupo>()) is null),
+                "2026-10 68 68 50/4 3/107/1 14/721/12 = 17 | 2026-09 69 66 33/2 20/405/3 14/757/10 = 15 | 2026-08 68 59 52/6 2/44/- 13/204.5/7 = 13 | True");
+        }
         long conMapa = Ficha("E1", "Persona de prueba con chincheta");
         long sinCambio = Ficha("E1", "Persona de prueba con la misma dirección");
         Exec($"UPDATE Personas SET Direccion = 'Calle Vieja 1', Latitud = 38.5, Longitud = -6.5 WHERE Id IN ({conMapa}, {sinCambio})");

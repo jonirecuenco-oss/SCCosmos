@@ -17,6 +17,12 @@ public static partial class DatabaseHelper
     {
         public int CursosUltimoMes { get; set; }
         public double MediaPrecursoresAuxiliares { get; set; }
+
+        // De JW Hub (EstadisticasJwHub), si ya las hay: los publicadores
+        // activos del último mes (null sin datos de JW Hub) y ese mes.
+        public int? Publicadores { get; set; }
+        public bool DeJwHub { get; set; }
+        public DateTime? Mes { get; set; }
     }
 
 
@@ -34,7 +40,9 @@ public static partial class DatabaseHelper
 
         if (!ExisteTabla(
                 connection,
-                "ActividadPersonas"))
+                "ActividadPersonas")
+            &&
+            EstadisticasJwHub.Leer(connection).Count == 0)
         {
             return resultado;
         }
@@ -54,6 +62,15 @@ public static partial class DatabaseHelper
 
         resultado.MediaPrecursoresAuxiliares =
             resumen.MediaAuxiliares;
+
+        resultado.Publicadores =
+            resumen.Publicadores;
+
+        resultado.DeJwHub =
+            resumen.DeJwHub;
+
+        resultado.Mes =
+            resumen.MesReferencia;
 
         return resultado;
     }

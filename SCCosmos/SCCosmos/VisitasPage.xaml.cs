@@ -102,6 +102,9 @@ namespace SCCosmos
 
             this.Loaded += Page_Loaded;
 
+            // Lo anotado sin haber salido del cuadro, al irse de la página.
+            this.Unloaded += (_, _) => GuardarAnotaciones();
+
             // Lo que envían los ancianos desde el formulario web, al momento.
             this.Loaded += (_, _) => ProgramaWebPc.EnvioRecibido += AlRecibirProgramaWeb;
             this.Unloaded += (_, _) => ProgramaWebPc.EnvioRecibido -= AlRecibirProgramaWeb;
@@ -124,10 +127,63 @@ namespace SCCosmos
 
             InicializarMeses();
             CargarS303yS2();
+            CargarAnotaciones(_mesMinisterio);
             AjustarVisibilidadColumnas(this.ActualWidth);
 
             if (PanelCargando != null) PanelCargando.Visibility = Visibility.Collapsed;
         }
+
+        // --- ANOTACIONES ---
+        // Un texto libre de la semana de la visita (AnotacionesSemana, por la fecha de su
+        // martes en el Calendario): lo mismo que se ve en la semana del Calendario y en el móvil.
+        private DateTime? _semanaAnotaciones;
+
+        private void CargarAnotaciones(DateTime mesVisita)
+        {
+            _semanaAnotaciones = null;
+            string texto = "";
+
+            try
+            {
+                using var conn = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={DatabaseHelper.RutaBaseDatos};Pooling=True");
+                conn.Open();
+
+                var cmd = conn.CreateCommand();
+                cmd.CommandText = "SELECT FechaMartes FROM Semanas WHERE Congregacion = @c AND Actividad = 'Visita' AND FechaMartes LIKE @m || '%' LIMIT 1";
+                cmd.Parameters.AddWithValue("@c", _congreNombre);
+                cmd.Parameters.AddWithValue("@m", mesVisita.ToString("yyyy-MM", CultureInfo.InvariantCulture));
+
+                if (cmd.ExecuteScalar() is object fecha && DateTime.TryParse(fecha.ToString(), out DateTime martes))
+                {
+                    _semanaAnotaciones = martes.Date;
+                    texto = AnotacionesSemana.Leer(conn, martes, AnotacionesSemana.PerfilSC);
+                }
+            }
+            catch (Microsoft.Data.Sqlite.SqliteException)
+            {
+            }
+
+            var es = CultureInfo.GetCultureInfo("es-ES");
+            TxtAnotaciones.Text = texto;
+            TxtAnotaciones.IsEnabled = _semanaAnotaciones is not null;
+            TxtSemanaAnotaciones.Text = _semanaAnotaciones is DateTime semana
+                ? $"Semana del {semana.ToString("d 'de' MMMM", es)} al {semana.AddDays(5).ToString("d 'de' MMMM 'de' yyyy", es)}"
+                : "Esta visita no tiene su semana en el Calendario: añádela allí para poder anotar.";
+        }
+
+        private void GuardarAnotaciones()
+        {
+            if (_semanaAnotaciones is not DateTime martes)
+            {
+                return;
+            }
+
+            using var conn = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={DatabaseHelper.RutaBaseDatos};Pooling=True");
+            conn.Open();
+            AnotacionesSemana.Guardar(conn, martes, AnotacionesSemana.PerfilSC, TxtAnotaciones.Text);
+        }
+
+        private void TxtAnotaciones_LostFocus(object sender, RoutedEventArgs e) => GuardarAnotaciones();
 
         private void Page_SizeChanged(object sender, SizeChangedEventArgs e)
         {

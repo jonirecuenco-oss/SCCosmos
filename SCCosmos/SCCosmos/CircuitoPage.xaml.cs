@@ -238,6 +238,15 @@ namespace SCCosmos
 
         private readonly Dictionary<string, TiempoCongregacionVista> _tiempos = new Dictionary<string, TiempoCongregacionVista>();
 
+        // Las estadísticas de JW Hub de la congregación, mes a mes (EstadisticasCongregacionWindow).
+        private void BtnEstadisticasCongregacion_Click(object sender, RoutedEventArgs e)
+        {
+            if ((sender as FrameworkElement)?.DataContext is Congregacion congregacion)
+            {
+                new EstadisticasCongregacionWindow(congregacion) { Owner = Window.GetWindow(this) }.ShowDialog();
+            }
+        }
+
         private void BtnTiempoCongregacion_Click(object sender, RoutedEventArgs e)
         {
             if (DataGridRow.GetRowContainingElement(sender as FrameworkElement) is DataGridRow fila)

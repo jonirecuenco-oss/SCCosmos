@@ -1375,9 +1375,16 @@ public partial class CalendarioPage : ContentPage, IActualizableMobile
         TappedEventArgs e)
     {
         // Con el perfil limitado la tarjeta de la semana no abre la
-        // edición de la semana.
+        // edición de la semana, sino las anotaciones de ese perfil.
         if (!PerfilAccesoService.AccesoCompleto)
         {
+            if (e.Parameter is CalendarioItem semana)
+            {
+                await Navigation.PushAsync(
+                    new AnotacionesSemanaPage(
+                        semana.Semana.FechaMartes));
+            }
+
             return;
         }
 

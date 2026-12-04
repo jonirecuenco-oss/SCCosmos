@@ -207,7 +207,7 @@ public sealed class JwHubSessionRequiredException
 // EXTRACTOR JW HUB ANDROID
 // =============================================================
 
-public static class JwHubExtractorAndroid
+public static partial class JwHubExtractorAndroid
 {
     private const string UrlBase =
         "https://hub.jw.org/";

@@ -394,6 +394,46 @@ public sealed class JwHubSyncForegroundService
 
 
             // =================================================
+            // 1c. ESTADÍSTICAS DE JW HUB (Field Service de cada
+            // congregación: EstadisticasJwHub). Se guardan solo
+            // los meses que cambian. Un fallo aquí tampoco debe
+            // impedir la sincronización de personas.
+            // =================================================
+
+            try
+            {
+                JwHubSyncState.Establecer(
+                    EstadoJwHubSync.Sintonizando,
+                    0,
+                    0,
+                    "Extrayendo estadísticas de JW Hub...",
+                    automatico);
+
+                var estadisticas =
+                    await JwHubExtractorAndroid
+                        .SintonizarEstadisticasAsync(
+                            token)
+                        .WaitAsync(
+                            TimeSpan.FromMinutes(20),
+                            token);
+
+                await Task.Run(
+                    () =>
+                        SCCosmos.Mobile.Data.DatabaseHelper
+                            .GuardarEstadisticasJwHub(
+                                estadisticas.Meses),
+                    token);
+            }
+            catch (System.OperationCanceledException)
+            {
+                throw;
+            }
+            catch
+            {
+            }
+
+
+            // =================================================
             // 2. EXTRACCIÓN COMPLETA
             // =================================================
 

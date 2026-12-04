@@ -32,6 +32,12 @@ public static class ResumenActividadInicio
         public double MediaAuxiliares { get; init; }
 
         public int MesesMediaAuxiliares { get; init; }
+
+        /// <summary>Los publicadores activos del último mes (de JW Hub); null sin datos de JW Hub.</summary>
+        public int? Publicadores { get; init; }
+
+        /// <summary>Si las cifras son de JW Hub (EstadisticasJwHub) y no de los informes de SCCosmos.</summary>
+        public bool DeJwHub { get; init; }
     }
 
     /// <summary>Una fila de ActividadPersonas, ya con su mes del calendario.</summary>
@@ -42,11 +48,27 @@ public static class ResumenActividadInicio
         int CursosBiblicos,
         bool PrecursorAuxiliar);
 
-    /// <summary>Lee la actividad de las fichas actuales y calcula las cifras.</summary>
+    /// <summary>
+    /// Las cifras de JW Hub (EstadisticasJwHub, las del circuito) si ya las hay; si no, las de la
+    /// actividad de las fichas actuales.
+    /// </summary>
     public static Resultado Calcular(
         SqliteConnection conexion,
         DateTime hoy)
     {
+        if (EstadisticasJwHub.ResumenCircuito(EstadisticasJwHub.Leer(conexion)) is { } jw)
+        {
+            return new Resultado
+            {
+                MesReferencia = jw.Mes,
+                CursosBiblicos = jw.CursosBiblicos,
+                MediaAuxiliares = jw.MediaAuxiliares,
+                MesesMediaAuxiliares = jw.MesesMediaAuxiliares,
+                Publicadores = jw.Publicadores,
+                DeJwHub = true
+            };
+        }
+
         var filas = new List<Fila>();
 
         using SqliteCommand cmd = conexion.CreateCommand();

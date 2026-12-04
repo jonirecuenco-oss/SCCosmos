@@ -1036,19 +1036,37 @@ namespace SCCosmos
                     ? $"media de {stats.MesesMediaAuxiliares} mes{(stats.MesesMediaAuxiliares == 1 ? "" : "es")}" 
                     : "sin actividad disponible";
 
+            // Los publicadores activos, de JW Hub (del último mes que tiene).
+            TxtPublicadoresJw.Text =
+                stats.PublicadoresJw?.ToString() ?? "-";
+
+            TxtMesPublicadores.Text =
+                stats.DeJwHub
+                    ? $"JW Hub · {stats.MesActividadReferencia}"
+                    : "sin datos de JW Hub";
+
+            CardPublicadoresJw.ToolTip =
+                stats.DeJwHub
+                    ? $"Publicadores activos del circuito en {stats.MesActividadReferencia}, según JW Hub."
+                    : "Todavía no hay estadísticas de JW Hub: las saca el móvil al sincronizar con JW Hub.";
+
             if (CardCBs != null)
             {
                 CardCBs.ToolTip =
                     string.IsNullOrWhiteSpace(stats.MesActividadReferencia)
                         ? "No hay actividad mensual disponible."
-                        : $"Cursos bíblicos del último mes con actividad: {stats.MesActividadReferencia}.";
+                        : stats.DeJwHub
+                            ? $"Cursos bíblicos del circuito en {stats.MesActividadReferencia}, según JW Hub (publicadores, auxiliares y regulares)."
+                            : $"Cursos bíblicos del último mes con actividad: {stats.MesActividadReferencia}.";
             }
 
             if (CardAuxiliaresMedia != null)
             {
                 CardAuxiliaresMedia.ToolTip =
                     stats.MesesMediaAuxiliares > 0
-                        ? $"Media mensual de precursores auxiliares calculada sobre los últimos {stats.MesesMediaAuxiliares} meses con actividad disponible."
+                        ? stats.DeJwHub
+                            ? $"Media mensual de precursores auxiliares del circuito en los últimos {stats.MesesMediaAuxiliares} meses de JW Hub."
+                            : $"Media mensual de precursores auxiliares calculada sobre los últimos {stats.MesesMediaAuxiliares} meses con actividad disponible."
                         : "No hay actividad mensual disponible para calcular la media.";
             }
         }
@@ -1203,6 +1221,12 @@ namespace SCCosmos
 
             res.MediaAuxiliares =
                 resumen.MediaAuxiliares;
+
+            res.PublicadoresJw =
+                resumen.Publicadores;
+
+            res.DeJwHub =
+                resumen.DeJwHub;
         }
 
         private static int? CalcularEdadActual(
@@ -1314,6 +1338,11 @@ namespace SCCosmos
             public double MediaAuxiliares { get; set; }
             public int MesesMediaAuxiliares { get; set; }
             public string MesActividadReferencia { get; set; } = "";
+
+            // Los publicadores activos del último mes de JW Hub (null sin datos de JW Hub) y
+            // si los cursos y los auxiliares también son de JW Hub (EstadisticasJwHub).
+            public int? PublicadoresJw { get; set; }
+            public bool DeJwHub { get; set; }
             public int Betel { get; set; }
 
             public int PrecRegulares { get; set; }

@@ -16,6 +16,9 @@ public partial class FormularioSemanaPage
         _resultado =
             new();
 
+    // Las anotaciones de la semana se cargaron (y por eso se pueden guardar).
+    private bool _anotacionesCargadas;
+
     private bool _inicializando =
         true;
 
@@ -170,6 +173,19 @@ public partial class FormularioSemanaPage
             SeleccionarDiaAsambleaActual();
 
             CargarAcompananteActual();
+
+            // Las anotaciones de la semana de este perfil (AnotacionesSemana).
+            TxtAnotaciones.Text =
+                await Task.Run(() =>
+                    DatabaseHelper
+                        .ObtenerAnotacionesSemana(
+                            _semanaActual.FechaMartes));
+
+            PanelAnotaciones.IsVisible =
+                true;
+
+            _anotacionesCargadas =
+                true;
 
             _inicializando =
                 false;
@@ -1185,11 +1201,29 @@ public partial class FormularioSemanaPage
         {
             AplicarFormularioASemana();
 
+            string anotaciones =
+                TxtAnotaciones.Text ?? "";
+
+            // Solo si se cargaron: si no, el cuadro está vacío y se borrarían.
+            bool guardarAnotaciones =
+                _anotacionesCargadas;
+
             await Task.Run(
                 () =>
+                {
                     DatabaseHelper
                         .GuardarSemana(
-                            _semanaActual));
+                            _semanaActual);
+
+                    // Van aparte (AnotacionesSemana), sea cual sea la actividad.
+                    if (guardarAnotaciones)
+                    {
+                        DatabaseHelper
+                            .GuardarAnotacionesSemana(
+                                _semanaActual.FechaMartes,
+                                anotaciones);
+                    }
+                });
 
             _cerrando =
                 true;
