@@ -1565,6 +1565,14 @@ public static class ConvertidorS21
                     if (estado != null)
                     {
                         flujo = apariencia.GetAsStream(estado);
+
+                        // Una casilla en un estado sin su dibujo (en «Off» y solo con el de «Sí»,
+                        // como en las tarjetas de Cabeza del Buey) no se dibuja: si se cogiera
+                        // otro, saldría marcada.
+                        if (flujo == null)
+                        {
+                            continue;
+                        }
                     }
 
                     if (flujo == null)
@@ -2222,7 +2230,8 @@ public static class ConvertidorS21
                             continue;
                         }
 
-                        string limpio = palabra.Texto.Trim();
+                        // «25.» o «25,» (un punto de más al escribirlo) también es 25.
+                        string limpio = palabra.Texto.Trim().TrimEnd('.', ',', ';', ':');
 
                         if (limpio.Length > 0 && limpio.All(char.IsDigit))
                         {
@@ -2734,6 +2743,21 @@ public static class ConvertidorS21
         // misma tarjeta (cada plantilla puede repartirlas distinto).
         var columnas = DetectarColumnasTabla(contenido, filasMeses);
 
+        // Las casillas de la tabla también pueden ser glifos de una fuente de casillas con la marca
+        // encima (dibujada o, en un formulario aplanado, el valor del campo: LeerMarcasCampos), como
+        // en la cabecera: cuentan igual que las dibujadas con rayas. La casilla, de unos 9 pt desde
+        // donde empieza el glifo, hacia arriba.
+        var casillasTabla = casillas
+            .Concat(contenido.GlifosCaja.Select(g => new Casilla
+            {
+                X0 = g.X,
+                X1 = g.X + 9,
+                Y0 = g.Y - 9,
+                Y1 = g.Y,
+                Marcada = marcas.Hay(g.X + 4.5f, g.Y - 4.5f, 6),
+            }))
+            .ToList();
+
         List<InformeS21> LeerSeccion(
             List<(string Mes, float Y)> filas,
             out int rellenos)
@@ -2750,7 +2774,7 @@ public static class ConvertidorS21
                         y,
                         columnas,
                         contenido,
-                        casillas);
+                        casillasTabla);
 
                     if (FilaConDatos(fila))
                     {
