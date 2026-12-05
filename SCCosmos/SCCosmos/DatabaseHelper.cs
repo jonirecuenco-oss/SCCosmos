@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Globalization;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Media;
@@ -2001,6 +2002,71 @@ namespace SCCosmos
                 }
             }
         }
+
+        /// <summary>Lo que tiene un mes de actividad, para compararlo con otro; vacío si no tiene nada.</summary>
+        public static string FirmaMes(object participacion, object horas, object cursos, object auxiliar, object notas)
+        {
+            static int N(object v) => v is bool b ? (b ? 1 : 0)
+                : double.TryParse(Convert.ToString(v, CultureInfo.InvariantCulture)?.Trim(), NumberStyles.Any, CultureInfo.InvariantCulture, out double d) ? (int)Math.Round(d) : 0;
+
+            string texto = (Convert.ToString(notas, CultureInfo.InvariantCulture) ?? "").Trim();
+            int p = N(participacion), h = N(horas), c = N(cursos), a = N(auxiliar);
+
+            return p == 0 && h == 0 && c == 0 && a == 0 && texto.Length == 0 ? "" : $"{p}|{h}|{c}|{a}|{texto}";
+        }
+
+        /// <summary>El mes de una fila de actividad: su año de servicio y su nombre en minúsculas.</summary>
+        public static (string Anio, string Mes) ClaveMes(object anio, object mes) =>
+            ((Convert.ToString(anio, CultureInfo.InvariantCulture) ?? "").Trim(),
+             (Convert.ToString(mes, CultureInfo.InvariantCulture) ?? "").Trim().ToLowerInvariant());
+
+        /// <summary>Los meses con actividad de una persona: (año de servicio, mes) → lo que tiene.</summary>
+        public static Dictionary<(string Anio, string Mes), string> ActividadPorMes(int personaId)
+        {
+            var meses = new Dictionary<(string Anio, string Mes), string>();
+
+            using var connection = new SqliteConnection(ConnectionString);
+            connection.Open();
+            using var cmd = connection.CreateCommand();
+            cmd.CommandText = "SELECT AnioServicio, Mes, Participacion, Horas, CursosBiblicos, PrecursorAuxiliar, Notas FROM ActividadPersonas WHERE PersonaId = $id;";
+            cmd.Parameters.AddWithValue("$id", personaId);
+
+            using var lector = cmd.ExecuteReader();
+
+            while (lector.Read())
+            {
+                string firma = FirmaMes(lector.GetValue(2), lector.GetValue(3), lector.GetValue(4), lector.GetValue(5), lector.GetValue(6));
+
+                if (firma.Length > 0)
+                {
+                    meses[ClaveMes(lector.GetValue(0), lector.GetValue(1))] = firma;
+                }
+            }
+
+            return meses;
+        }
+
+        private static readonly string[] MesesDelAnioServicio =
+        {
+            "septiembre", "octubre", "noviembre", "diciembre", "enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto"
+        };
+
+        /// <summary>
+        /// Los meses en que las dos tienen actividad y no es la misma («octubre (2026)», con el
+        /// año de servicio), del más antiguo al más reciente.
+        /// </summary>
+        public static List<string> Solapados(
+            IReadOnlyDictionary<(string Anio, string Mes), string> a,
+            IReadOnlyDictionary<(string Anio, string Mes), string> b) =>
+            a.Where(m => m.Value.Length > 0 && b.TryGetValue(m.Key, out string otra) && otra.Length > 0 && otra != m.Value)
+                .OrderBy(m => m.Key.Anio, StringComparer.Ordinal)
+                .ThenBy(m => Array.IndexOf(MesesDelAnioServicio, m.Key.Mes))
+                .Select(m => $"{m.Key.Mes} ({m.Key.Anio})")
+                .ToList();
+
+        /// <summary>Los meses en que dos personas tienen actividad distinta (al unirlas, avisar).</summary>
+        public static List<string> MesesSolapados(int idA, int idB) =>
+            Solapados(ActividadPorMes(idA), ActividadPorMes(idB));
 
         public static void FusionarYBorrarDefinitivo(Persona personaDestino, int idOrigen)
         {

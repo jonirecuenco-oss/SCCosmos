@@ -53,9 +53,9 @@
                         </Border>
                     </StackPanel>
 
-                    <ui:Button x:Name="BtnToggleVincular" Content="Vincular duplicado" Appearance="Primary" Width="160" Margin="0,20,0,5" Click="BtnToggleVincular_Click" HorizontalAlignment="Left"/>
+                    <ui:Button x:Name="BtnToggleVincular" Content="Unir con…" Appearance="Primary" Width="160" Margin="0,20,0,5" Click="BtnToggleVincular_Click" HorizontalAlignment="Left" ToolTip="Es la misma persona que otra ficha: quedan en una sola"/>
                     <StackPanel x:Name="PanelVincular" Visibility="Collapsed" Margin="0,5,0,0">
-                        <TextBlock Text="Se eliminará a la persona seleccionada y se volcará su actividad en el perfil actual." TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,10" Width="160" HorizontalAlignment="Left"/>
+                        <TextBlock Text="La otra ficha se quita y su actividad se junta con la de esta. Si las dos tienen un mismo mes distinto, se avisa al guardar." TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,10" Width="160" HorizontalAlignment="Left"/>
                         <ComboBox x:Name="CmbVincular" 
                                   DisplayMemberPath="NombreMostrarVinculacion" 
                                   Margin="0,0,0,10" 

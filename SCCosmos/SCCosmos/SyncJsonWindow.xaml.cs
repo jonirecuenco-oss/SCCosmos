@@ -272,10 +272,91 @@ namespace SCCosmos
         /// actividad de todas). Con otra nueva, quedan en una fila; con una que tiene ficha (o una
         /// ficha sin tarjeta, que deja de ser una posible baja), sus tarjetas van a esa ficha.
         /// </summary>
+        // Los meses con actividad de esas tarjetas: (año de servicio, mes) → lo que tienen.
+        private static Dictionary<(string Anio, string Mes), string> MesesDeTarjetas(IEnumerable<PersonaJson> tarjetas)
+        {
+            var meses = new Dictionary<(string Anio, string Mes), string>();
+
+            foreach (var tarjeta in tarjetas)
+            {
+                foreach (var informe in tarjeta?.Informe ?? new List<InformeJson>())
+                {
+                    string firma = DatabaseHelper.FirmaMes(informe.Participacion, informe.Horas, informe.CursosBiblicos, informe.PrecursorAuxiliar, informe.Notas);
+
+                    if (firma.Length > 0)
+                    {
+                        meses[DatabaseHelper.ClaveMes(tarjeta.AnioServicio, informe.Mes)] = firma;
+                    }
+                }
+            }
+
+            return meses;
+        }
+
+        // Los meses con actividad de la otra: los de su ficha y, encima, los de sus tarjetas (al
+        // finalizar, las tarjetas se guardan sobre la ficha).
+        private static Dictionary<(string Anio, string Mes), string> MesesDe(CandidatoUnion candidato)
+        {
+            int idFicha = candidato.Item?.IdFicha ?? candidato.Ficha?.Id ?? 0;
+            var meses = idFicha > 0 ? DatabaseHelper.ActividadPorMes(idFicha) : new Dictionary<(string Anio, string Mes), string>();
+
+            if (candidato.Item != null)
+            {
+                foreach (var mes in MesesDeTarjetas(candidato.Item.Tarjetas)) meses[mes.Key] = mes.Value;
+            }
+
+            return meses;
+        }
+
+        /// <summary>
+        /// Los meses en que las dos tienen actividad distinta («octubre (2026)»): al unirlas, en
+        /// esos meses se queda la de la otra (con la que se une), y se avisa antes.
+        /// </summary>
+        public List<string> Solapamiento(SyncItem item, CandidatoUnion candidato) =>
+            item == null || candidato == null
+                ? new List<string>()
+                : DatabaseHelper.Solapados(MesesDeTarjetas(item.Tarjetas), MesesDe(candidato));
+
+        // Antes de unir, si hay meses que las dos tienen distintos, se pregunta. Sin solapes, no.
+        private bool ConfirmarUnion(SyncItem item, CandidatoUnion candidato)
+        {
+            var solapados = Solapamiento(item, candidato);
+
+            if (solapados.Count == 0) return true;
+
+            return MessageBox.Show(
+                $"«{item.NombreVisual}» y «{candidato.Nombre}» tienen actividad distinta en {(solapados.Count == 1 ? "un mes" : solapados.Count + " meses")}:\n\n"
+                + string.Join(", ", solapados)
+                + $"\n\nEn {(solapados.Count == 1 ? "ese mes" : "esos meses")} se quedará la de «{candidato.Nombre}». El resto de la actividad de las dos se junta.\n\n¿Unirlas?",
+                "Unir", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes;
+        }
+
+        // La actividad de las dos se junta: en los meses que la otra ya tiene, las tarjetas que se
+        // unen no escriben nada (ni lo distinto ni un mes vacío, que lo borraría); y un mes vacío
+        // de las tarjetas de la otra no borra lo que tienen estas.
+        private static void JuntarActividad(SyncItem item, CandidatoUnion candidato)
+        {
+            var deLaOtra = MesesDe(candidato);
+            var deEstas = MesesDeTarjetas(item.Tarjetas);
+
+            foreach (var tarjeta in item.Tarjetas.Where(t => t?.Informe != null))
+            {
+                tarjeta.Informe.RemoveAll(i => deLaOtra.ContainsKey(DatabaseHelper.ClaveMes(tarjeta.AnioServicio, i.Mes)));
+            }
+
+            foreach (var tarjeta in (candidato.Item?.Tarjetas ?? new List<PersonaJson>()).Where(t => t?.Informe != null))
+            {
+                tarjeta.Informe.RemoveAll(i =>
+                    deEstas.ContainsKey(DatabaseHelper.ClaveMes(tarjeta.AnioServicio, i.Mes))
+                    && DatabaseHelper.FirmaMes(i.Participacion, i.Horas, i.CursosBiblicos, i.PrecursorAuxiliar, i.Notas).Length == 0);
+            }
+        }
+
         public void Unir(SyncItem item, CandidatoUnion candidato)
         {
             if (item == null || candidato == null || !_nuevos.Contains(item)) return;
 
+            JuntarActividad(item, candidato);
             _nuevos.Remove(item);
 
             if (candidato.Item != null)
@@ -430,7 +511,7 @@ namespace SCCosmos
 
         private void BtnUnir_Click(object sender, RoutedEventArgs e)
         {
-            if (sender is Button btn && btn.Tag is SyncItem item && item.Sugerencia != null)
+            if (sender is Button btn && btn.Tag is SyncItem item && item.Sugerencia != null && ConfirmarUnion(item, item.Sugerencia))
             {
                 Unir(item, item.Sugerencia);
             }
@@ -482,7 +563,7 @@ namespace SCCosmos
             aceptar.Click += (_, _) => dialogo.DialogResult = lista.SelectedItem != null;
             lista.MouseDoubleClick += (_, _) => dialogo.DialogResult = lista.SelectedItem != null;
 
-            if (dialogo.ShowDialog() == true && lista.SelectedItem is CandidatoUnion elegido)
+            if (dialogo.ShowDialog() == true && lista.SelectedItem is CandidatoUnion elegido && ConfirmarUnion(item, elegido))
             {
                 Unir(item, elegido);
             }
@@ -527,6 +608,10 @@ namespace SCCosmos
                 var ventana = new FormularioPersonaWindow(item.PersonaFakeJSON, _personasExistentes);
                 ventana.Owner = Window.GetWindow(this);
                 ventana.ConfigurarOrigenSincronizacion("S21");
+
+                // Unirla con otra persona se hace con «Unir con…» de esta ventana (una sola forma de
+                // unir, que conserva la ficha que ya existía).
+                ventana.OcultarUnirCon();
 
                 if (ventana.ShowDialog() == true)
                 {

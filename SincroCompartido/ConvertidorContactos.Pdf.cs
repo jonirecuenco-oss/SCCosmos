@@ -35,8 +35,20 @@ public static partial class ConvertidorContactos
     {
         public readonly List<Trozo> Letras = new();
 
+        // Las rayas horizontales dibujadas (los bordes de una tabla): su altura y de dónde a dónde.
+        public readonly List<(float Y, float X0, float X1)> Rayas = new();
+
+        // Letras escritas de lado: si son la mayoría, las rayas no se usan (no están giradas).
+        public int Giradas;
+
         public void EventOccurred(IEventData data, EventType type)
         {
+            if (type == EventType.RENDER_PATH && data is PathRenderInfo trazo)
+            {
+                AnotarRayas(trazo);
+                return;
+            }
+
             if (type != EventType.RENDER_TEXT || data is not TextRenderInfo info)
             {
                 return;
@@ -78,6 +90,11 @@ public static partial class ConvertidorContactos
                         : dy > 0 ? (a.Get(1), b.Get(1), -a.Get(0))
                         : (-a.Get(1), -b.Get(1), a.Get(0));
 
+                    if (Math.Abs(dx) < Math.Abs(dy))
+                    {
+                        Giradas++;
+                    }
+
                     Letras.Add(new Trozo
                     {
                         Texto = texto,
@@ -94,12 +111,60 @@ public static partial class ConvertidorContactos
             }
         }
 
+        // Cada trazo dibujado (no el que solo recorta) muy bajo y bastante ancho: una línea
+        // horizontal o un rectángulo finísimo (así dibuja Word los bordes de las celdas).
+        private void AnotarRayas(PathRenderInfo trazo)
+        {
+            try
+            {
+                if (trazo.GetOperation() == PathRenderInfo.NO_OP)
+                {
+                    return;
+                }
+
+                Matrix ctm = trazo.GetCtm();
+
+                foreach (Subpath parte in trazo.GetPath().GetSubpaths())
+                {
+                    var puntos = new List<Vector>();
+
+                    foreach (IShape forma in parte.GetSegments())
+                    {
+                        foreach (Point punto in forma.GetBasePoints())
+                        {
+                            puntos.Add(new Vector((float)punto.GetX(), (float)punto.GetY(), 1).Cross(ctm));
+                        }
+                    }
+
+                    if (puntos.Count < 2)
+                    {
+                        continue;
+                    }
+
+                    float x0 = puntos.Min(p => p.Get(0));
+                    float x1 = puntos.Max(p => p.Get(0));
+                    float y0 = puntos.Min(p => p.Get(1));
+                    float y1 = puntos.Max(p => p.Get(1));
+
+                    if (y1 - y0 <= 2.5f && x1 - x0 >= 15f)
+                    {
+                        Rayas.Add(((y0 + y1) / 2, x0, x1));
+                    }
+                }
+            }
+            catch (Exception)
+            {
+                // Un trazo que no se puede situar no cuenta.
+            }
+        }
+
         public ICollection<EventType> GetSupportedEvents() => null!;
     }
 
     private static List<Tabla> LeerPdf(string ruta)
     {
         var paginas = new List<List<List<Trozo>>>();
+        var rayasPorPagina = new List<List<float>>();
         int letras = 0;
 
         using (var lector = new PdfReader(ruta))
@@ -120,6 +185,7 @@ public static partial class ConvertidorContactos
                 }
 
                 paginas.Add(lineasPagina);
+                rayasPorPagina.Add(escucha.Giradas * 2 > escucha.Letras.Count ? new List<float>() : SeparadoresDeFilas(escucha.Rayas, lineasPagina));
             }
         }
 
@@ -226,7 +292,7 @@ public static partial class ConvertidorContactos
                 }
             }
 
-            AnadirFilas(filas, datos, cortes, columnaNombre, alto);
+            AnadirFilas(filas, datos, cortes, columnaNombre, alto, rayasPorPagina[p]);
         }
 
         Cerrar(paginas.Count - 1);
@@ -601,6 +667,122 @@ public static partial class ConvertidorContactos
         arriba[0].Y - abajo[0].Y < alto * 0.9f
         && !arriba.Any(a => abajo.Any(b => a.X0 < b.X1 && b.X0 < a.X1));
 
+    /// <summary>
+    /// Las rayas que separan las filas de una tabla con bordes, de arriba abajo: las de una
+    /// misma altura (el borde de cada celda va aparte) que juntas cruzan al menos la mitad del
+    /// ancho del texto. Vacía si hay menos de tres (un marco o una raya bajo el título no son
+    /// filas).
+    /// </summary>
+    private static List<float> SeparadoresDeFilas(List<(float Y, float X0, float X1)> rayas, List<List<Trozo>> lineas)
+    {
+        var separadores = new List<float>();
+        List<Trozo> palabras = lineas.SelectMany(l => l).ToList();
+
+        if (rayas.Count < 3 || palabras.Count == 0)
+        {
+            return separadores;
+        }
+
+        float ancho = palabras.Max(w => w.X1) - palabras.Min(w => w.X0);
+        var grupos = new List<List<(float Y, float X0, float X1)>>();
+
+        foreach (var raya in rayas.OrderByDescending(r => r.Y))
+        {
+            if (grupos.Count > 0 && grupos[^1][0].Y - raya.Y <= 1.5f)
+            {
+                grupos[^1].Add(raya);
+            }
+            else
+            {
+                grupos.Add(new List<(float Y, float X0, float X1)> { raya });
+            }
+        }
+
+        foreach (var grupo in grupos)
+        {
+            // Lo que cubren juntas (sin contar dos veces lo que se solapa).
+            float cubierto = 0;
+            float hasta = float.MinValue;
+
+            foreach (var raya in grupo.OrderBy(r => r.X0))
+            {
+                float desde = Math.Max(raya.X0, hasta);
+
+                if (raya.X1 > desde)
+                {
+                    cubierto += raya.X1 - desde;
+                }
+
+                hasta = Math.Max(hasta, raya.X1);
+            }
+
+            if (cubierto >= ancho * 0.5f)
+            {
+                separadores.Add(grupo.Average(r => r.Y));
+            }
+        }
+
+        return separadores.Count >= 3 ? separadores : new List<float>();
+    }
+
+    /// <summary>
+    /// Las bandas de líneas, por filas de la tabla: las que caen entre las mismas dos rayas.
+    /// Null si las rayas no parecen separar filas (menos de dos filas con texto, alguna con
+    /// más de seis líneas o más de una línea fuera, como la última fila de una página sin raya
+    /// debajo): entonces se sigue como siempre. La línea suelta de fuera, en su fila.
+    /// </summary>
+    private static List<List<List<List<Trozo>>>>? FilasEntreRayas(List<List<List<Trozo>>> bandas, List<float>? rayas)
+    {
+        if (rayas is not { Count: >= 3 } || bandas.Count == 0)
+        {
+            return null;
+        }
+
+        int Hueco(List<List<Trozo>> banda)
+        {
+            float y = banda[0][0].Y;
+
+            for (int k = 0; k + 1 < rayas.Count; k++)
+            {
+                if (rayas[k] > y && y > rayas[k + 1])
+                {
+                    return k;
+                }
+            }
+
+            return -1;
+        }
+
+        List<int> huecos = bandas.Select(Hueco).ToList();
+        var conTexto = huecos.Where(k => k >= 0).ToList();
+
+        if (conTexto.Distinct().Count() < 2
+            || bandas.Count - conTexto.Count > 1
+            || Enumerable.Range(0, bandas.Count).Where(i => huecos[i] >= 0).GroupBy(i => huecos[i]).Any(g => g.Sum(i => bandas[i].Count) > 6))
+        {
+            return null;
+        }
+
+        var filas = new List<List<List<List<Trozo>>>>();
+        int anterior = -1;
+
+        for (int i = 0; i < bandas.Count; i++)
+        {
+            if (huecos[i] >= 0 && huecos[i] == anterior)
+            {
+                filas[^1].Add(bandas[i]);
+            }
+            else
+            {
+                filas.Add(new List<List<List<Trozo>>> { bandas[i] });
+            }
+
+            anterior = huecos[i];
+        }
+
+        return filas;
+    }
+
     // Las celdas de varias líneas de una misma fila: cada columna, de arriba abajo.
     private static string[] CeldasDeBanda(List<List<Trozo>> banda, List<float> cortes)
     {
@@ -641,7 +823,7 @@ public static partial class ConvertidorContactos
     /// celda, también la que va más pegada (un nombre largo en dos líneas). Las líneas
     /// entrelazadas (una fila con las celdas centradas) cuentan como una sola.
     /// </summary>
-    private static void AnadirFilas(List<string[]> filas, List<List<Trozo>> lineas, List<float> cortes, int columnaNombre, float alto)
+    private static void AnadirFilas(List<string[]> filas, List<List<Trozo>> lineas, List<float> cortes, int columnaNombre, float alto, List<float>? rayas = null)
     {
         var bandas = new List<List<List<Trozo>>>();
 
@@ -655,6 +837,18 @@ public static partial class ConvertidorContactos
             {
                 bandas.Add(new List<List<Trozo>> { linea });
             }
+        }
+
+        // Una tabla con bordes: cada fila, lo que hay entre dos rayas (un nombre o una dirección
+        // en dos o tres líneas es una sola persona, aunque las líneas estén tan juntas como las filas).
+        if (FilasEntreRayas(bandas, rayas) is { } porRayas)
+        {
+            foreach (List<List<List<Trozo>>> fila in porRayas)
+            {
+                filas.Add(CeldasDeBanda(fila.SelectMany(b => b).ToList(), cortes));
+            }
+
+            return;
         }
 
         float hueco = bandas.Count > 1 ? Mediana(bandas.Zip(bandas.Skip(1), (a, b) => a[^1][0].Y - b[0][0].Y)) : alto * 2;

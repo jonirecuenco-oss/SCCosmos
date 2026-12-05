@@ -1980,11 +1980,20 @@ namespace SCCosmos
             {
                 if (itemSeleccionado.Id == PersonaActualizada.Id)
                 {
-                    MessageBox.Show("No puedes fusionar a una persona consigo misma.", "Atención", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    MessageBox.Show("No puedes unir una persona consigo misma.", "Atención", MessageBoxButton.OK, MessageBoxImage.Warning);
                     return;
                 }
 
-                if (MessageBox.Show($"Vas a fusionar e importar el historial de {itemSeleccionado.NombreMostrarTabla} a la ficha actual.\n\nTras la fusión, el perfil antiguo de {itemSeleccionado.NombreMostrarTabla} SERÁ BORRADO.\n\n¿Quieres continuar?", "Confirmar Fusión", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes)
+                // «Unir con…»: la actividad de las dos se junta. Solo se pregunta si las dos tienen
+                // un mismo mes distinto (en él se queda el de esta ficha).
+                var solapados = DatabaseHelper.MesesSolapados(PersonaActualizada.Id, itemSeleccionado.Id);
+
+                if (solapados.Count == 0
+                    || MessageBox.Show(
+                        $"Esta ficha y «{itemSeleccionado.NombreMostrarTabla}» tienen actividad distinta en {(solapados.Count == 1 ? "un mes" : solapados.Count + " meses")}:\n\n"
+                        + string.Join(", ", solapados)
+                        + $"\n\nEn {(solapados.Count == 1 ? "ese mes" : "esos meses")} se quedará la de esta ficha. El resto de la actividad de las dos se junta y la otra ficha se quita.\n\n¿Unirlas?",
+                        "Unir", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes)
                 {
                     // Guardamos la actividad solo después de que el usuario confirme la operación.
                     if (!GuardarActividadEditada()) return;
@@ -1995,14 +2004,13 @@ namespace SCCosmos
 
                         _esUnaFusion = true;
                         IdFusionado = itemSeleccionado.Id;
-                        MessageBox.Show("¡Fusión completada con éxito! La persona duplicada ha sido eliminada.", "Terminado", MessageBoxButton.OK, MessageBoxImage.Information);
 
                         this.DialogResult = true;
                         this.Close();
                     }
                     catch (Exception ex)
                     {
-                        MessageBox.Show($"Error en la base de datos al fusionar:\n\n{ex.Message}", "Transacción Fallida", MessageBoxButton.OK, MessageBoxImage.Error);
+                        MessageBox.Show($"Error en la base de datos al unir:\n\n{ex.Message}", "Transacción Fallida", MessageBoxButton.OK, MessageBoxImage.Error);
                     }
                 }
                 return;
@@ -2039,5 +2047,15 @@ namespace SCCosmos
 
         /// <summary>La ficha que se fusionó en esta y se borró (0 si no hubo fusión).</summary>
         public int IdFusionado { get; private set; }
+
+        /// <summary>
+        /// Sin «Unir con…»: al añadir una persona nueva del S-21, eso se hace en la ventana de la
+        /// importación (allí la ficha que ya existía se conserva, en vez de borrarse).
+        /// </summary>
+        public void OcultarUnirCon()
+        {
+            BtnToggleVincular.Visibility = Visibility.Collapsed;
+            PanelVincular.Visibility = Visibility.Collapsed;
+        }
     }
 }

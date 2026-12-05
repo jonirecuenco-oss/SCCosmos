@@ -183,6 +183,44 @@ internal static class Programa
         Ver("al finalizar, las tarjetas unidas: una ficha, con su nombre más reciente y la actividad de los dos años",
             Texto("SELECT count(*) || ' ' || max(Nombre) || ' ' || (SELECT group_concat(a.AnioServicio || ':' || a.Horas, ',') FROM (SELECT * FROM ActividadPersonas WHERE PersonaId IN (SELECT Id FROM Personas WHERE CongregacionCodigo = 'U2' AND MesHistorico IS NULL) ORDER BY AnioServicio) a) FROM Personas WHERE CongregacionCodigo = 'U2' AND MesHistorico IS NULL"),
             "1 ( FICTICIA )   MIRIAM 2026:5,2027:7");
+
+        // Unir: la actividad de las dos se junta; en un mes que las dos tienen distinto se queda la
+        // de la otra (se avisa) y un mes vacío no borra el de la otra.
+        PersonaJson ConMeses(string nombre, string anio, params (string Mes, string Horas)[] meses)
+        {
+            var t = T(nombre, anio);
+            t.Informe = meses.Select(m => new InformeJson { Mes = m.Mes, Participacion = m.Horas.Length > 0, CursosBiblicos = "", Horas = m.Horas, Notas = "" }).ToList();
+            return t;
+        }
+        string Actividad(string congre) => Texto($"SELECT group_concat(Mes || ':' || COALESCE(Horas, ''), ',') FROM (SELECT * FROM ActividadPersonas WHERE PersonaId IN (SELECT Id FROM Personas WHERE CongregacionCodigo = '{congre}' AND MesHistorico IS NULL) ORDER BY Id)");
+
+        var a = ConMeses("( FICTICIA ) NURIA", "2027", ("septiembre", "10"), ("octubre", ""), ("noviembre", "7"));
+        var b = ConMeses("( FICTICIA ) NURIO", "2027", ("septiembre", "12"), ("octubre", "5"));
+        var dosNuevas = new SyncJsonWindow("U3", new List<PersonaJson> { a, b }, null, "2026-12");
+        var filas = ((DataGrid)dosNuevas.FindName("GridNuevos")).ItemsSource.Cast<SyncJsonWindow.SyncItem>().ToList();
+        var filaA = filas.First(f => f.NombreVisual.EndsWith("NURIA", StringComparison.Ordinal));
+        string avisoNuevas = string.Join(", ", dosNuevas.Solapamiento(filaA, filaA.Sugerencia));
+        dosNuevas.Unir(filaA, filaA.Sugerencia);
+        DatabaseHelper.GuardarVersionHistoricaJSON("U3", "2026-12", new List<PersonaJson> { a, b }, null, null,
+            new Dictionary<string, string> { [a.Nombre] = b.Nombre, [b.Nombre] = b.Nombre });
+
+        long olga = Ficha("U4", "Prueba Distinta, Olga");
+        Exec($"INSERT INTO ActividadPersonas (PersonaId, Mes, AnioServicio, Participacion, CursosBiblicos, PrecursorAuxiliar, Horas, Notas) VALUES ({olga}, 'septiembre', '2027', 1, 0, 0, 3, '')");
+        var c = ConMeses("( OTRA ) OLGA", "2027", ("septiembre", "9"), ("octubre", "4"), ("noviembre", ""));
+        var conFicha = new SyncJsonWindow("U4", new List<PersonaJson> { c }, null, "2026-12");
+        var filaC = ((DataGrid)conFicha.FindName("GridNuevos")).ItemsSource.Cast<SyncJsonWindow.SyncItem>().First();
+        var laFicha = conFicha.Candidatos(filaC).First(x => x.Ficha?.Id == olga);
+        string avisoFicha = string.Join(", ", conFicha.Solapamiento(filaC, laFicha));
+        conFicha.Unir(filaC, laFicha);
+        DatabaseHelper.GuardarVersionHistoricaJSON("U4", "2026-12", new List<PersonaJson> { c },
+            new Dictionary<string, int> { [c.Nombre] = (int)olga });
+
+        long p1 = Ficha("U5", "Solape Inventado Uno"), p2 = Ficha("U5", "Solape Inventado Dos");
+        Exec($"INSERT INTO ActividadPersonas (PersonaId, Mes, AnioServicio, Participacion, CursosBiblicos, PrecursorAuxiliar, Horas, Notas) VALUES ({p1}, 'octubre', '2026', 1, 0, 0, 8, ''), ({p2}, 'octubre', '2026', 1, 0, 0, 9, ''), ({p1}, 'marzo', '2026', 1, 0, 0, '', ''), ({p2}, 'marzo', '2026', 1, 0, 0, NULL, ''), ({p1}, 'enero', '2026', 0, 0, 0, '', ''), ({p2}, 'enero', '2026', 1, 0, 0, 4, '')");
+
+        Ver("Unir: avisa de los meses distintos en las dos; en ellos se queda la de la otra, y el resto (y un mes vacío no borra) se junta",
+            $"{avisoNuevas} → {Actividad("U3")} / {avisoFicha} → {Actividad("U4")} (la ficha sigue: {Texto("SELECT count(*) FROM Personas WHERE CongregacionCodigo = 'U4' AND MesHistorico IS NULL")}) / ficha: {string.Join(", ", DatabaseHelper.MesesSolapados((int)p1, (int)p2))}",
+            "septiembre (2027) → noviembre:7,septiembre:12,octubre:5 / septiembre (2027) → septiembre:3,octubre:4,noviembre:0 (la ficha sigue: 1) / ficha: octubre (2026)");
     }
 
     private static void Formulario()
@@ -646,6 +684,32 @@ internal static class Programa
                 "1 tabla · 4 filas · García López, Ana|600 111 222 / 611 222 333|ana.garcia@gmail.com|Calle Mayor 5, 2º B, 06800 Mérida|Luis García|622 333 444 / "
                 + "(SC) de la Fuente Martín, María José|633 444 555||Plaza de España 1|Rosa Martín|644 555 666 / "
                 + "Ruiz Gil, Pedro|655 666 777|pedro@correo.es|Calle Sol 3||");
+
+            // PDF con bordes y el texto arriba en cada celda, como el de Cabeza del Buey (Word): un
+            // nombre o una dirección en dos o tres líneas, tan juntas como las filas. Cada persona,
+            // lo que hay entre dos rayas.
+            string pdfBordes = Path.Combine(carpeta, "bordes.pdf");
+            using (var documento = new iText.Layout.Document(new iText.Kernel.Pdf.PdfDocument(new iText.Kernel.Pdf.PdfWriter(pdfBordes)), iText.Kernel.Geom.PageSize.A4))
+            {
+                var tablaBordes = new iText.Layout.Element.Table(new float[] { 4, 4, 4, 4, 4, 4 }).UseAllAvailableWidth();
+                foreach (string contenido in new[]
+                {
+                    "Nombre", "Dirección", "Localidad", "Teléfono", "Contacto de\nEmergencia", "Tel.\nEmergencia",
+                    "Luis Prueba\n( Sup )", "Av.\nEjemplo 9", "C. del Ejemplo", "600111222", "Paco M.", "611222333",
+                    "Ana de\nPrueba", "Av.\nEjemplo 9", "C. del Ejemplo", "600333444", "Paco M.", "611222333",
+                    "Eva Ficticia", "C/Mayor 48", "Ejemplo", "600555666", "Rosa", "611444555",
+                    "A.D. Ficticio", "Cnt de la\nFuente 32\nPuerta 2 -2ª", "Ejemplo", "600777888", "Elena", "611666777"
+                })
+                {
+                    tablaBordes.AddCell(new iText.Layout.Element.Cell().SetPadding(0.5f)
+                        .Add(new iText.Layout.Element.Paragraph(contenido).SetMargin(0).SetFontSize(10)));
+                }
+                documento.Add(tablaBordes);
+            }
+            Ver("Contactos PDF: tabla con bordes (cada persona, lo de entre dos rayas, aunque ocupe dos o tres líneas)",
+                Contactos(pdfBordes),
+                "Luis Prueba ( Sup )|600111222||Av. Ejemplo 9, C. del Ejemplo|Paco M.|611222333 / Ana de Prueba|600333444||Av. Ejemplo 9, C. del Ejemplo|Paco M.|611222333 / "
+                + "Eva Ficticia|600555666||C/Mayor 48, Ejemplo|Rosa|611444555 / A.D. Ficticio|600777888||Cnt de la Fuente 32 Puerta 2 -2ª, Ejemplo|Elena|611666777");
 
             string pdfEscaneado = Path.Combine(carpeta, "escaneado.pdf");
             using (var pdf = new iText.Kernel.Pdf.PdfDocument(new iText.Kernel.Pdf.PdfWriter(pdfEscaneado)))
