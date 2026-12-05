@@ -43,6 +43,7 @@ internal static class Programa
             ActividadInicio();
             RegistroS13Excel();
             RegistroS13Pdf();
+            RegistroS13PdfZonas();
             DatosDeContacto();
             ContactosOfficeAntiguo();
             AsistenciaS88();
@@ -268,6 +269,69 @@ internal static class Programa
             Ver("S-13 PDF: asignado, fechas y última fecha (el número «4-20» no es una fecha; sin asignar, solo la última)",
                 string.Join(" / ", new[] { "4-1 Paseo Fluvial - Av. Perú", "4-2 Paseo Fluvial - Av. Perú", "4-20 Paseo Fluvial - Av. Perú", "10-1 Las Moreras - La Cañada", "AH1", "AH2" }.Select(Datos)),
                 "Ana Ruiz|29/08/2026|20/10/2026|05/2026 / |||04/2025 / Luis Pérez|02/07/2026||09/2025 / Eva Gil|29/08/2026||02/2026 / Pablo Mora|01/09/2026||03/2026 / |||02/2026");
+        }
+        finally { try { Directory.Delete(carpeta, true); } catch (IOException) { } }
+    }
+
+    // S-13 en PDF hecho en Word (Cabeza del Buey): varias zonas en la página, cada una con su línea
+    // «Año de servicio: 26/27 ZONA» y un solo título; una sin encabezado de tabla; otra con la línea
+    // en una sola palabra (los espacios escritos) y un guion en la zona; el pie «S-13-S 1/22» pegado
+    // a la última fila. Datos inventados.
+    private static void RegistroS13PdfZonas()
+    {
+        string carpeta = Path.Combine(Path.GetTempPath(), "s13zonas_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(carpeta);
+        try
+        {
+            string pdf = Path.Combine(carpeta, "S-13.pdf");
+            using (var documento = new iText.Kernel.Pdf.PdfDocument(new iText.Kernel.Pdf.PdfWriter(pdf)))
+            {
+                var letra = iText.Kernel.Font.PdfFontFactory.CreateFont(iText.IO.Font.Constants.StandardFonts.HELVETICA);
+                var lienzo = new iText.Kernel.Pdf.Canvas.PdfCanvas(documento.AddNewPage(iText.Kernel.Geom.PageSize.A4));
+                void Texto(float x, float y, string t) => lienzo.BeginText().SetFontAndSize(letra, 9).MoveText(x, 842 - y).ShowText(t).EndText();
+                void Encabezado(float y)
+                {
+                    Texto(70, y, "Última fecha");
+                    foreach (float x in new[] { 143f, 248f, 351f, 455f }) Texto(x, y, "Asignado a");
+                    Texto(35, y + 6, "Núm.");
+                }
+                void Fila(float y, string num, string ultima, string nombre, string asignado, string completado)
+                {
+                    Texto(45, y, num);
+                    Texto(80, y, ultima);
+                    if (nombre.Length > 0) Texto(150, y - 8, nombre);
+                    if (asignado.Length > 0) Texto(133, y + 8, asignado);
+                    if (completado.Length > 0) Texto(185, y + 8, completado);
+                }
+
+                Texto(145, 40, "REGISTRO DE ASIGNACIÓN DE TERRITORIO");
+                Texto(34, 71, "Año de servicio:");
+                Texto(146, 71, "26/27");
+                Texto(191, 69, "ALMORCHÓN");
+                Encabezado(94);
+                Fila(140, "1", "24/1/26", "", "", "");
+                Fila(172, "2", "3/2/26", "Ana Ruiz", "5/3/26", "9/4/26");
+
+                Texto(34, 240, "Año de servicio:");
+                Texto(146, 240, "26/27");
+                Texto(191, 241, "CAPILLA");
+                Fila(275, "1", "21/10/25", "Eva Gil", "11/6/26", "1/10/26");
+
+                Texto(34, 330, "Año  de servicio:      26/27          SANCTI-SPIRITU");
+                Encabezado(353);
+                Fila(399, "1", "4/4/26", "Luis Pérez", "25/7/26", "");
+                Fila(431, "2", "1/1/26", "", "", "");
+                Texto(33, 451, "S-13-S 1/22");
+            }
+
+            var lista = ConvertidorS13.ConvertirArchivo(pdf);
+
+            Ver("S-13 PDF por zonas (Word): cada zona de la página, la sin encabezado y la escrita en una sola palabra",
+                string.Join(", ", lista.Select(t => t.Nombre)),
+                "1 Almorchón, 2 Almorchón, 1 Capilla, 1 Sancti-Spiritu, 2 Sancti-Spiritu");
+            Ver("S-13 PDF por zonas (Word): asignado, fechas y última fecha (el pie «1/22» no es la última fecha)",
+                string.Join(" / ", lista.Select(t => $"{t.AsignadoA}|{t.FechaAsignado}|{t.FechaCompletado}|{t.UltimaFechaCompletado}")),
+                "|||24/01/2026 / Ana Ruiz|05/03/2026|09/04/2026|03/02/2026 / Eva Gil|11/06/2026|01/10/2026|21/10/2025 / Luis Pérez|25/07/2026||04/04/2026 / |||01/01/2026");
         }
         finally { try { Directory.Delete(carpeta, true); } catch (IOException) { } }
     }

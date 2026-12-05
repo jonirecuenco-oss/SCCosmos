@@ -500,11 +500,12 @@ public static partial class ConvertidorS13
                 continue;
             }
 
-            if (palabras[i].Length > 0)
-            {
-                palabras[i] = char.ToUpper(palabras[i][0], cultura)
-                    + palabras[i].Substring(1);
-            }
+            // Cada parte de un nombre con guion, también («SANCTI-SPIRITU» → «Sancti-Spiritu»).
+            palabras[i] = string.Join("-", palabras[i]
+                .Split('-')
+                .Select(parte => parte.Length > 0
+                    ? char.ToUpper(parte[0], cultura) + parte.Substring(1)
+                    : parte));
         }
 
         return string.Join(" ", palabras);

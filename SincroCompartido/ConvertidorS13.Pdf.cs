@@ -218,8 +218,8 @@ public static partial class ConvertidorS13
     }
 
 
-    /// <summary>Diagnóstico: primeras palabras detectadas de un PDF.</summary>
-    public static string DescribirPalabras(string ruta, int maximo = 40)
+    /// <summary>Diagnóstico: primeras palabras detectadas de una página de un PDF.</summary>
+    public static string DescribirPalabras(string ruta, int maximo = 40, int numeroPagina = 1)
     {
         var sb = new StringBuilder();
 
@@ -229,7 +229,7 @@ public static partial class ConvertidorS13
 
         using var documento = new PdfDocument(lector);
 
-        var pagina = documento.GetPage(1);
+        var pagina = documento.GetPage(numeroPagina);
         var escucha = new EscuchaTexto();
 
         new PdfCanvasProcessor(escucha).ProcessPageContent(pagina);
@@ -374,9 +374,24 @@ public static partial class ConvertidorS13
             .OrderBy(y => y)
             .ToList();
 
+        // Con un solo título, varias zonas en la misma página, cada una con su línea «Año de
+        // servicio: 26/27 ZONA» encima de su tabla (un registro hecho en Word): cada una, desde
+        // esa línea (o desde el título, si lo tiene justo encima).
         if (titulos.Count < 2)
         {
-            return new List<List<PalabraPdf>> { palabras };
+            var anios = AgruparLineas(palabras, 4f)
+                .Where(l => Plano(string.Join(" ", l.Palabras.OrderBy(p => p.X0).Select(p => p.Texto)))
+                    .Contains("de servicio"))
+                .Select(l => l.Palabras.Min(p => p.Y0))
+                .Select(y => titulos.Where(t => t < y && t > y - 60f).DefaultIfEmpty(y).Min())
+                .ToList();
+
+            if (anios.Count < 2)
+            {
+                return new List<List<PalabraPdf>> { palabras };
+            }
+
+            titulos = anios;
         }
 
         var formularios = new List<List<PalabraPdf>>();
@@ -421,8 +436,6 @@ public static partial class ConvertidorS13
 
         float limiteIzquierda = xNum + 42f;
 
-        string area = AreaDePagina(palabras, yCabecera);
-
         var numeros = palabras
             .Where(p => p.Y0 > yCabecera
                         && p.X0 < limiteIzquierda
@@ -434,6 +447,12 @@ public static partial class ConvertidorS13
         {
             return resultado;
         }
+
+        // Una tabla sin encabezado (la zona sigue a la de encima, con las mismas columnas): la
+        // zona, encima del primer territorio.
+        string area = AreaDePagina(
+            palabras,
+            cabecera.Count > 0 ? yCabecera : numeros[0].Y0);
 
         var centros = CentrosDeBloques(palabras);
 
@@ -744,6 +763,20 @@ public static partial class ConvertidorS13
 
                 string planoToken = Plano(t).Trim(':');
 
+                // La etiqueta, el año y la zona en una sola palabra («Año de servicio: 26/27
+                // GARLITOS», con los espacios escritos): queda lo que sigue al año.
+                int servicio = t.IndexOf("servicio", StringComparison.OrdinalIgnoreCase);
+
+                if (servicio >= 0)
+                {
+                    t = Regex.Replace(
+                        t.Substring(servicio + "servicio".Length),
+                        @"^[\s:]*((20)?\d{2}([/-]\d{2,4})?)?\s*",
+                        "");
+
+                    planoToken = t.Length > 0 ? Plano(t) : "servicio";
+                }
+
                 // Etiquetas del año de servicio: se ignoran, pero el
                 // resto de la línea puede ser la zona («BARCARROTA»).
                 if (planoToken == "ano" || planoToken == "de"
@@ -752,8 +785,9 @@ public static partial class ConvertidorS13
                     continue;
                 }
 
+                // «2026», «2026/27» o «26/27».
                 if (tieneServicio
-                    && Regex.IsMatch(t, @"^20\d{2}([/-]\d{2,4})?$"))
+                    && Regex.IsMatch(t, @"^(20)?\d{2}([/-]\d{2,4})?$"))
                 {
                     continue;
                 }
@@ -1072,10 +1106,12 @@ public static partial class ConvertidorS13
             string texto = Plano(string.Join(" ",
                 linea.Palabras.OrderBy(p => p.X0).Select(p => p.Texto)));
 
+            // También el código del formulario («S-13-S 1/22»): «1/22» parecería una fecha.
             bool esPie =
                 texto.Contains("cuando comience")
                 || texto.Contains("anote en esta columna")
-                || texto.Contains("territorios se completaron");
+                || texto.Contains("territorios se completaron")
+                || Regex.IsMatch(texto, @"^s-13(-[a-z]{1,3})?(\s+\d{1,2}/\d{2})?$");
 
             if (esPie)
             {
