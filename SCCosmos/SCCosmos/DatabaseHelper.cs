@@ -1779,8 +1779,13 @@ namespace SCCosmos
             string mesReferencia,
             List<PersonaJson> listaPersonas,
             IReadOnlyDictionary<string, int> fichaPorTarjeta = null,
-            ISet<string> fichasSinTocar = null)
+            ISet<string> fichasSinTocar = null,
+            IReadOnlyDictionary<string, string> tarjetaPrincipal = null)
         {
+            // Las tarjetas de una misma persona (unidas en la ventana o con el nombre escrito de
+            // otra forma) van a una sola ficha: la de la primera que la encuentre o la cree.
+            var idPorPersona = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+
             using (var connection = new SqliteConnection(ConnectionString))
             {
                 connection.Open();
@@ -1855,6 +1860,15 @@ namespace SCCosmos
                             cmdFicha.CommandText = "SELECT Id FROM Personas WHERE Id = $id AND MesHistorico IS NULL;";
                             cmdFicha.Parameters.AddWithValue("$id", idFicha);
                             idObj = cmdFicha.ExecuteScalar();
+                        }
+
+                        string persona = tarjetaPrincipal != null && tarjetaPrincipal.TryGetValue(nombreTarjeta, out string principal) && !string.IsNullOrEmpty(principal)
+                            ? principal
+                            : nombreTarjeta;
+
+                        if (idObj == null && idPorPersona.TryGetValue(persona, out long idPersona))
+                        {
+                            idObj = idPersona;
                         }
 
                         idObj ??= cmdCheck.ExecuteScalar();
@@ -1947,6 +1961,11 @@ namespace SCCosmos
                             }
                         }
 
+                        if (personaActualId > 0 && persona.Length > 0)
+                        {
+                            idPorPersona[persona] = personaActualId;
+                        }
+
                         if (personaActualId > 0 && p.Informe != null)
                         {
                             foreach (var inf in p.Informe)
@@ -1994,6 +2013,38 @@ namespace SCCosmos
                     {
                         try
                         {
+                            // En un mes que tienen las dos, si el de la persona que se
+                            // conserva está vacío y el de la otra tiene datos, se queda
+                            // el que tiene datos.
+                            // (Aparte: si fallara, los meses se siguen pasando.)
+                            try
+                            {
+                                static string Cero(string t, string c) => $"CAST(COALESCE(NULLIF(trim({t}.{c}), ''), '0') AS REAL) = 0";
+                                static string Vacio(string t) =>
+                                    $"{Cero(t, "Participacion")} AND {Cero(t, "Horas")} AND {Cero(t, "CursosBiblicos")} AND {Cero(t, "PrecursorAuxiliar")} AND {Cero(t, "Cursos")} AND trim(COALESCE({t}.Notas, '')) = ''";
+
+                                var cmdLlenos = connection.CreateCommand();
+                                cmdLlenos.Transaction = transaction;
+                                cmdLlenos.CommandText = $@"
+                                    UPDATE ActividadPersonas AS d
+                                    SET Participacion = o.Participacion, CursosBiblicos = o.CursosBiblicos, Cursos = o.Cursos,
+                                        PrecursorAuxiliar = o.PrecursorAuxiliar, Horas = o.Horas, Notas = o.Notas, Credito = o.Credito
+                                    FROM ActividadPersonas AS o
+                                    WHERE d.PersonaId = $idDestino
+                                      AND o.PersonaId = $idOrigen
+                                      AND lower(trim(d.Mes)) = lower(trim(o.Mes))
+                                      AND trim(d.AnioServicio) = trim(o.AnioServicio)
+                                      AND {Vacio("d")}
+                                      AND NOT ({Vacio("o")});";
+                                cmdLlenos.Parameters.AddWithValue("$idDestino", personaDestino.Id);
+                                cmdLlenos.Parameters.AddWithValue("$idOrigen", idOrigen);
+                                cmdLlenos.ExecuteNonQuery();
+                            }
+                            catch (Exception errorLlenos)
+                            {
+                                RegistroErrores.AnotarSilencioso(errorLlenos, "Datos.Fusion#0");
+                            }
+
                             var cmdAct = connection.CreateCommand();
                             cmdAct.Transaction = transaction;
                             // Solo se pasan los meses que la persona que se

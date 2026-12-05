@@ -1994,6 +1994,7 @@ namespace SCCosmos
                         DatabaseHelper.FusionarYBorrarDefinitivo(PersonaActualizada, itemSeleccionado.Id);
 
                         _esUnaFusion = true;
+                        IdFusionado = itemSeleccionado.Id;
                         MessageBox.Show("¡Fusión completada con éxito! La persona duplicada ha sido eliminada.", "Terminado", MessageBoxButton.OK, MessageBoxImage.Information);
 
                         this.DialogResult = true;
@@ -2035,5 +2036,8 @@ namespace SCCosmos
         private void BtnCancelar_Click(object sender, RoutedEventArgs e) { this.DialogResult = false; this.Close(); }
 
         public bool EsUnaFusion() { return _esUnaFusion; }
+
+        /// <summary>La ficha que se fusionó en esta y se borró (0 si no hubo fusión).</summary>
+        public int IdFusionado { get; private set; }
     }
 }

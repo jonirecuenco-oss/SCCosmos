@@ -37,6 +37,7 @@ internal static class Programa
             Visitas();
             Importar();
             Ventana();
+            TarjetasDeLaMismaPersona();
             Formulario();
             Fusion();
             GuardarFicha();
@@ -127,6 +128,63 @@ internal static class Programa
         Ver("dos fechas exactas distintas, sí", Conflictos("V4", Tarjeta("Fecha Inventada Dos", nacimiento: "14/09/1969")), "1");
     }
 
+    // El S-21 escribe a veces el nombre de otra forma de un año a otro: la misma persona (una
+    // fila y una ficha, con la actividad de todas sus tarjetas). Datos inventados.
+    private static void TarjetasDeLaMismaPersona()
+    {
+        Ver("nombres: puntuación, espacios y «Mª» son lo mismo; una letra distinta, no (pero se pregunta); palabras cortas, nunca",
+            string.Join(" ", new[]
+            {
+                NombresPersona.Equivalentes("( INVENTADA . )  ANA", "( INVENTADA )   ANA"),
+                NombresPersona.Equivalentes("( FICTICIA )  Mª LUZ", "( FICTICIA )   MARIA  LUZ"),
+                NombresPersona.Equivalentes("( FICTICIA ) M.ª LUZ", "Luz María Ficticia"),
+                NombresPersona.Equivalentes("PRUEBA-EJEMPLO.  LUIS", "PRUEBA - EJEMPLO .   LUIS"),
+                NombresPersona.Equivalentes("( FICTICIA )  MIRIAN", "( FICTICIA )   MIRIAM"),
+                NombresPersona.UnaLetraDistinta("( FICTICIA )  MIRIAN", "( FICTICIA )   MIRIAM"),
+                NombresPersona.UnaLetraDistinta("( FICTICIO ) LUCI0", "( FICTICIO ) LUCIO"),
+                NombresPersona.UnaLetraDistinta("Ana Ficticia", "Eva Ficticia"),
+                NombresPersona.UnaLetraDistinta("Luz Ficticia", "Luz Ficticia"),
+            }),
+            "True True True True False True True False False");
+
+        PersonaJson T(string nombre, string anio, string nacimiento = "02/03/1980", string horas = "")
+        {
+            var t = Tarjeta(nombre, nacimiento: nacimiento, horas: horas);
+            t.AnioServicio = anio;
+            t.Sexo = "Mujer";
+            return t;
+        }
+
+        var ventana = new SyncJsonWindow("U1", new List<PersonaJson>
+        {
+            T("( INVENTADA . )  ANA", "2026"), T("( INVENTADA )   ANA", "2027"),
+            T("( FICTICIA )  Mª LUZ", "2026"), T("( FICTICIA )   MARIA  LUZ", "2027"),
+            T("PRUEBA-EJEMPLO.  LUIS", "2026"), T("PRUEBA - EJEMPLO .   LUIS", "2027"),
+            T("( FICTICIA )  MIRIAN", "2026"), T("( FICTICIA )   MIRIAM", "2027"),
+            T("Pérez Ficticio, Rosa", "2027", "01/01/1950"), T("Rosa Ficticio Pérez", "2027", "01/01/1990"),
+        }, null, "2026-12");
+        var nuevos = ((DataGrid)ventana.FindName("GridNuevos")).ItemsSource.Cast<SyncJsonWindow.SyncItem>().ToList();
+        string Filas() => string.Join(" | ", nuevos.Select(n => $"{n.NombreVisual} [{n.Tarjetas.Count}]{(n.Sugerencia != null ? " ?" : "")}"));
+        Ver("ventana: las variantes, una fila (con el nombre de la más reciente); una letra distinta, dos con «Unir»; del mismo año, dos",
+            Filas(),
+            "( INVENTADA )   ANA [2] | ( FICTICIA )   MARIA  LUZ [2] | PRUEBA - EJEMPLO .   LUIS [2] | ( FICTICIA )   MIRIAM [1] ? | Pérez Ficticio, Rosa [1] | Rosa Ficticio Pérez [1] | ( FICTICIA )  MIRIAN [1] ?");
+
+        var miriam = nuevos.First(n => n.NombreVisual.EndsWith("MIRIAN", StringComparison.Ordinal));
+        ventana.Unir(miriam, miriam.Sugerencia);
+        nuevos = ((DataGrid)ventana.FindName("GridNuevos")).ItemsSource.Cast<SyncJsonWindow.SyncItem>().ToList();
+        Ver("ventana: «Unir» las deja en una fila, con sus dos tarjetas (la más reciente, primero)",
+            $"{nuevos.Count} {nuevos.First(n => n.NombreVisual.Contains("MIRIA", StringComparison.Ordinal)).Detalle.Split('\n')[0]}",
+            "6 2 tarjetas: «( FICTICIA )   MIRIAM» (2027) y «( FICTICIA )  MIRIAN» (2026)");
+
+        var principal = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["( FICTICIA )  MIRIAN"] = "( FICTICIA )   MIRIAM", ["( FICTICIA )   MIRIAM"] = "( FICTICIA )   MIRIAM" };
+        DatabaseHelper.GuardarVersionHistoricaJSON("U2", "2026-12",
+            new List<PersonaJson> { T("( FICTICIA )   MIRIAM", "2027", horas: "7"), T("( FICTICIA )  MIRIAN", "2026", horas: "5") },
+            null, null, principal);
+        Ver("al finalizar, las tarjetas unidas: una ficha, con su nombre más reciente y la actividad de los dos años",
+            Texto("SELECT count(*) || ' ' || max(Nombre) || ' ' || (SELECT group_concat(a.AnioServicio || ':' || a.Horas, ',') FROM (SELECT * FROM ActividadPersonas WHERE PersonaId IN (SELECT Id FROM Personas WHERE CongregacionCodigo = 'U2' AND MesHistorico IS NULL) ORDER BY AnioServicio) a) FROM Personas WHERE CongregacionCodigo = 'U2' AND MesHistorico IS NULL"),
+            "1 ( FICTICIA )   MIRIAM 2026:5,2027:7");
+    }
+
     private static void Formulario()
     {
         string Elegido(FormularioPersonaWindow f, string combo) => ((f.FindName(combo) as ComboBox)?.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "";
@@ -147,11 +205,13 @@ internal static class Programa
         Exec($"UPDATE Personas SET ConyugeId = {origen} WHERE Id = {conyuge}");
         foreach (var (p, mes, h) in new[] { (destino, "septiembre", "10"), (origen, "septiembre", "99"), (origen, "octubre", "20") })
             Exec($"INSERT INTO ActividadPersonas (PersonaId, Mes, AnioServicio, Participacion, CursosBiblicos, PrecursorAuxiliar, Horas, Notas) VALUES ({p}, '{mes}', '2026', 1, 0, 0, '{h}', '')");
+        Exec($"INSERT INTO ActividadPersonas (PersonaId, Mes, AnioServicio, Participacion, CursosBiblicos, PrecursorAuxiliar, Horas, Notas) VALUES ({destino}, 'noviembre', '2026', 0, 0, 0, '', ''), ({origen}, 'noviembre', '2026', 1, 2, 0, 15, 'una nota')");
         foreach (var (p, mes, s) in new[] { (origen, "2026-10", "Precursor regular"), (origen, "2026-11", "Misionero"), (destino, "2026-11", "Anciano") })
             Exec($"INSERT INTO Personas (Nombre, CongregacionCodigo, Servicio, PersonaRaizId, MesHistorico) SELECT Nombre, 'D1', '{s}', {p}, '{mes}' FROM Personas WHERE Id = {p}");
         DatabaseHelper.FusionarYBorrarDefinitivo(DatabaseHelper.ObtenerPersonaPorId((int)destino), (int)origen);
         Ver("el mes repetido se queda el de la que queda", Texto($"SELECT Horas FROM ActividadPersonas WHERE PersonaId = {destino} AND Mes = 'septiembre'"), "10");
         Ver("el que no tenía pasa a ella", Texto($"SELECT Horas FROM ActividadPersonas WHERE PersonaId = {destino} AND Mes = 'octubre'"), "20");
+        Ver("el mes repetido vacío en la que queda: se queda el que tiene datos", Texto($"SELECT Participacion || '|' || Horas || '|' || CursosBiblicos || '|' || Notas FROM ActividadPersonas WHERE PersonaId = {destino} AND Mes = 'noviembre'"), "1|15|2|una nota");
         Ver("la instantánea que no tenía pasa a ella", Texto($"SELECT Servicio FROM Personas WHERE PersonaRaizId = {destino} AND MesHistorico = '2026-10'"), "Precursor regular");
         Ver("la que tenía no cambia", Texto($"SELECT group_concat(Servicio) FROM Personas WHERE PersonaRaizId = {destino} AND MesHistorico = '2026-11'"), "Anciano");
         Ver("no queda nada de la otra", Texto($"SELECT COUNT(*) FROM Personas WHERE Id = {origen} OR PersonaRaizId = {origen}"), "0");

@@ -45,7 +45,17 @@ public static class NombresPersona
     /// de dos: un nombre suelto no identifica a nadie.
     /// </summary>
     public static string Clave(
-        string? nombre)
+        string? nombre) =>
+        Clave(
+            nombre,
+            false);
+
+
+    // Con «cifras», las cifras cuentan como letras (un cero escrito por una O es una letra
+    // distinta, no un hueco).
+    private static string Clave(
+        string? nombre,
+        bool cifras)
     {
         if (string.IsNullOrWhiteSpace(
                 nombre))
@@ -73,15 +83,17 @@ public static class NombresPersona
 
             limpio.Append(
                 char.IsLetter(letra)
+                || (cifras && char.IsDigit(letra))
                     ? letra
                     : ' ');
         }
 
         List<string> palabras =
-            limpio.ToString()
-                .Split(
-                    ' ',
-                    StringSplitOptions.RemoveEmptyEntries)
+            Abreviaturas(
+                    limpio.ToString()
+                        .Split(
+                            ' ',
+                            StringSplitOptions.RemoveEmptyEntries))
                 .Where(p => !Particulas.Contains(p))
                 .OrderBy(p => p, StringComparer.Ordinal)
                 .ToList();
@@ -94,6 +106,31 @@ public static class NombresPersona
     }
 
 
+    // «Mª», «M.ª» o «Mª.» es «María» (la «ª» cuenta como letra: «mª», o «m» y «ª» sueltas).
+    private static IEnumerable<string> Abreviaturas(
+        string[] palabras)
+    {
+        for (int i = 0; i < palabras.Length; i++)
+        {
+            if (palabras[i] == "mª")
+            {
+                yield return "maria";
+            }
+            else if (palabras[i] == "m"
+                     && i + 1 < palabras.Length
+                     && palabras[i + 1] == "ª")
+            {
+                yield return "maria";
+                i++;
+            }
+            else
+            {
+                yield return palabras[i];
+            }
+        }
+    }
+
+
     public static bool Equivalentes(
         string? a,
         string? b)
@@ -103,6 +140,81 @@ public static class NombresPersona
 
         return clave.Length > 0
                && clave == Clave(b);
+    }
+
+
+    /// <summary>
+    /// ¿Los dos nombres solo se diferencian en una letra de una palabra (MIRIAN y MIRIAM, o un cero
+    /// escrito por una O)? Puede
+    /// ser una errata o dos personas distintas: se pregunta, no se unen solos. Las palabras
+    /// cortas (menos de 4 letras) no cuentan: «Ana» y «Eva» no son una errata.
+    /// </summary>
+    public static bool UnaLetraDistinta(
+        string? a,
+        string? b)
+    {
+        string claveA =
+            Clave(a, true);
+
+        string claveB =
+            Clave(b, true);
+
+        if (claveA.Length == 0
+            || claveB.Length == 0
+            || claveA == claveB
+            || Equivalentes(a, b))
+        {
+            return false;
+        }
+
+        List<string> soloA =
+            claveA.Split(' ').ToList();
+
+        List<string> soloB =
+            claveB.Split(' ').ToList();
+
+        foreach (string palabra in soloA.ToList())
+        {
+            if (soloB.Remove(palabra))
+            {
+                soloA.Remove(palabra);
+            }
+        }
+
+        return soloA.Count == 1
+               && soloB.Count == 1
+               && Math.Min(soloA[0].Length, soloB[0].Length) >= 4
+               && Distancia(soloA[0], soloB[0]) == 1;
+    }
+
+
+    // Cuántas letras hay que cambiar, quitar o poner para pasar de una palabra a otra.
+    private static int Distancia(
+        string a,
+        string b)
+    {
+        int[] previa =
+            Enumerable.Range(0, b.Length + 1).ToArray();
+
+        for (int i = 1; i <= a.Length; i++)
+        {
+            int[] actual =
+                new int[b.Length + 1];
+
+            actual[0] = i;
+
+            for (int j = 1; j <= b.Length; j++)
+            {
+                actual[j] =
+                    Math.Min(
+                        Math.Min(previa[j] + 1, actual[j - 1] + 1),
+                        previa[j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1));
+            }
+
+            previa = actual;
+        }
+
+        return previa[b.Length];
     }
 
 

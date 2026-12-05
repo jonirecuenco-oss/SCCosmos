@@ -28,7 +28,11 @@ namespace SCCosmos
         {
             InitializeComponent();
             _congreCodigo = congreCodigo;
-            _listaJson = listaPersonas ?? new List<PersonaJson>();
+            // La tarjeta más reciente, primero: es la que se compara con la ficha y, al finalizar,
+            // la que pone el nombre y los datos (las demás solo añaden su actividad).
+            _listaJson = (listaPersonas ?? new List<PersonaJson>())
+                .OrderByDescending(Anio)
+                .ToList();
             _listaTerritorios = listaTerritorios;
             _mesReferencia = mesReferencia ?? DateTime.Now.ToString("yyyy-MM");
 
@@ -61,63 +65,53 @@ namespace SCCosmos
             var procesadosDB = new HashSet<int>();
 
             // Una persona puede venir en varios años de servicio (una
-            // tarjeta por año): la ficha se compara una sola vez y la
-            // actividad de cada año se guarda al finalizar.
-            var nombresProcesados = new HashSet<string>(
-                StringComparer.OrdinalIgnoreCase);
-
-            foreach (var jsonItem in _listaJson)
+            // tarjeta por año), a veces con el nombre escrito de otra forma
+            // («( LOPEZ . ) ALICIA» y «( LOPEZ ) ALICIA»): es una sola fila y
+            // una sola ficha, y la actividad de cada año se guarda al finalizar.
+            foreach (var tarjetas in AgruparTarjetas(_listaJson))
             {
-                if (jsonItem == null)
-                {
-                    continue;
-                }
-
-                string nombreJson = (jsonItem.Nombre ?? "").Trim();
-
-                if (nombreJson.Length > 0
-                    && !nombresProcesados.Add(nombreJson))
-                {
-                    continue;
-                }
-
                 // Convierte el JSON en un objeto Persona "falso" para usarlo luego en la fusión
-                Persona personaDesdeJson = ConvertirJsonAPersona(jsonItem);
+                Persona personaDesdeJson = ConvertirJsonAPersona(tarjetas[0]);
 
-                // Buscamos coincidencia usando el nombre del S-21 contra los dos campos
-                // que normalmente pueden contener el nombre oficial. No dependemos de
-                // PersonaFakeJSON.NombreJWHub porque el S-21 no confirma que exista Hub.
-                var matchDB = personasDB.FirstOrDefault(p =>
-                    string.Equals(p.Nombre, jsonItem.Nombre, StringComparison.OrdinalIgnoreCase) ||
-                    (!string.IsNullOrWhiteSpace(p.NombreJWHub) &&
-                     string.Equals(p.NombreJWHub, jsonItem.Nombre, StringComparison.OrdinalIgnoreCase)))
-                    // Mismas palabras en otro orden o sin acentos, si solo hay una ficha así y las fechas encajan.
-                    ?? SCCosmos.Sincro.NombresPersona.BuscarUnica(
-                        personasDB.Where(p => !procesadosDB.Contains(p.Id)),
-                        jsonItem.Nombre,
-                        jsonItem.FechaNacimiento,
-                        jsonItem.FechaBautismo,
-                        p => (p.Nombre, p.NombreJWHub, p.FechaNacimiento, p.FechaBautismo));
+                Persona matchDB = null;
+
+                foreach (var tarjeta in tarjetas)
+                {
+                    matchDB = BuscarFicha(personasDB, procesadosDB, tarjeta);
+
+                    if (matchDB != null)
+                    {
+                        break;
+                    }
+                }
+
+                var item = new SyncItem { PersonaDB = matchDB, PersonaFakeJSON = personaDesdeJson };
+                item.Tarjetas.AddRange(tarjetas);
 
                 if (matchDB != null)
                 {
                     procesadosDB.Add(matchDB.Id);
-                    _fichaPorTarjeta[nombreJson] = matchDB.Id;
+                    AsignarFicha(item, matchDB.Id);
+                    item.NombreVisual = matchDB.NombreComun;
 
                     // Comprobamos si hay algún dato distinto (Conflicto) o si son idénticos
                     if (HayConflicto(matchDB, personaDesdeJson))
                     {
-                        _conflictos.Add(new SyncItem { PersonaDB = matchDB, PersonaFakeJSON = personaDesdeJson, NombreVisual = matchDB.NombreComun, Descripcion = "Algunos datos del JSON no coinciden con la BD." });
+                        item.Descripcion = "Algunos datos del JSON no coinciden con la BD.";
+                        _conflictos.Add(item);
                     }
                     else
                     {
-                        _iguales.Add(new SyncItem { PersonaDB = matchDB, PersonaFakeJSON = personaDesdeJson, NombreVisual = matchDB.NombreComun, Descripcion = "Ficha idéntica. Se actualizará la actividad en segundo plano." });
+                        item.Descripcion = "Ficha idéntica. Se actualizará la actividad en segundo plano.";
+                        _iguales.Add(item);
                     }
                 }
                 else
                 {
                     // No está en la BD -> Es NUEVO
-                    _nuevos.Add(new SyncItem { PersonaDB = null, PersonaFakeJSON = personaDesdeJson, NombreVisual = personaDesdeJson.Nombre, Descripcion = "Aparece en el JSON pero no está en el programa." });
+                    item.NombreVisual = personaDesdeJson.Nombre;
+                    item.Descripcion = "Aparece en el JSON pero no está en el programa.";
+                    _nuevos.Add(item);
                 }
             }
 
@@ -130,6 +124,207 @@ namespace SCCosmos
                 }
             }
 
+            BuscarSugerencias();
+            ActualizarListasUI();
+        }
+
+        // ========================================================
+        // TARJETAS DE LA MISMA PERSONA
+        // ========================================================
+
+        // El año de servicio de la tarjeta («2026»); 0 si no lo trae.
+        private static int Anio(PersonaJson tarjeta) =>
+            int.TryParse(System.Text.RegularExpressions.Regex.Match(tarjeta?.AnioServicio ?? "", @"\d{4}").Value, out int anio) ? anio : 0;
+
+        // ¿Las fechas y el sexo pueden ser de la misma persona? Lo que falta no lo descarta.
+        private static bool Encajan(string nacimientoA, string bautismoA, string sexoA, string nacimientoB, string bautismoB, string sexoB) =>
+            SCCosmos.Sincro.NombresPersona.FechasCompatibles(nacimientoA, nacimientoB)
+            && SCCosmos.Sincro.NombresPersona.FechasCompatibles(bautismoA, bautismoB)
+            && (string.IsNullOrWhiteSpace(sexoA) || string.IsNullOrWhiteSpace(sexoB)
+                || string.Equals(sexoA.Trim(), sexoB.Trim(), StringComparison.OrdinalIgnoreCase));
+
+        /// <summary>
+        /// Las tarjetas, por persona: con el mismo nombre o con el nombre escrito de otra forma
+        /// (puntuación, espacios, tildes, orden, «Mª» por «María»), si las fechas y el sexo
+        /// encajan y son de años distintos (dos tarjetas del mismo año son dos personas).
+        /// </summary>
+        private static List<List<PersonaJson>> AgruparTarjetas(IEnumerable<PersonaJson> tarjetas)
+        {
+            var grupos = new List<List<PersonaJson>>();
+
+            foreach (var tarjeta in tarjetas)
+            {
+                if (tarjeta == null) continue;
+
+                string nombre = (tarjeta.Nombre ?? "").Trim();
+
+                var grupo = nombre.Length == 0 ? null : grupos.FirstOrDefault(g =>
+                    g.Any(o => string.Equals((o.Nombre ?? "").Trim(), nombre, StringComparison.OrdinalIgnoreCase))
+                    || (g.All(o => Anio(o) != Anio(tarjeta))
+                        && g.Any(o => SCCosmos.Sincro.NombresPersona.Equivalentes(o.Nombre, nombre)
+                                      && Encajan(o.FechaNacimiento, o.FechaBautismo, o.Sexo, tarjeta.FechaNacimiento, tarjeta.FechaBautismo, tarjeta.Sexo))));
+
+                if (grupo != null) grupo.Add(tarjeta);
+                else grupos.Add(new List<PersonaJson> { tarjeta });
+            }
+
+            return grupos;
+        }
+
+        // La ficha de la tarjeta: con el mismo nombre (completo o de JW Hub) o, si solo hay una
+        // así y las fechas encajan, con las mismas palabras en otro orden o sin acentos.
+        private static Persona BuscarFicha(List<Persona> personasDB, HashSet<int> procesadosDB, PersonaJson tarjeta) =>
+            personasDB.FirstOrDefault(p =>
+                string.Equals(p.Nombre, tarjeta.Nombre, StringComparison.OrdinalIgnoreCase) ||
+                (!string.IsNullOrWhiteSpace(p.NombreJWHub) &&
+                 string.Equals(p.NombreJWHub, tarjeta.Nombre, StringComparison.OrdinalIgnoreCase)))
+            ?? SCCosmos.Sincro.NombresPersona.BuscarUnica(
+                personasDB.Where(p => !procesadosDB.Contains(p.Id)),
+                tarjeta.Nombre,
+                tarjeta.FechaNacimiento,
+                tarjeta.FechaBautismo,
+                p => (p.Nombre, p.NombreJWHub, p.FechaNacimiento, p.FechaBautismo));
+
+        // Todas las tarjetas de la fila, a esa ficha.
+        private void AsignarFicha(SyncItem item, int personaId)
+        {
+            foreach (string nombre in item.NombresTarjetas)
+            {
+                _fichaPorTarjeta[nombre] = personaId;
+            }
+        }
+
+        /// <summary>
+        /// Con quién se puede unir una persona nueva: las otras nuevas, las que ya tienen ficha
+        /// (encontrada o añadida ahora) y las fichas que ninguna tarjeta ha encontrado. Las más
+        /// parecidas, primero.
+        /// </summary>
+        public List<CandidatoUnion> Candidatos(SyncItem item)
+        {
+            var principal = item.Tarjetas.FirstOrDefault();
+            var nombres = item.NombresTarjetas.ToList();
+            var conFicha = new HashSet<int>(_conflictos.Concat(_iguales).Select(i => i.IdFicha));
+
+            int Parecido(IEnumerable<string> otros, string nacimiento, string bautismo, string sexo)
+            {
+                var lista = otros.Where(n => !string.IsNullOrWhiteSpace(n)).ToList();
+                bool encajan = principal == null || Encajan(principal.FechaNacimiento, principal.FechaBautismo, principal.Sexo, nacimiento, bautismo, sexo);
+
+                if (encajan && lista.Any(o => nombres.Any(n => SCCosmos.Sincro.NombresPersona.Equivalentes(n, o)))) return 3;
+                if (encajan && lista.Any(o => nombres.Any(n => SCCosmos.Sincro.NombresPersona.UnaLetraDistinta(n, o)))) return 2;
+
+                var palabras = new HashSet<string>(nombres.SelectMany(n => SCCosmos.Sincro.NombresPersona.Clave(n).Split(' ')).Where(p => p.Length > 2));
+                return lista.Any(o => SCCosmos.Sincro.NombresPersona.Clave(o).Split(' ').Any(palabras.Contains)) ? 1 : 0;
+            }
+
+            var candidatos = new List<CandidatoUnion>();
+
+            foreach (var otro in _nuevos.Where(o => o != item))
+            {
+                var tarjeta = otro.Tarjetas.FirstOrDefault();
+                candidatos.Add(new CandidatoUnion
+                {
+                    Item = otro,
+                    Texto = $"{otro.NombreVisual}   (nueva, de este S-21)",
+                    Parecido = Parecido(otro.NombresTarjetas, tarjeta?.FechaNacimiento, tarjeta?.FechaBautismo, tarjeta?.Sexo),
+                });
+            }
+
+            foreach (var otro in _conflictos.Concat(_iguales).Where(o => o.IdFicha > 0))
+            {
+                var ficha = otro.PersonaDB;
+                candidatos.Add(new CandidatoUnion
+                {
+                    Item = otro,
+                    Texto = $"{otro.NombreVisual}   (con ficha)",
+                    Parecido = Parecido(otro.NombresTarjetas.Concat(new[] { ficha.Nombre, ficha.NombreJWHub }), ficha.FechaNacimiento, ficha.FechaBautismo, ficha.Sexo),
+                });
+            }
+
+            foreach (var ficha in _personasExistentes.Where(p => !conFicha.Contains(p.Id)))
+            {
+                candidatos.Add(new CandidatoUnion
+                {
+                    Ficha = ficha,
+                    Texto = $"{ficha.NombreComun ?? ficha.Nombre}   (ficha sin tarjeta en este S-21)",
+                    Parecido = Parecido(new[] { ficha.Nombre, ficha.NombreJWHub }, ficha.FechaNacimiento, ficha.FechaBautismo, ficha.Sexo),
+                });
+            }
+
+            return candidatos
+                .OrderByDescending(c => c.Parecido)
+                .ThenBy(c => c.Texto, StringComparer.CurrentCultureIgnoreCase)
+                .ToList();
+        }
+
+        // A cada persona nueva, la que puede ser la misma (el nombre igual escrito de otra forma o
+        // con una letra distinta, y las fechas encajan): se le pregunta al usuario con «Unir».
+        private void BuscarSugerencias()
+        {
+            foreach (var item in _nuevos)
+            {
+                item.Sugerencia = Candidatos(item).FirstOrDefault(c => c.Parecido >= 2);
+            }
+        }
+
+        /// <summary>
+        /// Une una persona nueva con otra: sus tarjetas pasan a esa (una sola ficha, con la
+        /// actividad de todas). Con otra nueva, quedan en una fila; con una que tiene ficha (o una
+        /// ficha sin tarjeta, que deja de ser una posible baja), sus tarjetas van a esa ficha.
+        /// </summary>
+        public void Unir(SyncItem item, CandidatoUnion candidato)
+        {
+            if (item == null || candidato == null || !_nuevos.Contains(item)) return;
+
+            _nuevos.Remove(item);
+
+            if (candidato.Item != null)
+            {
+                var destino = candidato.Item;
+                bool decidida = destino.NombresTarjetas.Any(_fichasDecididas.Contains);
+
+                destino.Tarjetas.AddRange(item.Tarjetas);
+                var ordenadas = destino.Tarjetas.OrderByDescending(Anio).ToList();
+                destino.Tarjetas.Clear();
+                destino.Tarjetas.AddRange(ordenadas);
+
+                if (_nuevos.Contains(destino))
+                {
+                    destino.PersonaFakeJSON = ConvertirJsonAPersona(destino.Tarjetas[0]);
+                    destino.NombreVisual = destino.PersonaFakeJSON.Nombre;
+                }
+                else
+                {
+                    AsignarFicha(destino, destino.IdFicha);
+
+                    // Si esa ficha ya se decidió aquí, sus datos no se tocan al finalizar: solo la actividad.
+                    if (decidida)
+                    {
+                        foreach (string nombre in destino.NombresTarjetas) _fichasDecididas.Add(nombre);
+                    }
+                }
+            }
+            else if (candidato.Ficha != null)
+            {
+                var ficha = candidato.Ficha;
+                _bajas.RemoveAll(b => b.PersonaDB?.Id == ficha.Id);
+                item.PersonaDB = ficha;
+                item.NombreVisual = ficha.NombreComun;
+                AsignarFicha(item, ficha.Id);
+
+                if (HayConflicto(ficha, item.PersonaFakeJSON))
+                {
+                    item.Descripcion = "Algunos datos del JSON no coinciden con la BD.";
+                    _conflictos.Add(item);
+                }
+                else
+                {
+                    item.Descripcion = "Ficha idéntica. Se actualizará la actividad en segundo plano.";
+                    _iguales.Add(item);
+                }
+            }
+
+            BuscarSugerencias();
             ActualizarListasUI();
         }
 
@@ -221,9 +416,76 @@ namespace SCCosmos
 
         private void MarcarDecidida(SyncItem item, int personaId)
         {
-            string nombre = (item.PersonaFakeJSON?.Nombre ?? "").Trim();
-            _fichaPorTarjeta[nombre] = personaId;
-            _fichasDecididas.Add(nombre);
+            foreach (string nombre in item.NombresTarjetas.DefaultIfEmpty((item.PersonaFakeJSON?.Nombre ?? "").Trim()))
+            {
+                _fichaPorTarjeta[nombre] = personaId;
+                _fichasDecididas.Add(nombre);
+            }
+        }
+
+        // Las fichas creadas en esta importación: al cancelar se borran, salvo las que se
+        // unieron a una que ya existía (esa se borró al unirlas: ahora es esta).
+        private readonly List<(int Id, bool Conservar)> _creadas = new List<(int Id, bool Conservar)>();
+        private bool _cancelada;
+
+        private void BtnUnir_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button btn && btn.Tag is SyncItem item && item.Sugerencia != null)
+            {
+                Unir(item, item.Sugerencia);
+            }
+        }
+
+        private void BtnUnirCon_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is not Button btn || btn.Tag is not SyncItem item) return;
+
+            var candidatos = Candidatos(item);
+
+            if (candidatos.Count == 0)
+            {
+                MessageBox.Show("No hay ninguna otra persona con quien unirla.", "Unir", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var lista = new ListBox { ItemsSource = candidatos, SelectedIndex = 0, Margin = new Thickness(0, 8, 0, 12), MinHeight = 260 };
+            var aceptar = new Wpf.Ui.Controls.Button { Content = "Unir", Appearance = Wpf.Ui.Controls.ControlAppearance.Primary, IsDefault = true, Margin = new Thickness(0, 0, 8, 0), MinWidth = 90 };
+            var cancelar = new Wpf.Ui.Controls.Button { Content = "Cancelar", IsCancel = true, MinWidth = 90 };
+            var botones = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+            botones.Children.Add(aceptar);
+            botones.Children.Add(cancelar);
+
+            var panel = new DockPanel { Margin = new Thickness(16) };
+            var titulo = new TextBlock
+            {
+                Text = $"«{item.NombreVisual}» es la misma persona que:",
+                TextWrapping = TextWrapping.Wrap,
+                Foreground = (System.Windows.Media.Brush)FindResource("TextFillColorPrimaryBrush"),
+            };
+            DockPanel.SetDock(titulo, Dock.Top);
+            DockPanel.SetDock(botones, Dock.Bottom);
+            panel.Children.Add(titulo);
+            panel.Children.Add(botones);
+            panel.Children.Add(lista);
+
+            var dialogo = new Window
+            {
+                Title = "Unir con otra persona",
+                Owner = this,
+                Width = 560,
+                Height = 440,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Background = Background,
+                Content = panel,
+            };
+
+            aceptar.Click += (_, _) => dialogo.DialogResult = lista.SelectedItem != null;
+            lista.MouseDoubleClick += (_, _) => dialogo.DialogResult = lista.SelectedItem != null;
+
+            if (dialogo.ShowDialog() == true && lista.SelectedItem is CandidatoUnion elegido)
+            {
+                Unir(item, elegido);
+            }
         }
 
         private void BtnResolverConflicto_Click(object sender, RoutedEventArgs e)
@@ -272,9 +534,26 @@ namespace SCCosmos
                     DatabaseHelper.ActualizarPersonaDesdeVisitas(ventana.PersonaActualizada);
                     DatabaseHelper.MarcarOrigenPersona(ventana.PersonaActualizada.Id, "S21");
                     MarcarDecidida(item, ventana.PersonaActualizada.Id);
+                    _creadas.Add((ventana.PersonaActualizada.Id, ventana.EsUnaFusion()));
+
+                    // Unida a una ficha que ya existía: esa se ha borrado y ahora es esta.
+                    if (ventana.IdFusionado > 0)
+                    {
+                        _personasExistentes.RemoveAll(p => p.Id == ventana.IdFusionado);
+                        _bajas.RemoveAll(b => b.PersonaDB?.Id == ventana.IdFusionado);
+
+                        foreach (var otro in _conflictos.Concat(_iguales).Where(o => o.IdFicha == ventana.IdFusionado).ToList())
+                        {
+                            otro.PersonaDB = ventana.PersonaActualizada;
+                            AsignarFicha(otro, ventana.PersonaActualizada.Id);
+                        }
+                    }
+
                     _nuevos.Remove(item);
+                    item.PersonaDB = ventana.PersonaActualizada;
                     item.Descripcion = "Añadido correctamente.";
                     _iguales.Add(item);
+                    BuscarSugerencias();
                     ActualizarListasUI();
                 }
                 else DatabaseHelper.EliminarPersona(nuevoId); // Rollback si cancela
@@ -328,11 +607,20 @@ namespace SCCosmos
             var fichasSinTocar = new HashSet<string>(_fichasDecididas, StringComparer.OrdinalIgnoreCase);
             foreach (var conflicto in _conflictos)
             {
-                fichasSinTocar.Add((conflicto.PersonaFakeJSON?.Nombre ?? "").Trim());
+                foreach (string nombre in conflicto.NombresTarjetas) fichasSinTocar.Add(nombre);
+            }
+
+            // Las tarjetas de cada persona nueva sin revisar (unidas o con el nombre escrito de otra
+            // forma), a una sola ficha: la de su primera tarjeta.
+            var tarjetaPrincipal = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var nuevo in _nuevos)
+            {
+                string principal = nuevo.NombresTarjetas.FirstOrDefault();
+                foreach (string nombre in nuevo.NombresTarjetas) tarjetaPrincipal[nombre] = principal;
             }
 
             // AHORA USA EL CLONADOR MASIVO PARA GUARDAR EL JSON
-            DatabaseHelper.GuardarVersionHistoricaJSON(_congreCodigo, _mesReferencia, _listaJson, _fichaPorTarjeta, fichasSinTocar);
+            DatabaseHelper.GuardarVersionHistoricaJSON(_congreCodigo, _mesReferencia, _listaJson, _fichaPorTarjeta, fichasSinTocar, tarjetaPrincipal);
 
             // GUARDA LOS TERRITORIOS SI EXISTEN
             if (_listaTerritorios != null) DatabaseHelper.GuardarTerritoriosImportados(_congreCodigo, _listaTerritorios);
@@ -345,8 +633,62 @@ namespace SCCosmos
 
         private void BtnCancelar_Click(object sender, RoutedEventArgs e)
         {
+            if (!DeshacerCreadas()) return;
+
             this.DialogResult = false;
             this.Close();
+        }
+
+        // Cerrar con la X sin finalizar también es cancelar.
+        protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+        {
+            base.OnClosing(e);
+
+            if (!e.Cancel && DialogResult != true && !DeshacerCreadas())
+            {
+                e.Cancel = true;
+            }
+        }
+
+        /// <summary>
+        /// Al cancelar, se borran las fichas creadas en esta importación (y lo que tengan), tras
+        /// preguntar. Las que se unieron a una ficha que ya existía se conservan: son esa ficha.
+        /// False si el usuario prefiere no cancelar.
+        /// </summary>
+        private bool DeshacerCreadas()
+        {
+            if (_cancelada) return true;
+
+            var borrar = _creadas.Where(c => !c.Conservar).Select(c => c.Id).Distinct().ToList();
+            int conservar = _creadas.Count(c => c.Conservar);
+
+            if (borrar.Count > 0)
+            {
+                string texto = borrar.Count == 1
+                    ? "Se borrará la persona que has añadido en esta importación."
+                    : $"Se borrarán las {borrar.Count} personas que has añadido en esta importación.";
+
+                if (conservar > 0)
+                {
+                    texto += conservar == 1
+                        ? "\n\nLa que uniste a una ficha que ya existía se conserva (ahora es esa ficha)."
+                        : $"\n\nLas {conservar} que uniste a fichas que ya existían se conservan (ahora son esas fichas).";
+                }
+
+                if (MessageBox.Show(texto + "\n\n¿Cancelar la importación?", "Cancelar importación", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+                {
+                    return false;
+                }
+
+                foreach (int id in borrar)
+                {
+                    DatabaseHelper.EliminarPersona(id);
+                }
+            }
+
+            _creadas.Clear();
+            _cancelada = true;
+            return true;
         }
 
         private string FormatearFechaS21(string fecha)
@@ -390,6 +732,59 @@ namespace SCCosmos
             public Persona PersonaFakeJSON { get; set; }
             public string NombreVisual { get; set; }
             public string Descripcion { get; set; }
+
+            // Las tarjetas de esta persona (una por año de servicio, a veces con el nombre escrito
+            // de otra forma), de la más reciente a la más antigua.
+            public List<PersonaJson> Tarjetas { get; } = new List<PersonaJson>();
+
+            // La que puede ser la misma persona (se pregunta con «Unir»).
+            public CandidatoUnion Sugerencia { get; set; }
+
+            public IEnumerable<string> NombresTarjetas => Tarjetas
+                .Select(t => (t?.Nombre ?? "").Trim())
+                .Where(n => n.Length > 0)
+                .Distinct(StringComparer.OrdinalIgnoreCase);
+
+            public int IdFicha => PersonaDB?.Id ?? 0;
+
+            public Visibility VerUnir => Sugerencia != null ? Visibility.Visible : Visibility.Collapsed;
+
+            // Lo que se ve en la columna de detalles: las tarjetas (si hay varias), el estado y la pregunta.
+            public string Detalle
+            {
+                get
+                {
+                    var partes = new List<string>();
+                    var nombres = NombresTarjetas.ToList();
+
+                    if (Tarjetas.Count > 1)
+                    {
+                        partes.Add(nombres.Count > 1
+                            ? $"{Tarjetas.Count} tarjetas: " + string.Join(" y ", Tarjetas.Select(t => $"«{(t.Nombre ?? "").Trim()}» ({t.AnioServicio})"))
+                            : $"{Tarjetas.Count} tarjetas ({string.Join(" y ", Tarjetas.Select(t => t.AnioServicio))})");
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(Descripcion)) partes.Add(Descripcion);
+                    if (Sugerencia != null) partes.Add($"¿Es la misma persona que «{Sugerencia.Nombre}»?");
+
+                    return string.Join("\n", partes);
+                }
+            }
+        }
+
+        /// <summary>Con quién se puede unir una persona nueva: otra fila de la ventana o una ficha.</summary>
+        public class CandidatoUnion
+        {
+            public SyncItem Item { get; set; }
+            public Persona Ficha { get; set; }
+            public string Texto { get; set; }
+
+            // 3: el mismo nombre escrito de otra forma; 2: una letra distinta; 1: alguna palabra en común.
+            public int Parecido { get; set; }
+
+            public string Nombre => Item?.NombreVisual ?? Ficha?.NombreComun ?? Ficha?.Nombre ?? "";
+
+            public override string ToString() => Texto;
         }
     }
 }
