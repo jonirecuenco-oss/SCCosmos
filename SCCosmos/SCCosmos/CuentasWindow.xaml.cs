@@ -24,11 +24,18 @@ namespace SCCosmos
         private readonly IReadOnlyList<string> _rutas;
         private List<FilaCuentas> _filas = new();
 
-        public CuentasWindow(string congreCodigo, string congreNombre, IReadOnlyList<string> rutas)
+        public CuentasWindow(string congreCodigo, string congreNombre, IReadOnlyList<string> rutas, string? paso = null)
         {
             InitializeComponent();
             _congreCodigo = congreCodigo;
             _rutas = rutas;
+
+            // Como último paso de «Insertar actividad» (Calendario), con su número.
+            if (paso is not null)
+            {
+                TxtTitulo.Text = $"{paso} · Cuentas de la congregación (S-30 y S-26)";
+            }
+
             TxtSubtitulo.Text = rutas.Count == 1
                 ? $"{congreNombre} · {System.IO.Path.GetFileName(rutas[0])}"
                 : $"{congreNombre} · {rutas.Count} archivos";

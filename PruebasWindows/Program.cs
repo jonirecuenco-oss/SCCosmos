@@ -1068,6 +1068,40 @@ internal static class Programa
             Ver("Cuentas en PDF: cada página por separado (una S-30 y una S-26 en el mismo archivo)",
                 string.Join(" | ", lectura.Informes.Select(Informe).Concat(lectura.Conciliaciones.Select(Conciliacion))) + " | aviso " + (lectura.Aviso ?? "ninguno"),
                 "2025-05 (1234) recibido 500.00 · mant. — · obra 40.00 · resol. 250.00 · saldo 1200.00 | 2025-05 cuadra: el punto 9 coincide con el total de fondos | aviso ninguno");
+
+            // Todas las cuentas de varios meses en un archivo (como el de Cabeza del Buey): de cada
+            // mes, la hoja de cuentas, su conciliación, la S-30, su anuncio y el TO-62.
+            string juntas = Path.Combine(carpeta, "Cuentas Congregacion.pdf");
+            using (var documento = new iText.Kernel.Pdf.PdfDocument(new iText.Kernel.Pdf.PdfWriter(juntas)))
+            {
+                var letra = iText.Kernel.Font.PdfFontFactory.CreateFont(iText.IO.Font.Constants.StandardFonts.HELVETICA);
+                void Pagina(params string[] lineas)
+                {
+                    var lienzo = new iText.Kernel.Pdf.Canvas.PdfCanvas(documento.AddNewPage(iText.Kernel.Geom.PageSize.A4));
+                    float y = 800;
+                    foreach (string linea in lineas)
+                    {
+                        lienzo.BeginText().SetFontAndSize(letra, 10).MoveText(40, y).ShowText(linea).EndText();
+                        y -= 18;
+                    }
+                }
+                foreach (var (mes, siguiente, recibido, obra, saldo) in new[] { ("mayo", "junio", "850,00", "340,00", "3082,68"), ("junio", "julio", "670,00", "40,00", "3176,52") })
+                {
+                    Pagina("HOJA DE CUENTAS (S-26)", "Resolucion mensual (200,00) G", $"Ejemplo (1234) {mes} de 2026", "Donaciones 120,00");
+                    Pagina("HOJA DE CUENTAS (S-26)", "CONCILIACION DE LA CUENTA PRINCIPAL RESUMEN DE LA HOJA DE CUENTAS", $"Fecha en la que se hizo 5 de {siguiente} de 2026",
+                        $"PARA EL MES QUE TERMINA EL: 31 DE {mes.ToUpperInvariant()} DE 2026", $"TOTAL DE FONDOS AL FINAL DEL MES {saldo}", $"a la linea 4 las lineas 6 a 8): {saldo}");
+                    Pagina("REGISTRO DE TRASPASO DE FONDOS (TO-62)", $"5 de {siguiente} de 2026 181846", "Obra mundial 340,00");
+                    Pagina("INFORME MENSUAL DE LAS CUENTAS DE LA CONGREGACION (S-30)", $"Ejemplo (1234) {mes} de 2026", $"Total recibido para la congregacion {recibido}",
+                        "DESEMBOLSOS", "Resolucion de donaciones mensuales 200,00", "Movistar 16,96", $"Obra mundial {obra}",
+                        $"FONDOS DE LA CONGREGACION DISPONIBLES AL FINAL DEL MES {saldo}");
+                    Pagina("ANUNCIO MENSUAL DE LAS CUENTAS DE LA CONGREGACION (S-30)", $"Una copia del Informe mensual de las cuentas de la congregacion de {mes} de 2026 se colocara en");
+                }
+            }
+            var deJuntas = ConvertidorCuentas.Leer(juntas);
+            Ver("Cuentas en PDF: un archivo con varios meses (hoja de cuentas, conciliación, S-30, anuncio y TO-62 de cada uno)",
+                string.Join(" | ", deJuntas.Informes.Select(Informe).Concat(deJuntas.Conciliaciones.Select(Conciliacion))) + " | aviso " + (deJuntas.Aviso ?? "ninguno"),
+                "2026-05 (1234) recibido 850.00 · mant. — · obra 340.00 · resol. 200.00 · saldo 3082.68 | 2026-06 (1234) recibido 670.00 · mant. — · obra 40.00 · resol. 200.00 · saldo 3176.52"
+                + " | 2026-05 cuadra: el punto 9 coincide con el total de fondos | 2026-06 cuadra: el punto 9 coincide con el total de fondos | aviso ninguno");
         }
         finally { try { Directory.Delete(carpeta, true); } catch (IOException) { } }
 

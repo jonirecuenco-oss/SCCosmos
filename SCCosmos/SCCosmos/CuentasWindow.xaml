@@ -35,7 +35,7 @@
         </Grid.RowDefinitions>
 
         <StackPanel Grid.Row="0">
-            <TextBlock Text="Cuentas de la congregación (S-30 y S-26)" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+            <TextBlock x:Name="TxtTitulo" Text="Cuentas de la congregación (S-30 y S-26)" FontSize="24" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
             <TextBlock x:Name="TxtSubtitulo" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,4,0,0" TextWrapping="Wrap"/>
         </StackPanel>
 

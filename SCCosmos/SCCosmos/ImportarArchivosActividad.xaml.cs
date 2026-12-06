@@ -16,6 +16,7 @@ namespace SCCosmos
         private string _rutaJsonConvertido;
         private string _rutaContactos;
         private List<string> _rutasS88 = new();
+        private List<string> _rutasCuentas = new();
         private readonly string _mesReferencia;
 
         public ImportarArchivosActividad(string congreCodigo, string congreNombre, bool yaImportado, string mesReferencia = null)
@@ -36,6 +37,130 @@ namespace SCCosmos
 
             BuscarContactosSubidos();
             BuscarS88Subida();
+            BuscarCuentasSubidas();
+        }
+
+        // Las S-30 y S-26 que subieron los ancianos para esta visita, si las hay (un archivo puede
+        // traer las dos y varios meses).
+        private void BuscarCuentasSubidas()
+        {
+            try
+            {
+                string carpeta = System.IO.Path.Combine(
+                    ProgramaWebPc.CarpetaArchivos(_congreCodigo, _mesReferencia),
+                    SCCosmos.Sincro.ArchivosProgramaWeb.Carpeta("cuentas") ?? "Cuentas de la congregación");
+
+                if (!System.IO.Directory.Exists(carpeta))
+                {
+                    return;
+                }
+
+                var archivos = new System.IO.DirectoryInfo(carpeta).GetFiles()
+                    .OrderByDescending(f => f.LastWriteTimeUtc)
+                    .ToList();
+                var pdfs = archivos
+                    .Where(f => f.Extension.Equals(".pdf", StringComparison.OrdinalIgnoreCase))
+                    .Select(f => f.FullName)
+                    .ToList();
+
+                if (pdfs.Count > 0)
+                {
+                    ElegirCuentas(pdfs, true);
+                }
+                else if (archivos.Count > 0)
+                {
+                    TxtCuentas.Text = $"Los ancianos subieron «{archivos[0].Name}», que no se puede leer: la S-30 y la S-26 tienen que estar en PDF.";
+                }
+            }
+            catch (Exception)
+            {
+                // Sin la carpeta de los ancianos se eligen a mano.
+            }
+        }
+
+        private void BtnCuentas_Click(object sender, RoutedEventArgs e)
+        {
+            OpenFileDialog ofd = new OpenFileDialog
+            {
+                Filter = CuentasWindow.FiltroArchivos,
+                Title = "Seleccionar las S-30 y S-26 (una o varias)",
+                Multiselect = true
+            };
+
+            if (ofd.ShowDialog() == true)
+            {
+                ElegirCuentas(ofd.FileNames, false);
+            }
+        }
+
+        // Se leen ya, para decir cuántos meses traen (o por qué no se pueden leer): se quedan los
+        // archivos con cuentas.
+        private void ElegirCuentas(IReadOnlyList<string> rutas, bool deLosAncianos)
+        {
+            var validas = new List<string>();
+            var conS30 = new HashSet<string>(StringComparer.Ordinal);
+            var conS26 = new HashSet<string>(StringComparer.Ordinal);
+            var sinCuentas = new List<string>();
+            string motivo = "";
+
+            foreach (string ruta in rutas)
+            {
+                string nombre = System.IO.Path.GetFileName(ruta);
+
+                try
+                {
+                    var lectura = SCCosmos.Sincro.ConvertidorCuentas.Leer(ruta);
+
+                    if (lectura.Aviso is not null)
+                    {
+                        sinCuentas.Add(nombre);
+                        motivo = lectura.Aviso;
+                        continue;
+                    }
+
+                    validas.Add(ruta);
+                    conS30.UnionWith(lectura.Informes.Select(i => i.Mes));
+                    conS26.UnionWith(lectura.Conciliaciones.Select(c => c.Mes));
+                }
+                catch (Exception ex)
+                {
+                    sinCuentas.Add(nombre);
+                    motivo = ex.Message;
+                }
+            }
+
+            _rutasCuentas = validas;
+
+            if (validas.Count == 0)
+            {
+                TxtCuentas.Text = sinCuentas.Count == 1
+                    ? $"{sinCuentas[0]}: {motivo}"
+                    : $"Ninguno trae cuentas ({string.Join(", ", sinCuentas)}): tienen que ser la S-30 o la S-26 en PDF con su texto.";
+                TxtCuentas.Foreground = (System.Windows.Media.Brush)FindResource("TextFillColorTertiaryBrush");
+                TxtCuentas.FontStyle = FontStyles.Italic;
+                return;
+            }
+
+            int meses = conS30.Union(conS26).Count();
+            string Meses(int n) => n == 1 ? "1 mes" : $"{n} meses";
+
+            TxtCuentas.Text = (validas.Count == 1 ? System.IO.Path.GetFileName(validas[0]) : $"{validas.Count} archivos")
+                + (deLosAncianos ? (validas.Count == 1 ? " (lo subieron los ancianos)" : " (los subieron los ancianos)") : "")
+                + $" · {Meses(meses)}: S-30 de {Meses(conS30.Count)} y S-26 de {Meses(conS26.Count)}"
+                + (sinCuentas.Count > 0 ? $" · sin cuentas: {string.Join(", ", sinCuentas)}" : "");
+            TxtCuentas.Foreground = System.Windows.Media.Brushes.LightGreen;
+            TxtCuentas.FontStyle = FontStyles.Normal;
+        }
+
+        // El último paso: las cuentas (qué meses cambian).
+        private bool AbrirCuentas(string? paso)
+        {
+            var ventana = new CuentasWindow(_congreCodigo, _congreNombre, _rutasCuentas, paso)
+            {
+                Owner = Window.GetWindow(this)
+            };
+
+            return ventana.ShowDialog() == true;
         }
 
         // La lista de contactos que subieron los ancianos para esta visita, si la hay.
@@ -480,15 +605,20 @@ namespace SCCosmos
         {
             if (string.IsNullOrEmpty(_rutaS21))
             {
-                // Solo los datos de contacto o la S-88: no es una importación de actividad
-                // (la semana no se marca como importada).
-                if (!string.IsNullOrEmpty(_rutaContactos) || _rutasS88.Count > 0)
+                // Solo los datos de contacto, la S-88 o las cuentas: no es una importación de
+                // actividad (la semana no se marca como importada).
+                if (!string.IsNullOrEmpty(_rutaContactos) || _rutasS88.Count > 0 || _rutasCuentas.Count > 0)
                 {
                     bool guardado = !string.IsNullOrEmpty(_rutaContactos) && AbrirContactos(false);
 
                     if (_rutasS88.Count > 0)
                     {
                         guardado = AbrirAsistencia(null) || guardado;
+                    }
+
+                    if (_rutasCuentas.Count > 0)
+                    {
+                        guardado = AbrirCuentas(null) || guardado;
                     }
 
                     if (guardado)
@@ -500,7 +630,7 @@ namespace SCCosmos
                     return;
                 }
 
-                MessageBox.Show("Debes seleccionar al menos el archivo S-21 (o solo la lista de contactos o la S-88) para continuar.", "Archivo faltante", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show("Debes seleccionar al menos el archivo S-21 (o solo la lista de contactos, la S-88 o las cuentas) para continuar.", "Archivo faltante", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
@@ -528,14 +658,25 @@ namespace SCCosmos
 
                     if (syncDashboard.ShowDialog() == true)
                     {
+                        // Tras las personas (paso 1), cada uno de los demás con su número.
+                        int paso = 1;
+
                         if (!string.IsNullOrEmpty(_rutaContactos))
                         {
+                            paso++;
                             AbrirContactos(true);
                         }
 
                         if (_rutasS88.Count > 0)
                         {
-                            AbrirAsistencia(string.IsNullOrEmpty(_rutaContactos) ? "Paso 2" : "Paso 3");
+                            paso++;
+                            AbrirAsistencia($"Paso {paso}");
+                        }
+
+                        if (_rutasCuentas.Count > 0)
+                        {
+                            paso++;
+                            AbrirCuentas($"Paso {paso}");
                         }
 
                         this.DialogResult = true;

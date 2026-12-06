@@ -183,6 +183,37 @@
                     </StackPanel>
                 </Border>
 
+                <!-- ================================================ -->
+                <!-- 5 · CUENTAS DE LA CONGREGACIÓN (S-30 Y S-26)     -->
+                <!-- ================================================ -->
+                <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="10" Padding="16" Margin="0,14,0,0">
+                    <StackPanel>
+
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                            <Border Background="#1E5A5A" CornerRadius="10" Width="22" Height="22" VerticalAlignment="Center" Margin="0,0,9,0">
+                                <TextBlock Text="5" Foreground="{DynamicResource TextFillColorPrimaryBrush}" FontSize="12" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <TextBlock Text="CUENTAS (S-30 y S-26)" FontWeight="SemiBold" FontSize="15" Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center"/>
+                            <TextBlock Text="· opcional" Foreground="#7E8794" FontSize="13" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                        </StackPanel>
+
+                        <TextBlock Text="Una o varias S-30 y S-26 en PDF, también juntas en un solo archivo con varios meses. Al final verás qué meses cambian antes de guardar. También se pueden subir en Visitas › Contabilidad."
+                                   Foreground="#7E8794" FontSize="12" Margin="31,0,0,12" TextWrapping="Wrap"/>
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="S-30 y S-26" Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12.5"/>
+                                <TextBlock x:Name="TxtCuentas" Text="Opcional. Ningún archivo seleccionado." Foreground="{DynamicResource TextFillColorTertiaryBrush}" Margin="0,3,0,0" FontStyle="Italic" FontSize="12.5" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <ui:Button Grid.Column="1" Content="Examinar" Icon="{ui:SymbolIcon MoneyHand24}" Cursor="Hand" VerticalAlignment="Center" Click="BtnCuentas_Click"/>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
             </StackPanel>
         </ScrollViewer>
 
