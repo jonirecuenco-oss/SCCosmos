@@ -128,9 +128,10 @@ public static partial class ConvertidorContactos
                 {
                     var puntos = new List<Vector>();
 
-                    foreach (IShape forma in parte.GetSegments())
+                    // Con su espacio de nombres: en el móvil, MAUI tiene otros IShape y Point.
+                    foreach (iText.Kernel.Geom.IShape forma in parte.GetSegments())
                     {
-                        foreach (Point punto in forma.GetBasePoints())
+                        foreach (iText.Kernel.Geom.Point punto in forma.GetBasePoints())
                         {
                             puntos.Add(new Vector((float)punto.GetX(), (float)punto.GetY(), 1).Cross(ctm));
                         }

@@ -65,6 +65,10 @@ namespace SCCosmos
                 _servidor.Estado = EstadoJson;
                 _servidor.Lugares = SugerenciasAsync;
                 _servidor.Lugar = LugarGoogleAsync;
+                // La contraseña de cada enlace y lo que llevan rellenado (para los cambios por dato).
+                _servidor.Contrasena = ContrasenaDeCodigo;
+                _servidor.Borrador = codigo =>
+                    DatabaseHelper.BuscarVisitaProgramaWeb(codigo) is { } visita ? Recibido(visita.Congregacion, visita.Mes)?.Json : null;
                 // Los demás PC del usuario descargan los archivos con la clave de sincronización.
                 _servidor.ClaveDescarga = () => SincronizacionRed.Config?.Clave;
                 _servidor.Iniciar();
@@ -80,6 +84,12 @@ namespace SCCosmos
                         {
                             AnotarArchivos(visita.Substring(0, separador), visita.Substring(separador + 1));
                         }
+                    }
+
+                    // Los enlaces de antes de la contraseña tienen ya la suya (se ve al copiarlos).
+                    foreach (var (congregacion, mes, _) in EnlacesActivos())
+                    {
+                        Contrasena(congregacion, mes);
                     }
                 });
             }
@@ -861,7 +871,37 @@ namespace SCCosmos
                 DatabaseHelper.GuardarConfiguracion(clave, codigo);
             }
 
+            // Con el enlace, su contraseña.
+            Contrasena(congregacion, mes);
+
             return ProgramaWeb.Enlace(DireccionPublica(), codigo);
+        }
+
+
+        /// <summary>La contraseña del enlace de esa visita (se crea si aún no tiene).</summary>
+        public static string Contrasena(string congregacion, string mes) =>
+            ProgramaWebCambios.Contrasena(
+                congregacion,
+                mes,
+                clave => DatabaseHelper.ObtenerConfiguracion(clave, ""),
+                (clave, valor) => DatabaseHelper.GuardarConfiguracion(clave, valor));
+
+
+        // La contraseña del enlace con ese código (null si no es de ninguna visita o ha caducado).
+        private static string ContrasenaDeCodigo(string codigo) =>
+            DatabaseHelper.BuscarVisitaProgramaWeb(codigo) is { } visita && !Caducado(visita.Congregacion, visita.Mes)
+                ? Contrasena(visita.Congregacion, visita.Mes)
+                : null;
+
+
+        /// <summary>La contraseña del enlace de la visita de una semana del calendario (null si no se encuentra la congregación).</summary>
+        public static string ContrasenaDeSemana(string nombreCongregacion, DateTime fechaMartes)
+        {
+            string codigo = DatabaseHelper.ObtenerCodigoCongregacion(nombreCongregacion);
+
+            return string.IsNullOrWhiteSpace(codigo)
+                ? null
+                : Contrasena(codigo, fechaMartes.ToString("yyyy-MM"));
         }
 
 
@@ -876,11 +916,13 @@ namespace SCCosmos
         }
 
 
-        /// <summary>Copia el enlace y solo avisa de eso.</summary>
-        public static void CopiarEnlace(string enlace)
+        /// <summary>Copia el enlace (con su contraseña, debajo) y solo avisa de eso.</summary>
+        public static void CopiarEnlace(string enlace, string contrasena = null)
         {
-            System.Windows.Clipboard.SetText(enlace);
-            System.Windows.MessageBox.Show("Enlace copiado en el portapapeles");
+            System.Windows.Clipboard.SetText(ProgramaWebCambios.EnlaceTexto(enlace, contrasena));
+            System.Windows.MessageBox.Show(ProgramaWebCambios.ContrasenaValida(contrasena)
+                ? "Enlace y contraseña copiados en el portapapeles"
+                : "Enlace copiado en el portapapeles");
         }
 
 

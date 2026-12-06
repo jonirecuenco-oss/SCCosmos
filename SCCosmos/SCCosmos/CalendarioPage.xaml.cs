@@ -1923,7 +1923,7 @@ namespace SCCosmos
                     return;
                 }
 
-                ProgramaWebPc.CopiarEnlace(enlace);
+                ProgramaWebPc.CopiarEnlace(enlace, ProgramaWebPc.ContrasenaDeSemana(semana.Congregacion, semana.FechaMartes));
 
                 // Si se acaba de crear, su botón pasa a verde.
                 if (!semana.EnlaceGenerado)
@@ -2163,10 +2163,12 @@ namespace SCCosmos
             // El enlace del formulario de los ancianos: se crea (o se reutiliza)
             // al enviar la documentación y va donde la plantilla tenga $_ENLACEDOCU.
             string enlaceAncianos = "";
+            string contrasenaAncianos = "";
 
             try
             {
                 enlaceAncianos = ProgramaWebPc.EnlaceDeSemana(semanaSeleccionada.Congregacion, semanaSeleccionada.FechaMartes) ?? "";
+                contrasenaAncianos = ProgramaWebPc.ContrasenaDeSemana(semanaSeleccionada.Congregacion, semanaSeleccionada.FechaMartes) ?? "";
             }
             catch (Exception ex)
             {
@@ -2183,12 +2185,13 @@ namespace SCCosmos
             string variableEnlace = SCCosmos.Sincro.ProgramaWeb.VariableEnlace;
 
             asuntoEmailDoc = asuntoEmailDoc.Replace(variableEnlace, enlaceAncianos);
+            // Con el enlace, debajo, su contraseña.
             mensajeHtmlDoc = mensajeHtmlDoc.Replace(
                 variableEnlace,
-                enlaceAncianos.Length > 0 ? SCCosmos.Sincro.ProgramaWeb.EnlaceHtml(enlaceAncianos) : "");
+                enlaceAncianos.Length > 0 ? SCCosmos.Sincro.ProgramaWebCambios.EnlaceHtml(enlaceAncianos, contrasenaAncianos) : "");
 
             // PASAMOS LOS DATOS A LA VENTANA
-            var popup = new ConfirmarEnvioWindow($"Doc: {semanaSeleccionada.Congregacion}", semanaSeleccionada.DocEnviada, archivosProcesados, asuntoEmailDoc, mensajeHtmlDoc, enlaceAncianos);
+            var popup = new ConfirmarEnvioWindow($"Doc: {semanaSeleccionada.Congregacion}", semanaSeleccionada.DocEnviada, archivosProcesados, asuntoEmailDoc, mensajeHtmlDoc, enlaceAncianos, contrasenaAncianos);
             popup.Owner = Window.GetWindow(this);
 
             bool? procederEnvio = popup.ShowDialog();

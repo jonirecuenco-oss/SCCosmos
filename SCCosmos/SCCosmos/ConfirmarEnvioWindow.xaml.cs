@@ -15,16 +15,26 @@ namespace SCCosmos
         public string AsuntoFinal { get; private set; }
         public string CuerpoFinal { get; private set; }
 
-        public ConfirmarEnvioWindow(string titulo, bool yaEnviado, List<ArchivoDocumento> archivos, string asunto = "", string cuerpoHTML = "", string enlace = "")
+        // La contraseña del formulario de los ancianos (se copia con el enlace).
+        private readonly string _contrasena;
+
+        public ConfirmarEnvioWindow(string titulo, bool yaEnviado, List<ArchivoDocumento> archivos, string asunto = "", string cuerpoHTML = "", string enlace = "", string contrasena = "")
         {
             InitializeComponent();
             TxtTitulo.Text = titulo;
+            _contrasena = contrasena;
 
             // El enlace del formulario de los ancianos, para copiarlo (documentación de una visita).
             if (!string.IsNullOrEmpty(enlace))
             {
                 TxtEnlace.Text = enlace;
                 PanelEnlace.Visibility = Visibility.Visible;
+
+                if (SCCosmos.Sincro.ProgramaWebCambios.ContrasenaValida(contrasena))
+                {
+                    TxtContrasena.Text = "Contraseña: " + contrasena;
+                    TxtContrasena.Visibility = Visibility.Visible;
+                }
             }
 
             // Marcamos la casilla automáticamente si la BD dice que ya se envió
@@ -58,7 +68,7 @@ namespace SCCosmos
 
         private void BtnCopiarEnlace_Click(object sender, RoutedEventArgs e)
         {
-            ProgramaWebPc.CopiarEnlace(TxtEnlace.Text);
+            ProgramaWebPc.CopiarEnlace(TxtEnlace.Text, _contrasena);
         }
 
         private void ChkEnviado_Click(object sender, RoutedEventArgs e)

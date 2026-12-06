@@ -56,6 +56,7 @@ internal static class Programa
             RequisitoDeHoras();
             AjustesDeAvisos();
             ProgramaWebRecibido();
+            FormularioEntreVarios();
             DireccionesGoogle();
             TarjetaS21CasillasDeTexto();
             TarjetaS21DosAnios();
@@ -1809,6 +1810,112 @@ internal static class Programa
         }
 
         try { System.IO.Directory.Delete(carpetaPrueba, true); } catch { }
+    }
+
+    // El formulario con contraseña y entre varios (datos inventados): sin ella no se ve ni se guarda
+    // nada; con ella, cada página manda solo lo cambiado y las demás lo reciben en cuanto llega.
+    private static void FormularioEntreVarios()
+    {
+        Ver("Cambios por dato: una comida que no estaba se crea; un elemento por su «_id» se cambia, se quita o no se repite; «version» no se toca",
+            string.Concat(new[]
+            {
+                "{\"version\":1,\"pastoreo\":[{\"_id\":\"a1\",\"nombre\":\"Uno\"},{\"_id\":\"a2\",\"nombre\":\"Dos\"}]}"
+            }.Select(json =>
+            {
+                var datos = (System.Text.Json.Nodes.JsonObject)System.Text.Json.Nodes.JsonNode.Parse(json)!;
+                var cambios = (System.Text.Json.Nodes.JsonArray)System.Text.Json.Nodes.JsonNode.Parse(
+                    "[{\"poner\":[\"comidas\",{\"k\":\"dia\",\"v\":\"Viernes\"},\"familia\"],\"valor\":\"Familia Ficticia\"}," +
+                    "{\"poner\":[\"pastoreo\",{\"k\":\"_id\",\"v\":\"a1\"},\"hora\"],\"valor\":\"18:00\"}," +
+                    "{\"quitar\":[\"pastoreo\"],\"k\":\"_id\",\"v\":\"a2\"}," +
+                    "{\"anadir\":[\"pastoreo\"],\"valor\":{\"_id\":\"a1\",\"nombre\":\"Uno bis\",\"hora\":\"19:00\"}}," +
+                    "{\"poner\":[\"pastoreo\",{\"k\":\"_id\",\"v\":\"zz\"},\"hora\"],\"valor\":\"10:00\"}," +
+                    "{\"poner\":[\"version\"],\"valor\":7}]")!;
+                int aplicados = ProgramaWebCambios.Aplicar(datos, cambios);
+                return $"{aplicados} {datos.ToJsonString()}";
+            })),
+            "4 {\"version\":1,\"pastoreo\":[{\"_id\":\"a1\",\"nombre\":\"Uno bis\",\"hora\":\"19:00\"}],\"comidas\":[{\"dia\":\"Viernes\",\"familia\":\"Familia Ficticia\"}]}");
+        Ver("Contraseña: seis cifras; se acepta con espacios; la marca depende del código y de la contraseña",
+            $"{ProgramaWebCambios.ContrasenaValida(ProgramaWebCambios.NuevaContrasena())} {ProgramaWebCambios.ContrasenaCorrecta("123 456", "123456")} {ProgramaWebCambios.ContrasenaCorrecta("123457", "123456")} "
+            + $"{ProgramaWebCambios.MarcaAcceso("codigo-a", "123456") == ProgramaWebCambios.MarcaAcceso("codigo-a", "123456")} {ProgramaWebCambios.MarcaAcceso("codigo-a", "123456") == ProgramaWebCambios.MarcaAcceso("codigo-b", "123456")}",
+            "True True False True False");
+
+        string codigo = ProgramaWeb.NuevoCodigo();
+        string carpeta = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "sccosmos_varios_" + Guid.NewGuid().ToString("N"));
+        var envios = new List<string>();
+        using var servidor = new ServidorProgramaWeb(
+            47398,
+            c => c == codigo ? "{\"codigo\":\"x\"}" : null,
+            (c, json) => { lock (envios) envios.Add(json); return true; },
+            "<html><script>window.VISITA = /*VISITA*/null; window.BORRADOR = /*BORRADOR*/null;</script></html>",
+            c => c == codigo ? carpeta : null)
+        {
+            Contrasena = c => c == codigo ? "123456" : null,
+            Borrador = c => c == codigo ? "{\"version\":1,\"comidas\":[{\"dia\":\"Jueves\",\"familia\":\"Familia Inventada\"}],\"pastoreo\":[{\"nombre\":\"Ana Ficticia\"}]}" : null
+        };
+        servidor.Iniciar();
+        using var http = new System.Net.Http.HttpClient { BaseAddress = new Uri("http://127.0.0.1:47398"), Timeout = TimeSpan.FromSeconds(30) };
+        string raiz = "/programa/" + codigo;
+        System.Net.Http.StringContent Json(string texto) => new(texto, System.Text.Encoding.UTF8, "application/json");
+
+        string sinMarca = http.GetStringAsync(raiz).Result;
+        Ver("Contraseña: sin ella, la página solo la pide (nada de la visita) y no se lee ni se guarda nada",
+            $"{sinMarca.Contains("{\"bloqueado\":true}")} {sinMarca.Contains("\"codigo\":\"x\"")} "
+            + $"{(int)http.GetAsync(raiz + "/cambios?v=&c=a").Result.StatusCode} {(int)http.PostAsync(raiz + "/cambios", Json("{\"cambios\":[]}")).Result.StatusCode} "
+            + $"{(int)http.GetAsync(raiz + "/archivos").Result.StatusCode} {(int)http.PostAsync(raiz, Json("{\"version\":1}")).Result.StatusCode}",
+            "True False 403 403 403 403");
+
+        var mala = http.PostAsync(raiz + "/entrar", Json("{\"contrasena\":\"111111\"}")).Result;
+        var buena = http.PostAsync(raiz + "/entrar", Json("{\"contrasena\":\"123 456\"}")).Result;
+        string cookie = buena.Headers.TryGetValues("Set-Cookie", out var valores) ? valores.First() : "";
+        Ver("Contraseña: mal, no; bien, deja la marca solo para este enlace (90 días, solo para el servidor)",
+            $"{(int)mala.StatusCode} {(int)buena.StatusCode} {cookie.Contains("Path=" + raiz + ";")} {cookie.Contains("HttpOnly")} {cookie.Contains("Max-Age=7776000")}",
+            "403 200 True True True");
+
+        using var conMarca = new System.Net.Http.HttpClient { BaseAddress = new Uri("http://127.0.0.1:47398"), Timeout = TimeSpan.FromSeconds(30) };
+        conMarca.DefaultRequestHeaders.Add("Cookie", cookie.Split(';')[0]);
+        string pagina = conMarca.GetStringAsync(raiz).Result;
+        var primera = System.Text.Json.Nodes.JsonNode.Parse(conMarca.GetStringAsync(raiz + "/cambios?v=&c=pagina-a").Result)!;
+        string version = primera["v"]!.GetValue<string>();
+        Ver("Con la contraseña: la página con la visita y lo guardado; lo de antes, con su «_id»",
+            $"{pagina.Contains("window.VISITA = {\"codigo\":\"x\"}")} {pagina.Contains("window.BORRADOR = {\"v\":")} {primera["datos"]!["pastoreo"]![0]!["_id"]!.GetValue<string>().Length}",
+            "True True 12");
+
+        // Una página espera; otra cambia un teléfono y añade un asunto: la primera lo recibe enseguida.
+        var reloj = System.Diagnostics.Stopwatch.StartNew();
+        var espera = conMarca.GetStringAsync(raiz + "/cambios?v=" + Uri.EscapeDataString(version) + "&c=pagina-a");
+        Thread.Sleep(400);
+        var cambio = conMarca.PostAsync(raiz + "/cambios", Json(
+            "{\"c\":\"pagina-b\",\"n\":\"Pedro Inventado\",\"cambios\":[" +
+            "{\"poner\":[\"comidas\",{\"k\":\"dia\",\"v\":\"Jueves\"},\"telefono\"],\"valor\":\"600000000\"}," +
+            "{\"anadir\":[\"asuntos\"],\"valor\":{\"_id\":\"x1\",\"texto\":\"Un asunto inventado\",\"propone\":\"\"}}]}")).Result;
+        var recibido = System.Text.Json.Nodes.JsonNode.Parse(espera.Result)!;
+        long tardo = reloj.ElapsedMilliseconds;
+        var comida = recibido["datos"]!["comidas"]![0]!;
+        string ultimoEnvio;
+        lock (envios) ultimoEnvio = envios.Last();
+        Ver("Entre varios: lo cambiado por otra página llega enseguida (sin perder lo que había), con quién está; se guarda como borrador",
+            $"{(int)cambio.StatusCode} {tardo < 5000} {recibido["v"]!.GetValue<string>() != version} {comida["familia"]} {comida["telefono"]} {recibido["datos"]!["asuntos"]![0]!["texto"]} "
+            + $"{recibido["presentes"]!.ToJsonString()} {ultimoEnvio.Contains("\"borrador\":true")} {ultimoEnvio.Contains("600000000")}",
+            "200 True True Familia Inventada 600000000 Un asunto inventado [{\"n\":\"Pedro Inventado\",\"d\":\"\"}] True True");
+
+        conMarca.PostAsync(raiz + "/presencia", Json("{\"c\":\"pagina-b\",\"n\":\"Pedro Inventado\",\"d\":\"c:Jueves|Comida del jueves\"}")).Wait();
+        string quien = System.Text.Json.Nodes.JsonNode.Parse(conMarca.GetStringAsync(raiz + "/cambios?v=&c=pagina-a").Result)!["presentes"]!.ToJsonString();
+        conMarca.PostAsync(raiz + "/presencia", Json("{\"c\":\"pagina-b\",\"salir\":true}")).Wait();
+        string sinNadie = System.Text.Json.Nodes.JsonNode.Parse(conMarca.GetStringAsync(raiz + "/cambios?v=&c=pagina-a").Result)!["presentes"]!.ToJsonString();
+        var enviar = conMarca.PostAsync(raiz + "/enviar", Json("{\"c\":\"pagina-a\",\"n\":\"Ana\"}")).Result;
+        lock (envios) ultimoEnvio = envios.Last();
+        Ver("Entre varios: por dónde va cada uno, quien se va deja de estar, y «Enviar» lo deja terminado (sin marca de borrador)",
+            $"{quien} {sinNadie} {(int)enviar.StatusCode} {ultimoEnvio.Contains("borrador")} {ultimoEnvio.Contains("Un asunto inventado")}",
+            "[{\"n\":\"Pedro Inventado\",\"d\":\"c:Jueves|Comida del jueves\"}] [] 200 False True");
+
+        for (int i = 0; i < 10; i++)
+        {
+            http.PostAsync(raiz + "/entrar", Json("{\"contrasena\":\"000000\"}")).Wait();
+        }
+        Ver("Contraseña: a los diez fallos, a esperar (aunque luego sea la buena)",
+            (int)http.PostAsync(raiz + "/entrar", Json("{\"contrasena\":\"123456\"}")).Result.StatusCode, 429);
+
+        try { System.IO.Directory.Delete(carpeta, true); } catch { }
     }
 
     // Ajustes de la página Avisos: sin nada guardado, lo de siempre; ida y vuelta; el día de quedar con el CCA.

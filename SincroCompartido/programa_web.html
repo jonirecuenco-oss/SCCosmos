@@ -111,6 +111,18 @@
   .aviso li { margin: 3px 0; }
   .aviso a { color: inherit; }
   .indice { display:none; }
+  /* Contraseña: lo primero, antes de ver nada de la visita. */
+  .acceso { max-width: 440px; margin: 48px auto; padding: 0 14px; }
+  .acceso .boton { width: 100%; margin-top: 16px; background: var(--acento); color:#fff; border:none; padding: 13px; font-size: 17px; font-weight: 600; }
+  .acceso .boton:disabled { opacity: .6; }
+  /* Quién más lo está rellenando ahora (el texto lo dice; el color solo acompaña). */
+  .presentes { background:#eef6ee; border:1px solid #b7dcbf; color:#1d4d2a; border-radius:10px; padding:8px 12px; font-size:14px; margin: 4px 0 8px; }
+  .otro-aqui { display:inline-block; font-size:13px; font-weight:400; color:#1d4d2a; background:#eef6ee; border:1px solid #b7dcbf; border-radius:8px; padding:1px 8px; margin: 2px 0 6px; }
+  summary .otro-aqui { margin: 0 0 0 8px; }
+  /* Un dato que acaba de cambiar otra persona: se marca un momento. */
+  input.cambiado, select.cambiado, textarea.cambiado { box-shadow: 0 0 0 3px #7cc48c; }
+  .tu-nombre { display:flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .tu-nombre input { flex: 1; min-width: 160px; }
 
   /* Tableta y PC: más ancho, en columnas y con todo desplegado. */
   @media (min-width: 760px) {
@@ -136,6 +148,19 @@
 </style>
 </head>
 <body>
+<!-- Contraseña: la página no enseña nada de la visita hasta escribirla (este dispositivo la recuerda). -->
+<div id="acceso" class="acceso oculto">
+  <section>
+    <h1>Programa de la visita</h1>
+    <p class="ayuda">Para abrirlo, escribid la contraseña que va con el enlace en el correo.</p>
+    <label for="acceso-nombre">Tu nombre (lo verán los demás que lo estén rellenando)</label>
+    <input id="acceso-nombre" type="text" autocomplete="name" placeholder="Nombre y apellido">
+    <label for="acceso-clave">Contraseña</label>
+    <input id="acceso-clave" type="text" inputmode="numeric" autocomplete="off" maxlength="9" placeholder="6 cifras">
+    <div class="error-campo" id="acceso-error" role="alert"></div>
+    <button type="button" class="boton" id="acceso-entrar">Entrar</button>
+  </section>
+</div>
 <main>
   <nav class="indice" aria-label="Apartados">
     <a href="#s-reuniones"><span class="num">1</span>Reuniones</a>
@@ -149,6 +174,12 @@
   <div class="contenido">
   <h1>Programa de la visita</h1>
   <p class="sub" id="cabecera"></p>
+  <div class="nota oculto" id="tu-nombre"><div class="tu-nombre">
+    <span>Escribe tu nombre para que los demás vean quién está rellenando:</span>
+    <input type="text" id="tu-nombre-texto" autocomplete="name" aria-label="Tu nombre">
+    <button type="button" class="secundario" id="tu-nombre-guardar">Aceptar</button>
+  </div></div>
+  <div class="presentes oculto" id="presentes" role="status"></div>
 
   <section id="s-reuniones">
     <h2><span class="num">1</span>Reuniones</h2>
@@ -209,9 +240,54 @@
 
 <script>
 window.VISITA = /*VISITA*/null;
+// Lo que llevan rellenado entre todos y su versión ({ v, datos }); null en la vista previa.
+window.BORRADOR = /*BORRADOR*/null;
 
 (function () {
   "use strict";
+
+  // Sin la contraseña, la página solo la pide (el servidor no ha mandado nada de la visita).
+  if (window.VISITA && window.VISITA.bloqueado) {
+    pedirContrasena();
+    return;
+  }
+
+  function pedirContrasena() {
+    document.querySelector("main").classList.add("oculto");
+    document.querySelector(".barra").classList.add("oculto");
+    const caja = document.getElementById("acceso");
+    const nombre = document.getElementById("acceso-nombre"), clave = document.getElementById("acceso-clave");
+    const error = document.getElementById("acceso-error"), boton = document.getElementById("acceso-entrar");
+    caja.classList.remove("oculto");
+    try { nombre.value = localStorage.getItem("programa_nombre") || ""; } catch (e) { }
+    (nombre.value ? clave : nombre).focus();
+
+    async function entrar() {
+      error.textContent = "";
+      const cifras = clave.value.replace(/\D/g, "");
+      if (!nombre.value.trim()) { error.textContent = "Escribe tu nombre."; nombre.focus(); return; }
+      if (cifras.length !== 6) { error.textContent = "La contraseña son 6 cifras."; clave.focus(); return; }
+      boton.disabled = true;
+      try {
+        const r = await fetch(location.pathname + "/entrar", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contrasena: cifras })
+        });
+        if (r.ok) {
+          try { localStorage.setItem("programa_nombre", nombre.value.trim()); } catch (e) { }
+          location.reload();
+          return;
+        }
+        error.textContent = r.status === 429 ? "Demasiados intentos. Esperad unos minutos y volved a probar."
+          : r.status === 404 ? "Este enlace no es válido o ha caducado."
+          : "La contraseña no es correcta.";
+      } catch (e) {
+        error.textContent = "No hay conexión. Volved a intentarlo.";
+      }
+      boton.disabled = false;
+    }
+    boton.addEventListener("click", entrar);
+    [nombre, clave].forEach(i => i.addEventListener("keydown", e => { if (e.key === "Enter") entrar(); }));
+  }
 
   const V = window.VISITA || {
     codigo: "ejemplo", congregacion: "Congregación de ejemplo", fechas: "del 10 al 15 de noviembre",
@@ -256,6 +332,12 @@ window.VISITA = /*VISITA*/null;
     return e;
   };
   const mayus = t => t ? t[0].toUpperCase() + t.slice(1) : t;
+  // Cada persona, visita o asunto lleva su identificador: así todas las páginas lo llaman igual.
+  const nuevoId = () => {
+    const b = new Uint8Array(6);
+    (window.crypto || {}).getRandomValues ? crypto.getRandomValues(b) : b.forEach((_, i) => { b[i] = Math.random() * 256; });
+    return [...b].map(x => x.toString(16).padStart(2, "0")).join("");
+  };
   const diaTexto = d => (V.dias && V.dias[d]) || d.toLowerCase();
   // Etiqueta encima y, para lectores de pantalla, el mismo nombre en el control.
   const campo = (etiqueta, control) => {
@@ -528,6 +610,7 @@ window.VISITA = /*VISITA*/null;
   function nuevaPersona(lista, mas, datos) {
     if (lista.children.length >= 2) return;
     const p = el("div", { className: "persona" });
+    p.dataset.id = (datos && datos._id) || nuevoId();
     const quitar = el("button", { type: "button", className: "quitar", textContent: "Quitar" });
     quitar.addEventListener("click", () => {
       p.remove();
@@ -582,6 +665,7 @@ window.VISITA = /*VISITA*/null;
     if (pastoreo.children.length >= 3) return;
     const b = el("div", { className: "bloque" });
     b.dataset.visita = "1";
+    b.dataset.id = (datos && datos._id) || nuevoId();
     const cab = el("div", { className: "cab" }, el("h3", { className: "n" }));
     if (pastoreo.children.length >= 2) {
       const quitar = el("button", { type: "button", className: "quitar", textContent: "Quitar" });
@@ -634,6 +718,7 @@ window.VISITA = /*VISITA*/null;
     // Lo guardado antes de pedir quién lo propone es solo el texto.
     const a = typeof valor === "string" ? { texto: valor } : (valor || {});
     const b = el("div", { className: "bloque" });
+    b.dataset.id = a._id || nuevoId();
     const t = el("textarea", { name: "asunto", placeholder: "Describid el asunto" });
     t.value = a.texto || "";
     if (asuntos.children.length >= 1) {
@@ -876,19 +961,21 @@ window.VISITA = /*VISITA*/null;
     salidas.querySelectorAll("[data-franja]").forEach(b => {
       const s = salidaDe(b.dataset.franja), l = leerLugar(s, "lugar");
       const personas = q => [...b.querySelectorAll('[data-quien="' + q + '"] .persona')].map(p => ({
-        nombre: val(p, "nombre"), faceta: p.dataset.faceta || "",
+        _id: p.dataset.id, nombre: val(p, "nombre"), faceta: p.dataset.faceta || "",
         leccion: p.dataset.faceta === "Curso bíblico" ? parseInt(val(p, "leccion"), 10) || 0 : 0,
         notas: val(p, "notas")
       })).filter(p => p.nombre);
       d.predicacion.push({ franja: b.dataset.franja, hora: val(s, "hora"), lugar: l.texto, lat: l.lat, lon: l.lon, sc: personas("sc"), esposa: personas("esposa") });
     });
+    // Las visitas sin nada escrito no cuentan (cada página tiene las suyas en blanco).
     pastoreo.querySelectorAll("[data-visita]").forEach(b => {
       const l = leerLugar(b, "direccion");
-      d.pastoreo.push({ nombre: val(b, "nombre"), acompanante: val(b, "acompanante"), dia: val(b, "dia"), hora: val(b, "hora"), direccion: l.texto, direccion2: val(b, "direccion2"), lat: l.lat, lon: l.lon, descripcion: val(b, "descripcion") });
+      const v = { _id: b.dataset.id, nombre: val(b, "nombre"), acompanante: val(b, "acompanante"), dia: val(b, "dia"), hora: val(b, "hora"), direccion: l.texto, direccion2: val(b, "direccion2"), lat: l.lat, lon: l.lon, descripcion: val(b, "descripcion") };
+      if (v.nombre || v.acompanante || v.dia || v.hora || v.direccion || v.direccion2 || v.descripcion) d.pastoreo.push(v);
     });
     asuntos.querySelectorAll(".bloque").forEach(b => {
       const texto = val(b, "asunto");
-      if (texto) d.asuntos.push({ texto, propone: val(b, "propone") });
+      if (texto) d.asuntos.push({ _id: b.dataset.id, texto, propone: val(b, "propone") });
     });
     d.fisico = Object.keys(fisicos).filter(t => fisicos[t].checked);
     return d;
@@ -952,6 +1039,114 @@ window.VISITA = /*VISITA*/null;
         ? "Salida a las " + h + " · " + (l || (SALON ? "Salón del Reino" : "sin lugar"))
         : "";
     });
+  }
+
+  // ---- Lo que cambian los demás, en el formulario ----
+  // Cada dato en su sitio; nunca el que se está escribiendo ni el bloque donde se está.
+  const enFoco = e => !!e && e === document.activeElement;
+  function marcarCambio(i) {
+    i.classList.add("cambiado");
+    setTimeout(() => i.classList.remove("cambiado"), 1600);
+  }
+  function fijar(raiz, nombre, valor) {
+    const i = raiz && raiz.querySelector('[name="' + nombre + '"]');
+    if (!i || enFoco(i)) return;
+    const v = valor == null ? "" : String(valor);
+    // Lo elegido en una lista que esta página no tiene (otro anciano, por ejemplo): se añade.
+    if (i.tagName === "SELECT" && v && ![...i.options].some(o => o.value === v)) i.append(el("option", { value: v, textContent: v }));
+    if (i.value !== v) { i.value = v; marcarCambio(i); }
+  }
+  function fijarLugar(raiz, nombre, texto, lat, lon) {
+    const i = raiz && raiz.querySelector('[name="' + nombre + '"]');
+    if (!i || enFoco(i)) return;
+    const igual = i.value === (texto || "") && (parseFloat(i.dataset.lat) || 0) === (lat || 0) && (parseFloat(i.dataset.lon) || 0) === (lon || 0);
+    if (!igual) { ponerLugar(raiz, nombre, texto, lat, lon); marcarCambio(i); }
+  }
+  // Los bloques de una lista con los elementos de los datos: los que ya no están se quitan
+  // (salvo uno en blanco o donde se está), los nuevos se añaden y los demás se ponen al día.
+  function reconciliar(bloques, elementos, crear, poner, vacio, quitar) {
+    const ids = new Set(elementos.map(x => x._id));
+    bloques().forEach(b => { if (!ids.has(b.dataset.id) && !b.contains(document.activeElement) && !vacio(b)) quitar(b); });
+    elementos.forEach(x => {
+      const b = bloques().find(o => o.dataset.id === x._id);
+      if (b) { poner(b, x); return; }
+      // El nuevo ocupa el sitio de uno en blanco (así se numeran igual en todas las páginas).
+      const blanco = bloques().find(o => vacio(o) && !o.contains(document.activeElement) && !ids.has(o.dataset.id));
+      const padre = blanco && blanco.parentElement, sitio = blanco && blanco.nextSibling;
+      if (blanco) blanco.remove();
+      const antes = padre ? padre.children.length : 0;
+      crear(x);
+      if (padre && sitio && padre.children.length === antes + 1) padre.insertBefore(padre.lastElementChild, sitio);
+    });
+  }
+
+  function actualizar(d) {
+    d = d || {};
+    const r = d.reuniones || {};
+    reuniones.querySelectorAll("[data-reunion]").forEach(b => {
+      const x = r[b.dataset.reunion] || {};
+      fijar(b, "dia", x.dia || b.dataset.dia || ""); fijar(b, "hora", x.hora); fijarLugar(b, "lugar", x.lugar, x.lat, x.lon);
+    });
+    comidas.querySelectorAll("[data-comida]").forEach(b => {
+      const c = (d.comidas || []).find(o => o.dia === b.dataset.comida) || {};
+      fijar(b, "familia", c.familia); fijar(b, "telefono", c.telefono); fijar(b, "direccion2", c.direccion2);
+      fijarLugar(b, "direccion", c.direccion, c.lat, c.lon);
+    });
+    if (V.alojamiento) {
+      const a = d.alojamiento || {};
+      fijar(alojamiento, "familia", a.familia); fijar(alojamiento, "telefono", a.telefono); fijar(alojamiento, "direccion2", a.direccion2);
+      fijarLugar(alojamiento, "direccion", a.direccion, a.lat, a.lon);
+    }
+    salidas.querySelectorAll("[data-franja]").forEach(b => {
+      const s = (d.predicacion || []).find(o => o.franja === b.dataset.franja) || {};
+      const f = salidaDe(b.dataset.franja);
+      fijar(f, "hora", s.hora); fijarLugar(f, "lugar", s.lugar, s.lat, s.lon);
+      ["sc", "esposa"].forEach(q => {
+        const g = b.querySelector('[data-quien="' + q + '"]');
+        if (!g) return;
+        const lista = g.querySelector(".personas"), mas = g.querySelector("button.secundario");
+        reconciliar(
+          () => [...lista.children],
+          (s[q] || []).filter(p => p && p._id).slice(0, 2),
+          p => nuevaPersona(lista, mas, p),
+          (p, x) => {
+            fijar(p, "nombre", x.nombre); fijar(p, "notas", x.notas);
+            if ((p.dataset.faceta || "") !== (x.faceta || "")) elegirFaceta(p, x.faceta || "");
+            fijar(p, "leccion", x.leccion ? String(x.leccion) : "");
+          },
+          p => !val(p, "nombre"),
+          p => p.remove());
+        numerar(lista);
+        mas.classList.toggle("oculto", lista.children.length >= 2);
+      });
+    });
+    reconciliar(
+      () => [...pastoreo.querySelectorAll("[data-visita]")],
+      (d.pastoreo || []).filter(v => v && v._id).slice(0, 3),
+      v => nuevaVisita(v),
+      (b, v) => {
+        fijar(b, "nombre", v.nombre); fijar(b, "acompanante", v.acompanante); fijar(b, "dia", v.dia); fijar(b, "hora", v.hora);
+        fijar(b, "descripcion", v.descripcion); fijar(b, "direccion2", v.direccion2); fijarLugar(b, "direccion", v.direccion, v.lat, v.lon);
+      },
+      b => !["nombre", "acompanante", "dia", "hora", "direccion", "direccion2", "descripcion"].some(n => val(b, n)),
+      b => b.remove());
+    while (pastoreo.children.length < 2) nuevaVisita();
+    numerarVisitas();
+    reconciliar(
+      () => [...asuntos.querySelectorAll(".bloque")],
+      (d.asuntos || []).filter(a => a && a._id).slice(0, 10),
+      a => nuevoAsunto(a),
+      (b, a) => { fijar(b, "asunto", a.texto); fijar(b, "propone", a.propone); },
+      b => !val(b, "asunto"),
+      b => b.remove());
+    if (asuntos.children.length === 0) nuevoAsunto();
+    masAsunto.classList.toggle("oculto", asuntos.children.length >= 10);
+    Object.keys(fisicos).forEach(t => {
+      const marcado = (d.fisico || []).includes(t);
+      if (!enFoco(fisicos[t]) && fisicos[t].checked !== marcado) fisicos[t].checked = marcado;
+    });
+    resumir();
+    revalidar();
   }
 
   // ---- Comprobación antes de enviar ----
@@ -1107,66 +1302,247 @@ window.VISITA = /*VISITA*/null;
     if (intentado) mostrarErrores(comprobar(), false);
   }
 
-  // ---- Guardado: en este dispositivo y, como borrador, en el PC del superintendente ----
-  // Lo rellenado se guarda solo mientras se escribe, así se puede seguir otro día o
-  // desde otro dispositivo; «Enviar» lo da por terminado (y entonces se comprueba todo).
-  // El servidor admite un envío cada 3 s por enlace: se respeta ese margen.
-  const MARGEN = 3200;
+  // ---- Guardado entre varios: solo lo que cambia, en el PC del superintendente ----
+  // Varios ancianos pueden rellenarlo a la vez. Cada página manda solo lo que ha cambiado
+  // (al hacer una pausa al escribir), y espera lo que cambian los demás: el servidor contesta
+  // en cuanto hay algo nuevo. «Enviar» lo da por terminado (y entonces se comprueba todo).
+  const B = window.BORRADOR;                  // null: vista previa, sin servidor
+  const CLIENTE = nuevoId() + nuevoId();      // esta página
+  let nombre = "";
+  try { nombre = localStorage.getItem("programa_nombre") || ""; } catch (e) { }
+  let version = B ? B.v : "";
+  let base = {};                              // lo que esta página sabe que tiene el servidor
   const avisoGuardado = $("#guardado");
-  let ultimoPost = 0, esperaBorrador = null, borradorPendiente = false, borradorEnCurso = null, ultimoBorrador = "";
   const horaActual = () => new Date().toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
-  const textoBorrador = () => JSON.stringify(Object.assign(recoger(), { borrador: true }));
   function mostrarGuardado(t) { avisoGuardado.textContent = t; avisoGuardado.classList.remove("oculto"); }
+  const clonar = d => JSON.parse(JSON.stringify(d == null ? {} : d));
+  const pausa = ms => new Promise(listo => setTimeout(listo, ms));
 
-  function programarBorrador(espera) {
-    borradorPendiente = true;
-    clearTimeout(esperaBorrador);
-    esperaBorrador = setTimeout(() => guardarBorrador(false), Math.max(espera || 2500, ultimoPost + MARGEN - Date.now()));
+  // Las listas y el dato que identifica cada elemento (como en el servidor, ProgramaWebCambios).
+  const CLAVES = { comidas: "dia", predicacion: "franja", pastoreo: "_id", asuntos: "_id", sc: "_id", esposa: "_id" };
+  const esObjeto = x => x !== null && typeof x === "object" && !Array.isArray(x);
+
+  // Lo que cambia de «a» a «b», como operaciones: poner un dato, añadir o quitar un elemento.
+  // Lo que el PC aún no tiene y aquí está vacío no se manda (pisaría lo que otro acaba de
+  // escribir); y las comidas y salidas (por su día o franja, fijas) van dato a dato.
+  const vacio = x => x === undefined || x === null || x === "" || x === 0 || (Array.isArray(x) && x.length === 0);
+  function diferencias(a, b, ruta, ops) {
+    ruta = ruta || []; ops = ops || [];
+    if (esObjeto(b) && (esObjeto(a) || a === undefined || a === null)) {
+      const de = esObjeto(a) ? a : {};
+      new Set([...Object.keys(de), ...Object.keys(b)]).forEach(k => diferencias(de[k], b[k], ruta.concat(k), ops));
+      return ops;
+    }
+    const k = ruta.length && typeof ruta[ruta.length - 1] === "string" ? CLAVES[ruta[ruta.length - 1]] : null;
+    if (k && Array.isArray(b) && (Array.isArray(a) || a === undefined || a === null)) {
+      const deA = new Map((Array.isArray(a) ? a : []).filter(esObjeto).map(x => [String(x[k]), x]));
+      const deB = new Map(b.filter(esObjeto).map(x => [String(x[k]), x]));
+      if (k === "_id") deA.forEach((x, v) => { if (!deB.has(v)) ops.push({ quitar: ruta, k, v }); });
+      deB.forEach((x, v) => {
+        if (deA.has(v)) diferencias(deA.get(v), x, ruta.concat({ k, v }), ops);
+        else if (k === "_id") ops.push({ anadir: ruta, valor: x });
+        else diferencias({}, x, ruta.concat({ k, v }), ops);
+      });
+      return ops;
+    }
+    if (a === undefined && vacio(b)) return ops;
+    if (JSON.stringify(a === undefined ? null : a) !== JSON.stringify(b === undefined ? null : b)) ops.push({ poner: ruta, valor: b === undefined ? null : b });
+    return ops;
   }
 
-  // alSalir: la página se cierra o pasa a segundo plano; se manda ya, sin esperar al margen.
-  function guardarBorrador(alSalir) {
-    clearTimeout(esperaBorrador);
-    if (!borradorPendiente) return;
-    const cuerpo = textoBorrador();
-    if (cuerpo === ultimoBorrador) { borradorPendiente = false; return; }
-    if (!alSalir && (borradorEnCurso || Date.now() - ultimoPost < MARGEN)) { programarBorrador(); return; }
-    borradorPendiente = false;
-    ultimoPost = Date.now();
-    borradorEnCurso = fetch(location.pathname, {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: cuerpo, keepalive: alSalir
-    }).then(r => {
-      if (r.ok) { ultimoBorrador = cuerpo; mostrarGuardado("Guardado a las " + horaActual()); }
-      else if (r.status === 429) programarBorrador(MARGEN);
-      // Otro error (el enlace ha caducado…): no se insiste; sigue en este dispositivo.
-    }).catch(() => programarBorrador(15000)) // sin conexión: se vuelve a intentar
-      .finally(() => { borradorEnCurso = null; });
+  // Una operación sobre unos datos (lo mismo que hace el servidor).
+  function aplicar(datos, op) {
+    const ruta = op.poner || op.anadir || op.quitar;
+    if (!Array.isArray(ruta) || !ruta.length && !op.poner) return;
+    const pasos = op.poner ? ruta.length - 1 : ruta.length;
+    let actual = datos;
+    for (let i = 0; i < pasos; i++) {
+      const paso = ruta[i], siguienteLista = i + 1 < pasos ? esObjeto(ruta[i + 1]) : !op.poner && i + 1 === pasos;
+      if (typeof paso === "string") {
+        if (!esObjeto(actual)) return;
+        if (actual[paso] == null) actual[paso] = siguienteLista ? [] : {};
+        actual = actual[paso];
+      } else if (esObjeto(paso)) {
+        if (!Array.isArray(actual)) return;
+        let e = actual.find(o => esObjeto(o) && String(o[paso.k]) === String(paso.v));
+        if (!e) { if (paso.k === "_id") return; e = { [paso.k]: paso.v }; actual.push(e); }
+        actual = e;
+      } else return;
+    }
+    const copia = v => v === undefined || v === null ? null : JSON.parse(JSON.stringify(v));
+    if (op.poner) {
+      if (!ruta.length) return;
+      if (esObjeto(actual)) actual[ruta[ruta.length - 1]] = copia(op.valor);
+    } else if (op.anadir && Array.isArray(actual) && esObjeto(op.valor)) {
+      const k = CLAVES[ruta[ruta.length - 1]], v = k && op.valor[k];
+      const i = v ? actual.findIndex(o => esObjeto(o) && String(o[k]) === String(v)) : -1;
+      if (i >= 0) actual[i] = copia(op.valor); else actual.push(copia(op.valor));
+    } else if (op.quitar && Array.isArray(actual)) {
+      for (let i = actual.length - 1; i >= 0; i--) if (esObjeto(actual[i]) && String(actual[i][op.k]) === String(op.v)) actual.splice(i, 1);
+    }
   }
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") guardarBorrador(true); });
-  window.addEventListener("pagehide", () => guardarBorrador(true));
 
-  let esperaGuardar = null;
-  function cambio() {
+  // Mandar lo cambiado: después de una pausa (si se está escribiendo, al acabar).
+  let esperaEnvio = null, enviando = null;
+  function programarEnvio(ms) { clearTimeout(esperaEnvio); esperaEnvio = setTimeout(enviarCambios, ms); }
+  async function enviarCambios() {
+    clearTimeout(esperaEnvio);
+    if (!B) return;
+    while (enviando) await enviando;
+    const ops = diferencias(base, recoger());
+    if (!ops.length) return;
+    enviando = (async () => {
+      try {
+        const r = await fetch(location.pathname + "/cambios", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ c: CLIENTE, n: nombre, cambios: ops })
+        });
+        if (r.status === 403) { location.reload(); return; }   // la contraseña ha cambiado: se vuelve a pedir
+        if (!r.ok) { programarEnvio(15000); return; }
+        ops.forEach(op => aplicar(base, op));
+        mostrarGuardado("Guardado a las " + horaActual());
+      } catch (e) {
+        programarEnvio(15000);                               // sin conexión: se vuelve a intentar
+      }
+    })();
+    await enviando;
+    enviando = null;
+    if (diferencias(base, recoger()).length) programarEnvio(400);
+  }
+
+  // Al cerrar la página, lo que falte por mandar y que ya no está.
+  function alSalir() {
+    if (!B || !navigator.sendBeacon) return;
+    const ops = diferencias(base, recoger());
+    if (ops.length) navigator.sendBeacon(location.pathname + "/cambios", new Blob([JSON.stringify({ c: CLIENTE, n: nombre, cambios: ops })], { type: "text/plain" }));
+    navigator.sendBeacon(location.pathname + "/presencia", new Blob([JSON.stringify({ c: CLIENTE, salir: true })], { type: "text/plain" }));
+  }
+  window.addEventListener("pagehide", alSalir);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") enviarCambios(); });
+
+  let esperaComprobar = null;
+  function cambio(ev) {
     resumir();
-    clearTimeout(esperaGuardar);
-    esperaGuardar = setTimeout(() => {
-      try { localStorage.setItem(CLAVE, JSON.stringify({ guardado: Date.now(), datos: recoger() })); } catch (e) { }
-      revalidar();
-      programarBorrador();
-    }, 300);
+    clearTimeout(esperaComprobar);
+    esperaComprobar = setTimeout(revalidar, 300);
+    const t = ev && ev.target;
+    // Escribiendo, se espera a que acabe; lo demás (elegir, marcar, añadir…), enseguida.
+    const escribiendo = ev && ev.type === "input" && t && t.matches && t.matches("textarea, input:not([type=checkbox]):not([type=radio]):not([type=time])");
+    programarEnvio(escribiendo ? 1500 : 400);
   }
   document.addEventListener("input", cambio);
   document.addEventListener("change", cambio);
 
-  let borrador = null;
-  try { borrador = JSON.parse(localStorage.getItem(CLAVE) || "null"); } catch (e) { }
-  const usarEnviado = V.envio && (!borrador || (V.enviadoEn || 0) > (borrador.guardado || 0));
-  rellenar(usarEnviado ? V.envio : (borrador && borrador.datos));
+  // Lo que cambian los demás: se espera (el servidor contesta al haber algo nuevo o a los 15 s).
+  function recibir(datos) {
+    const pendientes = diferencias(base, recoger());
+    const juntos = clonar(datos);
+    pendientes.forEach(op => aplicar(juntos, op));
+    base = clonar(datos);
+    actualizar(juntos);
+  }
+  async function escuchar() {
+    for (;;) {
+      try {
+        const r = await fetch(location.pathname + "/cambios?v=" + encodeURIComponent(version) + "&c=" + CLIENTE + "&n=" + encodeURIComponent(nombre), { cache: "no-store" });
+        if (r.status === 403) { location.reload(); return; }
+        if (r.status === 404) return;                      // el enlace ha caducado
+        if (!r.ok) { await pausa(5000); continue; }
+        const j = await r.json();
+        // Primero los datos (puede haber bloques nuevos) y después quién está en cada uno.
+        if (j.v !== version) { version = j.v; recibir(j.datos || {}); }
+        mostrarPresentes(j.presentes || []);
+      } catch (e) {
+        await pausa(5000);
+      }
+    }
+  }
+
+  // ---- Quién más lo está rellenando y por dónde va ----
+  // «c:Jueves|Comida del jueves»: el bloque (para marcarlo) y cómo se llama.
+  function dondeEstoy() {
+    const e = document.activeElement;
+    if (!e || e === document.body) return "";
+    const titulo = b => ((b.querySelector("h3, .franja, .n") || {}).textContent || "").trim();
+    let b;
+    if ((b = e.closest("[data-reunion]"))) return "r:" + b.dataset.reunion + "|" + titulo(b);
+    if ((b = e.closest("[data-salida]"))) return "s:" + b.dataset.salida + "|Salida: " + titulo(b);
+    if ((b = e.closest("[data-comida]"))) return "c:" + b.dataset.comida + "|" + titulo(b);
+    if ((b = e.closest("#alojamiento"))) return "a:|Alojamiento";
+    if ((b = e.closest("[data-franja]"))) return "f:" + b.dataset.franja + "|Predicación: " + titulo(b);
+    if ((b = e.closest("[data-visita]"))) return "v:" + b.dataset.id + "|Pastoreo: " + titulo(b);
+    if ((b = e.closest("#asuntos .bloque"))) return "t:" + b.dataset.id + "|Asuntos a tratar";
+    if (e.closest("#s-archivos")) return "x:|Archivos";
+    return "";
+  }
+  function bloqueDe(clave) {
+    const [tipo, id] = [clave.slice(0, 1), clave.slice(2)];
+    const por = (sel, dato) => [...document.querySelectorAll(sel)].find(b => b.dataset[dato] === id);
+    return tipo === "r" ? por("[data-reunion]", "reunion") : tipo === "s" ? por("[data-salida]", "salida")
+      : tipo === "c" ? por("[data-comida]", "comida") : tipo === "a" ? $("#alojamiento")
+      : tipo === "f" ? por("[data-franja]", "franja") : tipo === "v" ? por("[data-visita]", "id")
+      : tipo === "t" ? por("#asuntos .bloque", "id") : tipo === "x" ? $("#s-archivos") : null;
+  }
+  function mostrarPresentes(lista) {
+    const caja = $("#presentes");
+    document.querySelectorAll(".otro-aqui").forEach(x => x.remove());
+    // Uno mismo no (con el formulario abierto en otra pestaña o en otro dispositivo).
+    const yo = nombre.trim().toLowerCase();
+    const otros = lista.filter(p => p && p.n && p.n.trim().toLowerCase() !== yo);
+    caja.classList.toggle("oculto", otros.length === 0);
+    caja.textContent = otros.length === 0 ? "" : "✎ También lo está rellenando ahora: " +
+      otros.map(p => p.n + (p.d && p.d.includes("|") && p.d.split("|")[1] ? " (" + p.d.split("|")[1] + ")" : "")).join(", ");
+    otros.forEach(p => {
+      const b = p.d ? bloqueDe(p.d.split("|")[0]) : null;
+      if (!b) return;
+      const marca = el("span", { className: "otro-aqui", textContent: "✎ " + p.n + " está aquí" });
+      const resumen = b.querySelector(":scope > summary");
+      if (resumen) resumen.querySelector("h3").after(marca);
+      else if (b.querySelector(":scope > h3, :scope > .cab, :scope > .franja")) b.querySelector(":scope > h3, :scope > .cab, :scope > .franja").after(marca);
+      else b.prepend(marca);
+    });
+  }
+  let dondeAvisado = null, esperaDonde = null;
+  function avisarDonde(siempre) {
+    if (!B) return;
+    const d = dondeEstoy();
+    if (!siempre && d === dondeAvisado) return;
+    dondeAvisado = d;
+    fetch(location.pathname + "/presencia", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ c: CLIENTE, n: nombre, d })
+    }).catch(() => { });
+  }
+  document.addEventListener("focusin", () => { clearTimeout(esperaDonde); esperaDonde = setTimeout(avisarDonde, 400); });
+  document.addEventListener("focusout", () => { clearTimeout(esperaDonde); esperaDonde = setTimeout(avisarDonde, 1500); });
+
+  // Sin nombre (otro navegador del mismo dispositivo…): se pide, sin parar nada.
+  const cajaNombre = $("#tu-nombre"), textoNombre = $("#tu-nombre-texto");
+  function guardarNombre() {
+    const n = textoNombre.value.trim();
+    if (!n) { textoNombre.focus(); return; }
+    nombre = n;
+    try { localStorage.setItem("programa_nombre", n); } catch (e) { }
+    cajaNombre.classList.add("oculto");
+    avisarDonde(true);
+  }
+  $("#tu-nombre-guardar").addEventListener("click", guardarNombre);
+  textoNombre.addEventListener("keydown", e => { if (e.key === "Enter") guardarNombre(); });
+  if (B && !nombre) cajaNombre.classList.remove("oculto");
+
+  // Al abrir: lo que llevan rellenado entre todos. Lo que este dispositivo tenía guardado de
+  // antes (sin conexión, con la página anterior) solo cuenta si en el PC aún no hay nada.
+  let deAntes = null;
+  try { deAntes = JSON.parse(localStorage.getItem(CLAVE) || "null"); } catch (e) { }
+  const vacioEnPc = !B || !B.datos || Object.keys(B.datos).filter(k => k !== "version").length === 0;
+  base = clonar(B ? B.datos : null);
+  rellenar(B ? (vacioEnPc && deAntes ? deAntes.datos : B.datos) : (V.envio || (deAntes && deAntes.datos)));
+  if (B) { try { localStorage.removeItem(CLAVE); } catch (e) { } }
   if (ANCHO) document.querySelectorAll("details.bloque").forEach(x => { x.open = true; });
-  // Lo que ya tiene el PC no se vuelve a mandar; lo de este dispositivo que sea más
-  // nuevo (rellenado sin conexión, por ejemplo), sí.
-  if (borrador && !usarEnviado) programarBorrador();
-  else ultimoBorrador = textoBorrador();
+  if (B) {
+    // Lo que ya trae puesto la página (las horas de las reuniones…) y no está en el PC, se manda.
+    if (diferencias(base, recoger()).length) programarEnvio(1500);
+    avisarDonde(true);
+    escuchar();
+  }
 
   $("#cabecera").textContent = [V.congregacion, V.fechas].filter(Boolean).join(" · ");
 
@@ -1193,26 +1569,19 @@ window.VISITA = /*VISITA*/null;
     if (errores.length) return;
     boton.disabled = true;
     mostrarEstado("Enviando…");
-    // Va después del último borrador, con el margen que pide el servidor.
-    clearTimeout(esperaBorrador);
-    borradorPendiente = false;
-    if (borradorEnCurso) await borradorEnCurso;
-    const falta = ultimoPost + MARGEN - Date.now();
-    if (falta > 0) await new Promise(listo => setTimeout(listo, falta));
-    ultimoPost = Date.now();
     try {
-      // Sin la marca de borrador: está terminado y el PC lo pasa al programa.
-      const r = await fetch(location.pathname, {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(recoger())
-      });
-      if (r.status === 429) { mostrarEstado("Esperad unos segundos y volved a pulsar."); return; }
+      // Primero, lo que esta página aún no ha mandado; luego, lo guardado entre todos queda
+      // terminado (y el PC lo pasa al programa).
+      await enviarCambios();
+      if (B && diferencias(base, recoger()).length) { mostrarEstado(""); resultado(false); return; }
+      const r = B
+        ? await fetch(location.pathname + "/enviar", {
+            method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ c: CLIENTE, n: nombre })
+          })
+        : { ok: true };
+      if (r.status === 403) { location.reload(); return; }
       mostrarEstado("");
-      if (r.ok) {
-        // Ya está en el PC: lo guardado en este dispositivo sobra.
-        ultimoBorrador = textoBorrador();
-        try { localStorage.removeItem(CLAVE); } catch (e) { }
-        mostrarGuardado("Enviado a las " + horaActual());
-      }
+      if (r.ok) mostrarGuardado("Enviado a las " + horaActual());
       resultado(r.ok);
     } catch (e) {
       mostrarEstado("");

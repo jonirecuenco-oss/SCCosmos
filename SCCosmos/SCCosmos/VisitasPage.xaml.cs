@@ -996,7 +996,8 @@ namespace SCCosmos
         {
             try
             {
-                ProgramaWebPc.CopiarEnlace(ProgramaWebPc.Enlace(_congreCodigo, _mesPrograma.ToString("yyyy-MM")));
+                string mesEnlace = _mesPrograma.ToString("yyyy-MM");
+                ProgramaWebPc.CopiarEnlace(ProgramaWebPc.Enlace(_congreCodigo, mesEnlace), ProgramaWebPc.Contrasena(_congreCodigo, mesEnlace));
                 PintarBotonEnlace();
             }
             catch (Exception ex)

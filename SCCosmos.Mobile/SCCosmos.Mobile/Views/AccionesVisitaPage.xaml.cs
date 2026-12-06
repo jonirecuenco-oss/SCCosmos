@@ -506,11 +506,14 @@ public partial class AccionesVisitaPage : ContentPage
             asunto =
                 asunto.Replace(variableEnlace, enlace);
 
+            // Con el enlace, debajo, su contraseña (la piden al abrirlo).
             cuerpo =
                 cuerpo.Replace(
                     variableEnlace,
                     enlace.Length > 0
-                        ? SCCosmos.Sincro.ProgramaWeb.EnlaceHtml(enlace)
+                        ? SCCosmos.Sincro.ProgramaWebCambios.EnlaceHtml(
+                            enlace,
+                            ContrasenaFormularioAncianos())
                         : "");
         }
 
@@ -592,6 +595,33 @@ public partial class AccionesVisitaPage : ContentPage
             return SCCosmos.Sincro.ProgramaWeb.Enlace(
                 direccion,
                 codigo);
+        }
+        catch
+        {
+            return "";
+        }
+    }
+
+    // La contraseña del formulario de esta visita (se crea con el enlace; llega al PC al
+    // sincronizar). Vacía si no se sabe la congregación.
+    private string ContrasenaFormularioAncianos()
+    {
+        try
+        {
+            string congregacion =
+                DatabaseHelper.ObtenerCodigoCongregacion(
+                    _semana.Congregacion);
+
+            if (string.IsNullOrWhiteSpace(congregacion))
+            {
+                return "";
+            }
+
+            return SCCosmos.Sincro.ProgramaWebCambios.Contrasena(
+                congregacion,
+                $"{_semana.FechaMartes.Year:D4}-{_semana.FechaMartes.Month:D2}",
+                clave => DatabaseHelper.ObtenerConfiguracion(clave, ""),
+                (clave, valor) => DatabaseHelper.GuardarConfiguracion(clave, valor));
         }
         catch
         {
