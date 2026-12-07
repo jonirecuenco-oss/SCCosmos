@@ -19,6 +19,21 @@ namespace SCCosmos
         private SemanaCalendario _semanaActual;
         private bool _inicializando = true;
 
+        /// <summary>Un archivo de las anotaciones: Id 0 si es nuevo (aún sin guardar; Ruta, el original).</summary>
+        public sealed class ArchivoAnotacion
+        {
+            public int Id { get; init; }
+            public string Nombre { get; init; }
+            public string Ruta { get; init; }
+        }
+
+        // Los archivos de las anotaciones de la semana y los que se han quitado (se aplica al guardar).
+        private readonly System.Collections.ObjectModel.ObservableCollection<ArchivoAnotacion> _archivosAnotacion = new();
+        private readonly List<int> _archivosQuitados = new();
+
+        // Más grandes no (se guardan en la base y van a los móviles con la sincronización).
+        private const long TamanoMaximoArchivo = 25L * 1024 * 1024;
+
         public FormularioSemana(SemanaCalendario semana)
         {
             InitializeComponent();
@@ -33,6 +48,20 @@ namespace SCCosmos
                 // En el PC, siempre las del SC.
                 TxtAnotaciones.Text = SCCosmos.Sincro.AnotacionesSemana.Leer(conexion, semana.FechaMartes, SCCosmos.Sincro.AnotacionesSemana.PerfilSC);
             }
+
+            try
+            {
+                foreach (ArchivoDocumento documento in DatabaseHelper.ObtenerDocumentos(CategoriaArchivosAnotacion()))
+                {
+                    _archivosAnotacion.Add(new ArchivoAnotacion { Id = documento.Id, Nombre = documento.NombreArchivo, Ruta = documento.RutaLocal });
+                }
+            }
+            catch
+            {
+                // Sin archivos que enseñar no se deja de abrir la semana.
+            }
+
+            ListaArchivosAnotaciones.ItemsSource = _archivosAnotacion;
 
             // =================================================================================
             // 1. CARGA DE CONGREGACIONES, CÁLCULO DE MESES Y BÚSQUEDA DE "LA SUGERIDA"
@@ -538,12 +567,106 @@ namespace SCCosmos
                 SCCosmos.Sincro.AnotacionesSemana.Guardar(conexion, _semanaActual.FechaMartes, SCCosmos.Sincro.AnotacionesSemana.PerfilSC, TxtAnotaciones.Text);
             }
 
+            GuardarArchivosAnotacion();
+
             this.DialogResult = true;
         }
 
         private void BtnCancelar_Click(object sender, RoutedEventArgs e)
         {
             this.DialogResult = false;
+        }
+
+        // En el PC, siempre los del SC (como el texto).
+        private string CategoriaArchivosAnotacion() =>
+            SCCosmos.Sincro.AnotacionesSemana.CategoriaArchivos(_semanaActual.FechaMartes, SCCosmos.Sincro.AnotacionesSemana.PerfilSC);
+
+        private void BtnAnadirArchivoAnotacion_Click(object sender, RoutedEventArgs e)
+        {
+            var dialogo = new Microsoft.Win32.OpenFileDialog { Multiselect = true, Title = "Archivos para las anotaciones de la semana" };
+
+            if (dialogo.ShowDialog(this) != true)
+            {
+                return;
+            }
+
+            var grandes = new List<string>();
+
+            foreach (string ruta in dialogo.FileNames)
+            {
+                if (new System.IO.FileInfo(ruta).Length > TamanoMaximoArchivo)
+                {
+                    grandes.Add(System.IO.Path.GetFileName(ruta));
+                    continue;
+                }
+
+                _archivosAnotacion.Add(new ArchivoAnotacion { Nombre = System.IO.Path.GetFileName(ruta), Ruta = ruta });
+            }
+
+            if (grandes.Count > 0)
+            {
+                MessageBox.Show(this, $"No se añaden porque pasan de {TamanoMaximoArchivo / (1024 * 1024)} MB (se guardan en la base y van a los móviles):\n\n{string.Join("\n", grandes)}",
+                    "Archivos demasiado grandes", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+        }
+
+        private void AbrirArchivoAnotacion_Click(object sender, RoutedEventArgs e)
+        {
+            if ((sender as FrameworkContentElement)?.DataContext is not ArchivoAnotacion archivo)
+            {
+                return;
+            }
+
+            try
+            {
+                string ruta = archivo.Id > 0 && !System.IO.File.Exists(archivo.Ruta)
+                    ? DatabaseHelper.ExtraerDocumentoDesdeBD(archivo.Id, archivo.Nombre)
+                    : archivo.Ruta;
+
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(ruta) { UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, "No se ha podido abrir el archivo: " + ex.Message, "Abrir", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+
+        private void QuitarArchivoAnotacion_Click(object sender, RoutedEventArgs e)
+        {
+            if ((sender as FrameworkElement)?.DataContext is not ArchivoAnotacion archivo)
+            {
+                return;
+            }
+
+            if (archivo.Id > 0)
+            {
+                _archivosQuitados.Add(archivo.Id);
+            }
+
+            _archivosAnotacion.Remove(archivo);
+        }
+
+        private void GuardarArchivosAnotacion()
+        {
+            var fallidos = new List<string>();
+
+            foreach (int id in _archivosQuitados)
+            {
+                try { DatabaseHelper.EliminarDocumento(id); }
+                catch { fallidos.Add("(quitar) " + id); }
+            }
+
+            foreach (ArchivoAnotacion archivo in _archivosAnotacion.Where(a => a.Id == 0))
+            {
+                try { DatabaseHelper.InsertarDocumentoDesdeArchivo(CategoriaArchivosAnotacion(), archivo.Ruta); }
+                catch { fallidos.Add(archivo.Nombre); }
+            }
+
+            if (fallidos.Count > 0)
+            {
+                MessageBox.Show(this, "No se han podido guardar estos archivos:\n\n" + string.Join("\n", fallidos), "Archivos de las anotaciones",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
         }
     }
 }

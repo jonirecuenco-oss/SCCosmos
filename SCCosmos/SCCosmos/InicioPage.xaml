@@ -3,10 +3,31 @@
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
       Title="InicioPage"
-      Foreground="{DynamicResource TextFillColorPrimaryBrush}">
+      Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+      SizeChanged="Page_SizeChanged">
+
+    <Page.Resources>
+        <!-- Las tarjetas del resumen sin icono: más bajas que las de Tema.xaml -->
+        <Style x:Key="TarjetaInicio" TargetType="Border" BasedOn="{StaticResource TarjetaDato}">
+            <Setter Property="MinHeight" Value="92"/>
+        </Style>
+        <Style x:Key="TarjetaInicioAccion" TargetType="Border" BasedOn="{StaticResource TarjetaDatoAccion}">
+            <Setter Property="MinHeight" Value="92"/>
+        </Style>
+    </Page.Resources>
 
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="{StaticResource MargenPagina}" HorizontalAlignment="Left">
+        <!-- La semana a la izquierda y el resumen del circuito a su derecha si cabe (ColocarResumen); si no, debajo -->
+        <Grid x:Name="RejillaInicio" Margin="{StaticResource MargenPagina}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+        <StackPanel x:Name="PanelSemana" HorizontalAlignment="Left">
 
             <!-- Saludo -->
             <TextBlock x:Name="TxtSaludo" Text="¡Hola!" FontSize="32" FontWeight="SemiBold"/>
@@ -226,42 +247,40 @@
             </ui:Card>
             </Grid>
 
-            <!-- RESUMEN DEL CIRCUITO -->
+        </StackPanel>
+
+        <!-- RESUMEN DEL CIRCUITO -->
+        <StackPanel x:Name="PanelResumen" Grid.Row="1" Grid.ColumnSpan="2">
             <TextBlock Text="Resumen del circuito" FontSize="20" FontWeight="SemiBold" Margin="0,16,0,2"/>
 
             <TextBlock Text="Personas" Style="{StaticResource TituloGrupo}"/>
             <WrapPanel>
-                <Border Style="{StaticResource TarjetaDato}" ToolTip="Personas actuales y activas del circuito (sin históricos ni bajas)">
+                <Border Style="{StaticResource TarjetaInicio}" ToolTip="Personas actuales y activas del circuito (sin históricos ni bajas)">
                     <StackPanel>
-                        <Grid Style="{StaticResource CajaIcono}"><Border Style="{StaticResource FondoIcono}" Background="#60CDFF"/><ui:SymbolIcon Symbol="People24" Foreground="#60CDFF" Style="{StaticResource IconoDato}"/></Grid>
                         <TextBlock Text="Personas" Style="{StaticResource EtiquetaDato}"/>
                         <TextBlock x:Name="TxtTotalPersonas" Text="-" Style="{StaticResource CifraDato}"/>
                     </StackPanel>
                 </Border>
-                <Border Style="{StaticResource TarjetaDato}" ToolTip="Hombres entre las personas actuales y activas">
+                <Border Style="{StaticResource TarjetaInicio}" ToolTip="Hombres entre las personas actuales y activas">
                     <StackPanel>
-                        <Grid Style="{StaticResource CajaIcono}"><Border Style="{StaticResource FondoIcono}" Background="#5B9BD5"/><ui:SymbolIcon Symbol="Person24" Foreground="#5B9BD5" Style="{StaticResource IconoDato}"/></Grid>
                         <TextBlock Text="Hombres" Style="{StaticResource EtiquetaDato}"/>
                         <TextBlock x:Name="TxtTotalHombres" Text="-" Style="{StaticResource CifraDato}"/>
                     </StackPanel>
                 </Border>
-                <Border Style="{StaticResource TarjetaDato}" ToolTip="Mujeres entre las personas actuales y activas">
+                <Border Style="{StaticResource TarjetaInicio}" ToolTip="Mujeres entre las personas actuales y activas">
                     <StackPanel>
-                        <Grid Style="{StaticResource CajaIcono}"><Border Style="{StaticResource FondoIcono}" Background="#C586C0"/><ui:SymbolIcon Symbol="Person24" Foreground="#C586C0" Style="{StaticResource IconoDato}"/></Grid>
                         <TextBlock Text="Mujeres" Style="{StaticResource EtiquetaDato}"/>
                         <TextBlock x:Name="TxtTotalMujeres" Text="-" Style="{StaticResource CifraDato}"/>
                     </StackPanel>
                 </Border>
-                <Border Style="{StaticResource TarjetaDato}" ToolTip="Publicadores actuales sin fecha de bautismo">
+                <Border Style="{StaticResource TarjetaInicio}" ToolTip="Publicadores actuales sin fecha de bautismo">
                     <StackPanel>
-                        <Grid Style="{StaticResource CajaIcono}"><Border Style="{StaticResource FondoIcono}" Background="#FFB900"/><ui:SymbolIcon Symbol="Person24" Foreground="#FFB900" Style="{StaticResource IconoDato}"/></Grid>
                         <TextBlock Text="Publicadores no bautizados" Style="{StaticResource EtiquetaDato}"/>
                         <TextBlock x:Name="TxtNoBautizados" Text="-" Style="{StaticResource CifraDato}"/>
                     </StackPanel>
                 </Border>
-                <Border Style="{StaticResource TarjetaDato}" ToolTip="Media de edad de las personas actuales con fecha de nacimiento válida">
+                <Border Style="{StaticResource TarjetaInicio}" ToolTip="Media de edad de las personas actuales con fecha de nacimiento válida">
                     <StackPanel>
-                        <Grid Style="{StaticResource CajaIcono}"><Border Style="{StaticResource FondoIcono}" Background="#B4A0FF"/><ui:SymbolIcon Symbol="People24" Foreground="#B4A0FF" Style="{StaticResource IconoDato}"/></Grid>
                         <TextBlock Text="Media de edad" Style="{StaticResource EtiquetaDato}"/>
                         <TextBlock x:Name="TxtMediaEdad" Text="-" Style="{StaticResource CifraDato}"/>
                         <TextBlock Text="años" Style="{StaticResource NotaDato}"/>
@@ -272,39 +291,34 @@
             <TextBlock Text="Servicio" Style="{StaticResource TituloGrupo}"/>
             <WrapPanel>
                 <!-- Los publicadores activos del circuito, de JW Hub (EstadisticasJwHub) -->
-                <Border x:Name="CardPublicadoresJw" Style="{StaticResource TarjetaDato}">
+                <Border x:Name="CardPublicadoresJw" Style="{StaticResource TarjetaInicio}">
                     <StackPanel>
-                        <Grid Style="{StaticResource CajaIcono}"><Border Style="{StaticResource FondoIcono}" Background="#4BA3E3"/><ui:SymbolIcon Symbol="People24" Foreground="#4BA3E3" Style="{StaticResource IconoDato}"/></Grid>
                         <TextBlock Text="Publicadores" Style="{StaticResource EtiquetaDato}"/>
                         <TextBlock x:Name="TxtPublicadoresJw" Text="-" Style="{StaticResource CifraDato}"/>
                         <TextBlock x:Name="TxtMesPublicadores" Text="sin datos de JW Hub" Style="{StaticResource NotaDato}"/>
                     </StackPanel>
                 </Border>
-                <Border Style="{StaticResource TarjetaDatoAccion}" MouseLeftButtonUp="CardPrecReg_Click">
+                <Border Style="{StaticResource TarjetaInicioAccion}" MouseLeftButtonUp="CardPrecReg_Click">
                     <StackPanel>
-                        <Grid Style="{StaticResource CajaIcono}"><Border Style="{StaticResource FondoIcono}" Background="#60CDFF"/><ui:SymbolIcon Symbol="Person24" Foreground="#60CDFF" Style="{StaticResource IconoDato}"/></Grid>
                         <TextBlock Text="Precursores regulares" Style="{StaticResource EtiquetaDato}"/>
                         <TextBlock x:Name="TxtTotalPrecReg" Text="-" Style="{StaticResource CifraDato}"/>
                     </StackPanel>
                 </Border>
-                <Border Style="{StaticResource TarjetaDatoAccion}" MouseLeftButtonUp="CardPrecEsp_Click">
+                <Border Style="{StaticResource TarjetaInicioAccion}" MouseLeftButtonUp="CardPrecEsp_Click">
                     <StackPanel>
-                        <Grid Style="{StaticResource CajaIcono}"><Border Style="{StaticResource FondoIcono}" Background="#FFB900"/><ui:SymbolIcon Symbol="Star24" Foreground="#FFB900" Style="{StaticResource IconoDato}"/></Grid>
                         <TextBlock Text="Precursores especiales" Style="{StaticResource EtiquetaDato}"/>
                         <TextBlock x:Name="TxtTotalPrecEsp" Text="-" Style="{StaticResource CifraDato}"/>
                     </StackPanel>
                 </Border>
-                <Border x:Name="CardAuxiliaresMedia" Style="{StaticResource TarjetaDato}">
+                <Border x:Name="CardAuxiliaresMedia" Style="{StaticResource TarjetaInicio}">
                     <StackPanel>
-                        <Grid Style="{StaticResource CajaIcono}"><Border Style="{StaticResource FondoIcono}" Background="#EBCB8B"/><ui:SymbolIcon Symbol="Star24" Foreground="#EBCB8B" Style="{StaticResource IconoDato}"/></Grid>
                         <TextBlock Text="Auxiliares (media al mes)" Style="{StaticResource EtiquetaDato}"/>
                         <TextBlock x:Name="TxtMediaAuxiliares" Text="-" Style="{StaticResource CifraDato}"/>
                         <TextBlock x:Name="TxtPeriodoAuxiliares" Text="últimos meses con datos" Style="{StaticResource NotaDato}"/>
                     </StackPanel>
                 </Border>
-                <Border x:Name="CardCBs" Style="{StaticResource TarjetaDato}">
+                <Border x:Name="CardCBs" Style="{StaticResource TarjetaInicio}">
                     <StackPanel>
-                        <Grid Style="{StaticResource CajaIcono}"><Border Style="{StaticResource FondoIcono}" Background="#00B294"/><ui:SymbolIcon Symbol="Book24" Foreground="#00B294" Style="{StaticResource IconoDato}"/></Grid>
                         <TextBlock Text="Cursos bíblicos" Style="{StaticResource EtiquetaDato}"/>
                         <TextBlock x:Name="TxtTotalCBs" Text="-" Style="{StaticResource CifraDato}"/>
                         <TextBlock x:Name="TxtMesCBs" Text="último mes con datos" Style="{StaticResource NotaDato}"/>
@@ -314,23 +328,20 @@
 
             <TextBlock Text="Nombramientos y privilegios" Style="{StaticResource TituloGrupo}"/>
             <WrapPanel>
-                <Border Style="{StaticResource TarjetaDatoAccion}" MouseLeftButtonUp="CardAncianos_Click">
+                <Border Style="{StaticResource TarjetaInicioAccion}" MouseLeftButtonUp="CardAncianos_Click">
                     <StackPanel>
-                        <Grid Style="{StaticResource CajaIcono}"><Border Style="{StaticResource FondoIcono}" Background="#6CCB5F"/><ui:SymbolIcon Symbol="People24" Foreground="#6CCB5F" Style="{StaticResource IconoDato}"/></Grid>
                         <TextBlock Text="Ancianos" Style="{StaticResource EtiquetaDato}"/>
                         <TextBlock x:Name="TxtTotalAncianos" Text="-" Style="{StaticResource CifraDato}"/>
                     </StackPanel>
                 </Border>
-                <Border Style="{StaticResource TarjetaDatoAccion}" MouseLeftButtonUp="CardSiervos_Click">
+                <Border Style="{StaticResource TarjetaInicioAccion}" MouseLeftButtonUp="CardSiervos_Click">
                     <StackPanel>
-                        <Grid Style="{StaticResource CajaIcono}"><Border Style="{StaticResource FondoIcono}" Background="#00B294"/><ui:SymbolIcon Symbol="Person24" Foreground="#00B294" Style="{StaticResource IconoDato}"/></Grid>
                         <TextBlock Text="Siervos ministeriales" Style="{StaticResource EtiquetaDato}"/>
                         <TextBlock x:Name="TxtTotalSM" Text="-" Style="{StaticResource CifraDato}"/>
                     </StackPanel>
                 </Border>
-                <Border Style="{StaticResource TarjetaDato}" ToolTip="Personas con el privilegio Asesor de Betel o Voluntario a distancia">
+                <Border Style="{StaticResource TarjetaInicio}" ToolTip="Personas con algún privilegio de Betel (Betel en el extranjero, voluntarios, familia Betel, Asesor de Betel, Residente de Watchtower…)">
                     <StackPanel>
-                        <Grid Style="{StaticResource CajaIcono}"><Border Style="{StaticResource FondoIcono}" Background="#EBCB8B"/><ui:SymbolIcon Symbol="Building24" Foreground="#EBCB8B" Style="{StaticResource IconoDato}"/></Grid>
                         <TextBlock Text="Betel" Style="{StaticResource EtiquetaDato}"/>
                         <TextBlock x:Name="TxtTotalBetel" Text="-" Style="{StaticResource CifraDato}"/>
                     </StackPanel>
@@ -339,35 +350,32 @@
 
             <TextBlock Text="Solicitudes" Style="{StaticResource TituloGrupo}"/>
             <WrapPanel>
-                <Border Style="{StaticResource TarjetaDatoAccion}" MouseLeftButtonUp="CardA2_Click">
+                <Border Style="{StaticResource TarjetaInicioAccion}" MouseLeftButtonUp="CardA2_Click">
                     <StackPanel>
-                        <Grid Style="{StaticResource CajaIcono}"><Border Style="{StaticResource FondoIcono}" Background="#FF99A4"/><ui:SymbolIcon Symbol="Document24" Foreground="#FF99A4" Style="{StaticResource IconoDato}"/></Grid>
                         <TextBlock Text="A-2" Style="{StaticResource EtiquetaDato}"/>
                         <TextBlock x:Name="TxtTotalA2" Text="-" Style="{StaticResource CifraDato}"/>
                     </StackPanel>
                 </Border>
-                <Border Style="{StaticResource TarjetaDatoAccion}" MouseLeftButtonUp="CardA19_Click">
+                <Border Style="{StaticResource TarjetaInicioAccion}" MouseLeftButtonUp="CardA19_Click">
                     <StackPanel>
-                        <Grid Style="{StaticResource CajaIcono}"><Border Style="{StaticResource FondoIcono}" Background="#FF99A4"/><ui:SymbolIcon Symbol="Document24" Foreground="#FF99A4" Style="{StaticResource IconoDato}"/></Grid>
                         <TextBlock Text="A-19" Style="{StaticResource EtiquetaDato}"/>
                         <TextBlock x:Name="TxtTotalA19" Text="-" Style="{StaticResource CifraDato}"/>
                     </StackPanel>
                 </Border>
-                <Border Style="{StaticResource TarjetaDatoAccion}" MouseLeftButtonUp="CardA8_Click">
+                <Border Style="{StaticResource TarjetaInicioAccion}" MouseLeftButtonUp="CardA8_Click">
                     <StackPanel>
-                        <Grid Style="{StaticResource CajaIcono}"><Border Style="{StaticResource FondoIcono}" Background="#FF99A4"/><ui:SymbolIcon Symbol="Document24" Foreground="#FF99A4" Style="{StaticResource IconoDato}"/></Grid>
                         <TextBlock Text="A-8" Style="{StaticResource EtiquetaDato}"/>
                         <TextBlock x:Name="TxtTotalA8" Text="-" Style="{StaticResource CifraDato}"/>
                     </StackPanel>
                 </Border>
-                <Border Style="{StaticResource TarjetaDatoAccion}" MouseLeftButtonUp="CardG8_Click">
+                <Border Style="{StaticResource TarjetaInicioAccion}" MouseLeftButtonUp="CardG8_Click">
                     <StackPanel>
-                        <Grid Style="{StaticResource CajaIcono}"><Border Style="{StaticResource FondoIcono}" Background="#FF99A4"/><ui:SymbolIcon Symbol="Document24" Foreground="#FF99A4" Style="{StaticResource IconoDato}"/></Grid>
                         <TextBlock Text="G-8" Style="{StaticResource EtiquetaDato}"/>
                         <TextBlock x:Name="TxtTotalG8" Text="-" Style="{StaticResource CifraDato}"/>
                     </StackPanel>
                 </Border>
             </WrapPanel>
         </StackPanel>
+        </Grid>
     </ScrollViewer>
 </Page>

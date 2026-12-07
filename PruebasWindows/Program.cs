@@ -1576,6 +1576,11 @@ internal static class Programa
                     $"{primera} {segunda} | {resumen.DeJwHub} {resumen.MesReferencia:yyyy-MM} {resumen.Publicadores} {resumen.CursosBiblicos} {resumen.MediaAuxiliares:0.00} {resumen.MesesMediaAuxiliares} | "
                     + $"{EstadisticasJwHub.Leer(conexionJw, "786").Count} {EstadisticasJwHub.Leer(conexionJw, "778")[0].MesReferencia}"),
                 "5 0 | True 2026-10 130 23 3.67 3 | 2 2026-10");
+            var conNoviembre = EstadisticasJwHub.ResumenCircuito(leidos.Append(Mes("778", "2026-11", 81, 9, 11)))!;
+            Ver("JW Hub: un mes que solo tiene una congregación (las demás aún no han informado) no cuenta: el último completo",
+                string.Create(CultureInfo.InvariantCulture,
+                    $"{conNoviembre.Mes:yyyy-MM} {conNoviembre.Publicadores} {conNoviembre.CursosBiblicos} {conNoviembre.MediaAuxiliares:0.00} {conNoviembre.MesesMediaAuxiliares}"),
+                "2026-10 130 23 3.67 3");
             using (var borrar = conexionJw.CreateCommand())
             {
                 borrar.CommandText = "DELETE FROM EstadisticasJwHub";
@@ -2141,6 +2146,10 @@ internal static class Programa
         Ver("S-21 con casillas de texto (☐/☒): la cabecera (sin el paréntesis, el año «25/26» y un anciano sin el sexo marcado)",
             tarjeta is null ? "no la lee" : $"{tarjeta.Nombre} | {tarjeta.Grupo} | {tarjeta.Sexo} | {tarjeta.Esperanza} | {tarjeta.Nombramiento} | {tarjeta.Servicio} | {tarjeta.AnioServicio} | {tarjeta.FechaNacimiento} | {tarjeta.FechaBautismo}",
             "Prueba Ejemplo, Juan | 1 | Hombre | Otras ovejas | Anciano | Precursor regular | 2026 | 05-03-1980 | 10-06-1995");
+        Ver("S-21: fechas escritas a mano (separadores sueltos, una «O» por un 0, con el nombre del mes, solo mes y año, imposibles)",
+            string.Join(" | ", new[] { "05 - 03 - 1980", "5- 3 -80", "05 03 - 1980", "O5 - 03 - 19O5", "9 de Julio del 1999", "12 de Septiembre 1975",
+                "07 - 1985", "07 . 1985", "31 - 02 - 1980", "13 - 1985", "Hombre" }.Select(ConvertidorS21.FechaEscrita)),
+            "05-03-1980 | 05-03-1980 | 05-03-1980 | 05-03-1905 | 09-07-1999 | 12-09-1975 | 07-1985 | 07-1985 |  |  | ");
         Ver("S-21 con casillas de texto: los meses (participó, auxiliar, cursos, horas y notas)",
             string.Join(" · ", new[] { "septiembre", "octubre", "noviembre", "abril", "agosto" }.Select(Mes)),
             "P- /50/ · PA /51/ · P- 3/52/ · -- // · P- /61/55 HORAS - 5 CRÉDITO");

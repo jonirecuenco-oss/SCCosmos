@@ -3226,6 +3226,13 @@ namespace SCCosmos
             // Los inactivos van dentro de su grupo (y de «SIN ASIGNAR»),
             // al final de la tabla y bajo su propio apartado.
             TabGrupos.SelectionChanged -= TabGrupos_SelectionChanged;
+
+            // El grupo que estaba elegido, por su nombre: al cambiar la lista se
+            // pierde la selección (y antes se volvía siempre al primero al cambiar
+            // de mes o guardar a alguien).
+            string grupoAnterior = (TabGrupos.SelectedItem as GrupoVisitaUI)?.Nombre;
+            int indiceAnterior = TabGrupos.SelectedIndex;
+
             TabGrupos.ItemsSource = gruposUnicos;
 
             // El índice se fija con el manejador desconectado y se aplica el
@@ -3233,8 +3240,8 @@ namespace SCCosmos
             // índice y otra a mano, duplicando el trabajo de la tabla).
             if (gruposUnicos.Count > 0)
             {
-                int idx = TabGrupos.SelectedIndex >= 0 ? TabGrupos.SelectedIndex : 0;
-                if (idx >= gruposUnicos.Count) idx = 0;
+                int idx = grupoAnterior is null ? -1 : gruposUnicos.FindIndex(g => g.Nombre == grupoAnterior);
+                if (idx < 0) idx = indiceAnterior >= 0 && indiceAnterior < gruposUnicos.Count ? indiceAnterior : 0;
 
                 TabGrupos.SelectedIndex = idx;
             }

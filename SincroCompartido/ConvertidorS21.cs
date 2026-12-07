@@ -3327,29 +3327,86 @@ public static class ConvertidorS21
 
     private static string FechaImpresa(List<PalabraPdf> palabras)
     {
-        if (palabras.Count < 3)
+        // La de JW Hub: «mmm dd aaaa».
+        if (palabras.Count >= 3
+            && MesesAbrev.TryGetValue(palabras[0].Texto.Trim().Trim('.').ToLowerInvariant(), out int mes)
+            && palabras[1].Texto.All(char.IsDigit)
+            && palabras[2].Texto.All(char.IsDigit))
         {
-            return "";
+            return int.Parse(palabras[1].Texto).ToString("00", CultureInfo.InvariantCulture)
+                + "-" + mes.ToString("00", CultureInfo.InvariantCulture)
+                + "-" + palabras[2].Texto;
         }
 
-        if (!MesesAbrev.TryGetValue(
-                palabras[0].Texto.Trim().Trim('.').ToLowerInvariant(),
-                out int mes))
+        // Escrita a mano en el formulario («05 - 03 - 1980», «5/3/80», «5 de marzo de 1980»
+        // o solo el mes y el año, «03 - 1980»): con las primeras palabras de la línea, la más larga que sea fecha.
+        string fecha = "";
+
+        for (int n = 1; n <= Math.Min(6, palabras.Count); n++)
         {
-            return "";
+            string leida = FechaEscrita(string.Join(" ", palabras.Take(n).Select(p => p.Texto)));
+
+            if (leida.Length > 0)
+            {
+                fecha = leida;
+            }
         }
 
-        string dia = palabras[1].Texto;
-        string anio = palabras[2].Texto;
+        return fecha;
+    }
 
-        if (!dia.All(char.IsDigit) || !anio.All(char.IsDigit))
+
+    /// <summary>
+    /// Una fecha escrita a mano: «dd-MM-aaaa» o, si solo trae el mes y el año, «MM-aaaa» (sin
+    /// inventar el día); «» si no lo es. Una «O» o una «l» entre cifras son un 0 y un 1.
+    /// </summary>
+    public static string FechaEscrita(string texto)
+    {
+        texto = Regex.Replace((texto ?? "").Trim(), @"[0-9OoIl]+", m =>
+            m.Value.Any(char.IsDigit) ? m.Value.Replace('O', '0').Replace('o', '0').Replace('I', '1').Replace('l', '1') : m.Value);
+
+        static string Dos(int n) => n.ToString("00", CultureInfo.InvariantCulture);
+
+        static string Anio(string a) => a.Length == 2 ? (int.Parse(a, CultureInfo.InvariantCulture) > 30 ? "19" : "20") + a : a;
+
+        static bool Valida(int dia, int mes, string anio) =>
+            mes is >= 1 and <= 12
+            && int.TryParse(anio, out int a) && a is >= 1900 and <= 2100
+            && dia >= 1 && dia <= DateTime.DaysInMonth(a, mes);
+
+        Match numerica = Regex.Match(texto, @"^(\d{1,2})[\s\-/.]+(\d{1,2})[\s\-/.]+(\d{4}|\d{2})$");
+
+        if (numerica.Success)
         {
-            return "";
+            int dia = int.Parse(numerica.Groups[1].Value, CultureInfo.InvariantCulture);
+            int mes = int.Parse(numerica.Groups[2].Value, CultureInfo.InvariantCulture);
+            string anio = Anio(numerica.Groups[3].Value);
+            return Valida(dia, mes, anio) ? $"{Dos(dia)}-{Dos(mes)}-{anio}" : "";
         }
 
-        return int.Parse(dia).ToString("00", CultureInfo.InvariantCulture)
-            + "-" + mes.ToString("00", CultureInfo.InvariantCulture)
-            + "-" + anio;
+        Match conNombre = Regex.Match(texto, @"^(\d{1,2})\s+de\s+(\p{L}+)\.?\s+(?:del?\s+)?(\d{4})$", RegexOptions.IgnoreCase);
+
+        if (conNombre.Success)
+        {
+            string nombre = conNombre.Groups[2].Value.ToLowerInvariant();
+            int dia = int.Parse(conNombre.Groups[1].Value, CultureInfo.InvariantCulture);
+            string anio = conNombre.Groups[3].Value;
+
+            return nombre.Length >= 3 && MesesAbrev.TryGetValue(nombre[..3], out int mes) && Valida(dia, mes, anio)
+                ? $"{Dos(dia)}-{Dos(mes)}-{anio}"
+                : "";
+        }
+
+        Match mesYAnio = Regex.Match(texto, @"^(\d{1,2})[\s\-/.]+(\d{4})$");
+
+        if (mesYAnio.Success)
+        {
+            int mes = int.Parse(mesYAnio.Groups[1].Value, CultureInfo.InvariantCulture);
+            string anio = mesYAnio.Groups[2].Value;
+            return Valida(1, mes, anio) ? $"{Dos(mes)}-{anio}" : "";
+        }
+
+        return "";
     }
 
 

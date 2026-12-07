@@ -782,6 +782,11 @@ namespace SCCosmos
 
             string valor = fecha.Trim();
 
+            // Solo el mes y el año (la tarjeta no trae el día): así, sin inventarlo.
+            var mesYAnio = System.Text.RegularExpressions.Regex.Match(valor, @"^(\d{1,2})[-/](\d{4})$");
+            if (mesYAnio.Success && int.Parse(mesYAnio.Groups[1].Value) is >= 1 and <= 12)
+                return $"{int.Parse(mesYAnio.Groups[1].Value):00}/{mesYAnio.Groups[2].Value}";
+
             // Formatos habituales que pueden llegar en los JSON S-21.
             string[] formatos =
             {

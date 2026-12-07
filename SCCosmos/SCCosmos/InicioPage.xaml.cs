@@ -20,6 +20,27 @@ namespace SCCosmos
         private string _codigoCongregacionPrograma = "";
         private string _mesReferenciaPrograma = "";
 
+        // El resumen del circuito va a la derecha de la semana si a su lado caben al menos tres
+        // tarjetas (las de la semana miden 844 + su margen; cada tarjeta, 172 + 12); si no, debajo.
+        private const double AnchoSemana = 860;
+        private const double SeparacionResumen = 32;
+        private const double AnchoMinimoResumen = 3 * 184;
+
+        private void Page_SizeChanged(object sender, SizeChangedEventArgs e) => ColocarResumen();
+
+        private void ColocarResumen()
+        {
+            // Con el ancho de la página (no el de la rejilla, que cambia con la barra de desplazamiento
+            // y, al pasar el resumen de sitio, podría ir y venir).
+            double disponible = ActualWidth - RejillaInicio.Margin.Left - RejillaInicio.Margin.Right - SystemParameters.VerticalScrollBarWidth;
+            bool aLaDerecha = disponible >= AnchoSemana + SeparacionResumen + AnchoMinimoResumen;
+
+            Grid.SetRow(PanelResumen, aLaDerecha ? 0 : 1);
+            Grid.SetColumn(PanelResumen, aLaDerecha ? 1 : 0);
+            Grid.SetColumnSpan(PanelResumen, aLaDerecha ? 1 : 2);
+            PanelResumen.Margin = aLaDerecha ? new Thickness(SeparacionResumen, 0, 0, 0) : new Thickness(0);
+        }
+
         public InicioPage()
         {
             var reloj = System.Diagnostics.Stopwatch.StartNew();
@@ -1126,8 +1147,7 @@ namespace SCCosmos
 
                 res.Betel =
                     personasActuales.Count(p =>
-                        Contiene(p.Privilegios, "Asesor de Betel")
-                        || Contiene(p.Privilegios, "Voluntario a distancia"));
+                        ResumenActividadInicio.EsDeBetel(p.Privilegios));
 
                 res.PrecRegulares =
                     personasActuales.Count(p =>

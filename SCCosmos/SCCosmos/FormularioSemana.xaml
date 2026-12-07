@@ -182,6 +182,37 @@
             <TextBox x:Name="TxtAnotaciones" AcceptsReturn="True" TextWrapping="Wrap" Height="120" Padding="6"
                      VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"/>
 
+            <!-- Sus archivos (Documentos, categoría AnotacionesSemana.CategoriaArchivos): se guardan con «Guardar» -->
+            <Grid Margin="0,8,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <ItemsControl x:Name="ListaArchivosAnotaciones" VerticalAlignment="Center">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                                    BorderThickness="1" CornerRadius="4" Padding="8,2,2,2" Margin="0,0,6,6">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock VerticalAlignment="Center" MaxWidth="260" TextTrimming="CharacterEllipsis" ToolTip="Abrir">
+                                        <Hyperlink Click="AbrirArchivoAnotacion_Click"><Run Text="{Binding Nombre, Mode=OneWay}"/></Hyperlink>
+                                    </TextBlock>
+                                    <ui:Button Icon="{ui:SymbolIcon Dismiss16}" Appearance="Transparent" Padding="4" Margin="4,0,0,0"
+                                               ToolTip="Quitar este archivo" Click="QuitarArchivoAnotacion_Click"/>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <ui:Button Grid.Column="1" Content="Añadir archivos…" Icon="{ui:SymbolIcon Attach24}" VerticalAlignment="Top"
+                           Click="BtnAnadirArchivoAnotacion_Click" Cursor="Hand"/>
+            </Grid>
+
             <!-- BOTONES DE ACCIÓN -->
             <StackPanel  Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
                 <ui:Button Content="Cancelar" Click="BtnCancelar_Click" Margin="0,0,10,0" Padding="18,8" Cursor="Hand"/>

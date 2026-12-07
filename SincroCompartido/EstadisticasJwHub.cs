@@ -239,9 +239,12 @@ public static class EstadisticasJwHub
 
 
     /// <summary>
-    /// Las cifras del circuito: del último mes de JW Hub, los publicadores activos y los cursos
-    /// bíblicos (sumando las congregaciones), y la media de auxiliares de sus últimos meses. Null
-    /// si no hay nada de JW Hub (entonces Inicio calcula con los informes de SCCosmos).
+    /// Las cifras del circuito: del último mes completo de JW Hub, los publicadores activos y los
+    /// cursos bíblicos (sumando las congregaciones), y la media de auxiliares de los 6 meses que
+    /// acaban en él (la suma entre 6). Completo: con al menos tantas congregaciones como el
+    /// anterior (un mes que acaba de cerrarse lo tienen solo las que ya han informado: con él, el
+    /// circuito salía con los publicadores de una congregación). Null si no hay nada de JW Hub
+    /// (entonces Inicio calcula con los informes de SCCosmos).
     /// </summary>
     public static Resumen? ResumenCircuito(IEnumerable<Mes> meses)
     {
@@ -256,8 +259,15 @@ public static class EstadisticasJwHub
             return null;
         }
 
-        var ultimo = porMes[0];
-        var paraMedia = porMes.Take(MesesMedia).ToList();
+        static int Congregaciones(IEnumerable<Mes> mes) => mes.Select(m => m.CongreCodigo).Distinct().Count();
+
+        var ultimo = porMes
+            .Where((g, i) => i == porMes.Count - 1 || Congregaciones(g) >= Congregaciones(porMes[i + 1]))
+            .First();
+
+        var paraMedia = porMes
+            .Where(g => g.Key <= ultimo.Key && g.Key > ultimo.Key.AddMonths(-MesesMedia))
+            .ToList();
 
         return new Resumen(
             ultimo.Key,

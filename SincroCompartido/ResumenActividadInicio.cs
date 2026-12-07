@@ -22,6 +22,32 @@ public static class ResumenActividadInicio
     /// <summary>Meses (con informes) de los que se saca la media de auxiliares.</summary>
     public const int MesesMedia = 6;
 
+    /// <summary>Los privilegios que cuentan en «Betel» (con cualquiera de ellos).</summary>
+    public static readonly string[] PrivilegiosBetel =
+    {
+        "Betel en el extranjero",
+        "Voluntario externo ocasional",
+        "Voluntario temporal (por tres meses o menos)",
+        "Miembro de la familia Betel expatriado",
+        "Miembro temporal de la familia Betel",
+        "Familiar de un betelita",
+        "Miembro permanente de la familia Betel",
+        "Voluntario a distancia",
+        "Asesor de Betel",
+        "Siervo a distancia",
+        "Voluntario temporal (por más de tres meses)",
+        "Residente de Watchtower",
+        "Personal desplazado de Betel o de Diseño y Construcción",
+        "Voluntario externo de tiempo completo",
+        "Miembro de la Orden que está temporalmente en Betel",
+        "Voluntario externo de tiempo parcial"
+    };
+
+    /// <summary>Si los privilegios de una persona (uno por línea) incluyen alguno de Betel.</summary>
+    public static bool EsDeBetel(string? privilegios) =>
+        !string.IsNullOrWhiteSpace(privilegios)
+        && PrivilegiosBetel.Any(p => privilegios.Contains(p, StringComparison.OrdinalIgnoreCase));
+
     public sealed class Resultado
     {
         /// <summary>Mes de los cursos bíblicos; null si ningún mes tiene informes.</summary>

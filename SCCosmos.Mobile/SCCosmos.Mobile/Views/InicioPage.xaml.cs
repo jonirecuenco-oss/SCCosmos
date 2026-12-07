@@ -1748,9 +1748,7 @@ public partial class InicioPage : ContentPage, IActualizableMobile
                 int betel =
                     personasActivas.Count(p =>
                         // Igual que en Windows.
-                        ContieneTexto(p.Privilegios, "Asesor de Betel")
-                        ||
-                        ContieneTexto(p.Privilegios, "Voluntario a distancia"));
+                        SCCosmos.Sincro.ResumenActividadInicio.EsDeBetel(p.Privilegios));
 
                 List<int> edades =
                     personasActivas

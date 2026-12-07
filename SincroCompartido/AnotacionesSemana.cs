@@ -33,6 +33,13 @@ public static class AnotacionesSemana
     public static string Clave(DateTime martes) =>
         martes.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
+    /// <summary>
+    /// La categoría de los archivos de la anotación de esa semana y perfil en Documentos (con su
+    /// contenido: se sincronizan como los demás documentos).
+    /// </summary>
+    public static string CategoriaArchivos(DateTime martes, string perfil) =>
+        $"Anotaciones de la semana|{Clave(martes)}|{perfil}";
+
     /// <summary>La anotación de la semana de ese perfil («» si no hay).</summary>
     public static string Leer(SqliteConnection conexion, DateTime martes, string perfil)
     {
