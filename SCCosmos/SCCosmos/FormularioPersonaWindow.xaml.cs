@@ -26,8 +26,6 @@ namespace SCCosmos
 
         private string _direccionInicial;
 
-        private static readonly HttpClient _httpClient = new HttpClient();
-        private DispatcherTimer _debounceMapas;
         private double _latitudActual = 0;
         private double _longitudActual = 0;
 
@@ -121,13 +119,6 @@ namespace SCCosmos
             {
                 TabActividad.Visibility = Visibility.Collapsed;
             }
-
-            if (!_httpClient.DefaultRequestHeaders.Contains("User-Agent"))
-                _httpClient.DefaultRequestHeaders.Add("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 SCCosmos/1.0");
-
-            _debounceMapas = new DispatcherTimer();
-            _debounceMapas.Interval = TimeSpan.FromMilliseconds(500);
-            _debounceMapas.Tick += BuscadorMapa_Tick;
 
             PersonaActualizada = new Persona
             {
@@ -1358,59 +1349,13 @@ namespace SCCosmos
         private void TxtDireccion_TextChanged(object sender, TextChangedEventArgs e)
         {
             if (!TxtDireccion.IsFocused) return;
-            string query = TxtDireccion.Text.Trim();
 
             // DESBLOQUEO: Si el usuario teclea en la dirección, se borran las coordenadas
-            // El botón vuelve a su estado original
+            // El botón vuelve a su estado original. (Al escribir no se busca nada: si no se
+            // fijan a mano, se buscan al guardar.)
             _latitudActual = 0;
             _longitudActual = 0;
             MostrarCoordenadas();
-
-            if (query.Length < 4) { PopupDirecciones.IsOpen = false; return; }
-
-            _debounceMapas.Stop();
-            _debounceMapas.Start();
-        }
-
-        private async void BuscadorMapa_Tick(object sender, EventArgs e)
-        {
-            _debounceMapas.Stop();
-            string query = TxtDireccion.Text.Trim();
-
-            try
-            {
-                string url = $"https://nominatim.openstreetmap.org/search?q={Uri.EscapeDataString(query)}&format=json&addressdetails=1&limit=5&countrycodes=es";
-                string response = await _httpClient.GetStringAsync(url);
-                var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
-                var resultados = JsonSerializer.Deserialize<List<NominatimResult>>(response, options);
-
-                if (resultados != null && resultados.Count > 0)
-                {
-                    ListaDirecciones.ItemsSource = resultados;
-                    PopupDirecciones.IsOpen = true;
-                }
-                else PopupDirecciones.IsOpen = false;
-            }
-            catch { PopupDirecciones.IsOpen = false; }
-        }
-
-        private void ListaDirecciones_SelectionChanged(object sender, SelectionChangedEventArgs e)
-        {
-            if (ListaDirecciones.SelectedItem is NominatimResult res)
-            {
-                TxtDireccion.Text = res.display_name;
-                if (double.TryParse(res.lat, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out double lt)) _latitudActual = lt;
-                if (double.TryParse(res.lon, System.Globalization.NumberStyles.Any, System.Globalization.CultureInfo.InvariantCulture, out double lg)) _longitudActual = lg;
-                MostrarCoordenadas();
-                PopupDirecciones.IsOpen = false;
-            }
-        }
-
-        public class NominatimResult
-        {
-            public string display_name { get; set; }
-            public string lat { get; set; }
-            public string lon { get; set; }
         }
 
         private void BtnToggleVincular_Click(object sender, RoutedEventArgs e)

@@ -1,8 +1,8 @@
 ﻿using System;
 using System.Net.Http;
-using System.Text.Json;
 using System.Windows;
 using System.Windows.Input;
+using SCCosmos.Sincro;
 
 namespace SCCosmos
 {
@@ -11,14 +11,12 @@ namespace SCCosmos
         public double LatitudFinal { get; private set; }
         public double LongitudFinal { get; private set; }
 
-        private static readonly HttpClient _httpClient = new HttpClient();
+        private static readonly HttpClient _httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+        private bool _buscando;
 
         public MapaCoordenadasWindow(double latInicial, double lonInicial, string direccionContexto)
         {
             InitializeComponent();
-
-            if (!_httpClient.DefaultRequestHeaders.Contains("User-Agent"))
-                _httpClient.DefaultRequestHeaders.Add("User-Agent", "Mozilla/5.0 SCCosmos/1.0");
 
             LatitudFinal = latInicial;
             LongitudFinal = lonInicial;
@@ -88,32 +86,48 @@ namespace SCCosmos
             TxtCoordenadas.Text = $"{LatitudFinal:F5}, {LongitudFinal:F5}";
         }
 
+        // Google, TomTom y OpenStreetMap, por ese orden (DireccionesPersonas, con su cupo de Google):
+        // lo que encuentre queda como las coordenadas elegidas.
         private async void BtnBuscar_Click(object sender, RoutedEventArgs e)
         {
-            if (string.IsNullOrWhiteSpace(TxtBuscador.Text)) return;
+            if (string.IsNullOrWhiteSpace(TxtBuscador.Text) || _buscando) return;
+
+            _buscando = true;
+            TxtCoordenadas.Text = "buscando…";
 
             try
             {
-                string url = $"https://nominatim.openstreetmap.org/search?q={Uri.EscapeDataString(TxtBuscador.Text)}&format=json&limit=1";
-                string response = await _httpClient.GetStringAsync(url);
-                var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
-                var resultados = JsonSerializer.Deserialize<System.Collections.Generic.List<FormularioPersonaWindow.NominatimResult>>(response, options);
+                var (ubicacion, contesto) = await DireccionesPersonas.SituarAsync(_httpClient, TxtBuscador.Text,
+                    DatabaseHelper.ObtenerConfiguracion(LugaresGoogle.ClaveApi, ""), DatabaseHelper.ObtenerConfiguracion(LugaresTomTom.ClaveApi, ""),
+                    System.Threading.CancellationToken.None);
 
-                if (resultados != null && resultados.Count > 0)
+                if (ubicacion is not null)
                 {
-                    double lat = double.Parse(resultados[0].lat, System.Globalization.CultureInfo.InvariantCulture);
-                    double lon = double.Parse(resultados[0].lon, System.Globalization.CultureInfo.InvariantCulture);
+                    LatitudFinal = ubicacion.Latitud;
+                    LongitudFinal = ubicacion.Longitud;
+                    TxtCoordenadas.Text = $"{LatitudFinal:F5}, {LongitudFinal:F5} (de {ubicacion.Fuente})";
 
-                    LatitudFinal = lat;
-                    LongitudFinal = lon;
-                    TxtCoordenadas.Text = $"{lat:F5}, {lon:F5}";
-
-                    try { WbMapa.InvokeScript("setViewAndMarker", new object[] { lat, lon, 16 }); } catch { }
+                    try { WbMapa.InvokeScript("setViewAndMarker", new object[] { LatitudFinal, LongitudFinal, 17 }); } catch { }
+                    return;
                 }
-                else MessageBox.Show("No se encontró esa dirección.", "Búsqueda", MessageBoxButton.OK, MessageBoxImage.Information);
+
+                MostrarElegidas();
+                MessageBox.Show(contesto ? "No se encontró esa dirección." : "No se ha podido buscar: no hay conexión.", "Búsqueda",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
             }
-            catch { }
+            catch
+            {
+                MostrarElegidas();
+            }
+            finally
+            {
+                _buscando = false;
+            }
         }
+
+        // Las que había (sin búsqueda que las cambie).
+        private void MostrarElegidas() =>
+            TxtCoordenadas.Text = LatitudFinal != 0 || LongitudFinal != 0 ? $"{LatitudFinal:F5}, {LongitudFinal:F5}" : "Ninguna";
 
         private void TxtBuscador_KeyDown(object sender, KeyEventArgs e)
         {

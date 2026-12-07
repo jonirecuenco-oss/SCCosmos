@@ -169,17 +169,25 @@
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
                             <StackPanel VerticalAlignment="Center">
-                                <ContentPresenter Content="{Binding Direccion}" ContentTemplate="{StaticResource PlantillaDato}"/>
-                                <!-- La dirección corregida (limpia o la de Google): se guarda en vez de la de la lista solo si se marca -->
-                                <CheckBox IsChecked="{Binding UsarPropuesta, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                          IsEnabled="{Binding Direccion.Guardar}"
-                                          Visibility="{Binding HayPropuesta, Converter={StaticResource SiVisible}}"
-                                          MinWidth="0" Margin="0,0,6,4" ToolTip="Guardar la dirección corregida en vez de la de la lista">
-                                    <TextBlock TextWrapping="Wrap" FontSize="12">
-                                        <Run Text="Corregida:" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
-                                        <Run Text="{Binding Propuesta, Mode=OneWay}"/>
-                                    </TextBlock>
-                                </CheckBox>
+                                <!-- (El ContentPresenter toma su contenido como contexto: la visibilidad, fuera) -->
+                                <Border Visibility="{Binding DireccionFija, Converter={StaticResource SiVisible}}">
+                                    <ContentPresenter Content="{Binding Direccion}" ContentTemplate="{StaticResource PlantillaDato}"/>
+                                </Border>
+                                <!-- Se va a guardar: su casilla y la de la lista tal cual, para corregirla a mano -->
+                                <Grid Margin="0,4,6,4" Visibility="{Binding DireccionEditable, Converter={StaticResource SiVisible}}">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <CheckBox IsChecked="{Binding Direccion.Guardar, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                              VerticalAlignment="Top" MinWidth="0" Margin="0,4,2,0" ToolTip="Guardar este dato de esta persona"/>
+                                    <StackPanel Grid.Column="1">
+                                        <TextBox Text="{Binding DireccionEditada, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                 IsEnabled="{Binding Direccion.Guardar}" TextWrapping="Wrap" TextAlignment="Left"
+                                                 ToolTip="Se guarda como esté escrita aquí: se puede corregir a mano"/>
+                                        <TextBlock Text="{Binding Direccion.Nota}" FontSize="11" TextWrapping="Wrap" Margin="0,2,0,0" Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
+                                    </StackPanel>
+                                </Grid>
                             </StackPanel>
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
@@ -201,11 +209,9 @@
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
-            <TextBlock Text="Solo se guardan las filas marcadas y, de cada una, los datos con su casilla marcada: lo que en la lista está vacío no borra nada. Si cambia la dirección, su chincheta del mapa se vuelve a buscar con la nueva."
+            <TextBlock Text="Solo se guardan las filas marcadas y, de cada una, los datos con su casilla marcada: lo que en la lista está vacío no borra nada. La dirección se guarda como esté escrita en su cuadro (se puede corregir a mano); si cambia, su chincheta del mapa se vuelve a buscar con la nueva."
                        TextWrapping="Wrap" FontSize="12" VerticalAlignment="Center" Margin="0,0,16,0" Foreground="{DynamicResource TextFillColorTertiaryBrush}"/>
             <StackPanel Grid.Column="1" Orientation="Horizontal">
-                <ui:Button x:Name="BtnUsarCorregidas" Cursor="Hand" Appearance="Secondary" Margin="0,0,10,0" Visibility="Collapsed" Click="BtnUsarCorregidas_Click"
-                           ToolTip="Marca la dirección corregida en todas las filas que la tienen (luego se puede desmarcar una a una)"/>
                 <ui:Button Content="Omitir" Cursor="Hand" Appearance="Secondary" Margin="0,0,10,0" Click="BtnOmitir_Click"/>
                 <ui:Button x:Name="BtnGuardar" Content="Guardar" Cursor="Hand" Appearance="Primary" Icon="{ui:SymbolIcon Checkmark24}" Click="BtnGuardar_Click"/>
             </StackPanel>
