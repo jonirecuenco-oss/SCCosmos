@@ -314,8 +314,30 @@
 
                 <VerticalStackLayout Spacing="10">
 
-                    <Grid ColumnDefinitions="*,Auto"
+                    <Grid ColumnDefinitions="*,Auto,Auto"
                           ColumnSpacing="8">
+
+                        <!-- Dónde: donde estoy, la actividad de la semana o un pueblo de la congregación (UbicacionTiempo) -->
+                        <Border
+                            Grid.Column="2"
+                            Stroke="{StaticResource Borde}"
+                            StrokeThickness="1"
+                            Padding="10,4"
+                            VerticalOptions="Center">
+
+                            <Border.StrokeShape>
+                                <RoundRectangle CornerRadius="12"/>
+                            </Border.StrokeShape>
+
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Tapped="UbicacionTiempo_Tapped"/>
+                            </Border.GestureRecognizers>
+
+                            <Label
+                                Text="📍 Ubicación"
+                                TextColor="{StaticResource TextoSecundario}"
+                                FontSize="12"/>
+                        </Border>
 
                         <Label
                             x:Name="LblTituloTiempo"

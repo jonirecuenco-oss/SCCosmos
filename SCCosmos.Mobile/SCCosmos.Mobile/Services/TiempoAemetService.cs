@@ -45,18 +45,65 @@ public static class TiempoAemetService
     // =========================================================================
 
     /// <summary>
-    /// El salón de la congregación que se visita ese día (de martes a
-    /// domingo) o, si no hay visita, la última ubicación del móvil.
+    /// Lo elegido en el cuadro del tiempo esa semana (UbicacionTiempo) o, si
+    /// no, el salón de la congregación que se visita ese día (de martes a
+    /// domingo) y, sin visita, la última ubicación del móvil.
     /// </summary>
     public static LugarTiempo? LugarParaDia(DateTime dia) =>
-        LugarVisita(dia) ?? UbicacionGuardada();
+        UbicacionTiempo.LugarParaDia(
+            DatabaseHelper.ObtenerConfiguracion(UbicacionTiempo.Clave),
+            dia,
+            () => LugarVisita(dia),
+            UbicacionGuardada);
 
 
     public static bool HayVisita(DateTime dia) =>
         LugarVisita(dia) is not null;
 
 
-    private static LugarTiempo? LugarVisita(DateTime dia)
+    /// <summary>Las opciones del botón de la ubicación para ese día y cuál está puesta.</summary>
+    public static (List<UbicacionTiempo.Opcion> Opciones, int Elegida) OpcionesParaDia(DateTime dia)
+    {
+        var visita = Visita(dia);
+
+        List<LugarTiempo> pueblos =
+            visita is { } v
+                ? UbicacionTiempo.PueblosDeLaVisita(
+                    v.Lugar,
+                    DatabaseHelper.ObtenerPueblosTerritorio(v.Codigo),
+                    DatabaseHelper.ObtenerDireccionesCongregacion(v.Codigo))
+                : new List<LugarTiempo>();
+
+        var opciones =
+            UbicacionTiempo.Opciones("Donde estoy", UbicacionGuardada(), visita?.Lugar, pueblos);
+
+        return (opciones, UbicacionTiempo.Elegida(opciones, DatabaseHelper.ObtenerConfiguracion(UbicacionTiempo.Clave), dia));
+    }
+
+
+    /// <summary>
+    /// Guarda la opción elegida para la semana de ese día (se sincroniza con el
+    /// PC); con «donde estoy», antes mira dónde está el móvil (desde el widget,
+    /// sin pedir el permiso: fuera de la app no se puede).
+    /// </summary>
+    public static async Task ElegirAsync(DateTime dia, UbicacionTiempo.Opcion opcion, bool pedirPermiso = true)
+    {
+        if (opcion.Tipo == UbicacionTiempo.DondeEstoy)
+        {
+            await ActualizarUbicacionAsync(pedirPermiso);
+        }
+
+        string valor = await UbicacionTiempo.ValorAsync(dia, opcion, CancellationToken.None);
+
+        await Task.Run(() => DatabaseHelper.GuardarConfiguracion(UbicacionTiempo.Clave, valor));
+    }
+
+
+    private static LugarTiempo? LugarVisita(DateTime dia) =>
+        Visita(dia)?.Lugar;
+
+
+    private static (LugarTiempo Lugar, string Codigo)? Visita(DateTime dia)
     {
         // El lunes ya no se está en la congregación (la visita acaba el domingo).
         if (dia.DayOfWeek == DayOfWeek.Monday)
@@ -80,12 +127,13 @@ public static class TiempoAemetService
 
         return ine is null
             ? null
-            : new LugarTiempo(
+            : (new LugarTiempo(
                 ine,
                 TiempoAemet.NombreMunicipio(ine, visita.Value.Municipio),
                 "Visita a " + visita.Value.Congregacion,
                 visita.Value.Latitud,
-                visita.Value.Longitud);
+                visita.Value.Longitud),
+               visita.Value.Codigo);
     }
 
 

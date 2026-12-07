@@ -1387,6 +1387,31 @@ internal static class Programa
 
         var ventana = new PueblosTerritorioWindow(new Congregacion { Codigo = "778", Nombre = "Almendralejo", Municipio = "Almendralejo", Provincia = "Badajoz" });
         Ver("Pueblos: la ventana dice el del salón", ((TextBlock)ventana.FindName("TxtSalon")).Text, "El del salón: Almendralejo.");
+
+        // La ubicación elegida para el tiempo (UbicacionTiempo): solo esa semana, y qué sitio sale cada día.
+        var salon = new LugarTiempo("10180", "Talayuela", "Visita a Talayuela", 39.98, -5.60);
+        var aqui = new LugarTiempo("06015", "Badajoz", "Tu ubicación", 38.88, -6.97);
+        var millanes = new LugarTiempo("10122", "Millanes", "Visita a Talayuela", 39.85, -5.58);
+        var miercoles = new DateTime(2026, 12, 9);
+        string eleccion = UbicacionTiempo.Escribir(miercoles, new UbicacionTiempo.Opcion(UbicacionTiempo.Pueblo, "Millanes", millanes));
+        string Lugar(string? e, DateTime dia, LugarTiempo? actividad) => UbicacionTiempo.LugarParaDia(e, dia, () => actividad, () => aqui)?.Nombre ?? "nada";
+        Ver("Tiempo: el pueblo elegido vale para su semana (de martes a lunes) y solo los días de la visita; la semana siguiente, el salón",
+            string.Join(" | ", Lugar(eleccion, new DateTime(2026, 12, 8), salon), Lugar(eleccion, new DateTime(2026, 12, 13), salon),
+                Lugar(eleccion, new DateTime(2026, 12, 14), null), Lugar(eleccion, new DateTime(2026, 12, 16), salon), Lugar(null, miercoles, salon), Lugar(null, miercoles, null)),
+            "Millanes | Millanes | Badajoz | Talayuela | Talayuela | Badajoz");
+        string dondeEstoy = UbicacionTiempo.Escribir(miercoles, new UbicacionTiempo.Opcion(UbicacionTiempo.DondeEstoy, "Donde estoy", null));
+        Ver("Tiempo: «donde estoy» en la semana de la visita; sin saber dónde, el salón",
+            Lugar(dondeEstoy, miercoles, salon) + " | " + (UbicacionTiempo.LugarParaDia(dondeEstoy, miercoles, () => salon, () => null)?.Nombre ?? "nada"),
+            "Badajoz | Talayuela");
+        var opciones = UbicacionTiempo.Opciones("Donde estoy", aqui, salon, new[] { millanes, salon, millanes });
+        Ver("Tiempo: las opciones (sin repetir ni el salón entre los pueblos) y cuál está puesta",
+            string.Join(" · ", opciones.Select(o => o.Texto)) + " | " + UbicacionTiempo.Elegida(opciones, eleccion, miercoles)
+                + " " + UbicacionTiempo.Elegida(opciones, null, miercoles) + " " + UbicacionTiempo.Elegida(opciones, dondeEstoy, miercoles)
+                + " | " + UbicacionTiempo.Opciones("Donde estoy", null, null, Array.Empty<LugarTiempo>()).Count,
+            "Donde estoy (Badajoz) · Visita a Talayuela: Talayuela (salón) · Millanes | 2 1 0 | 1");
+        Ver("Tiempo: lo guardado de un pueblo se lee igual",
+            UbicacionTiempo.Leer(eleccion, miercoles)?.Lugar?.ToString() ?? "nada",
+            millanes.ToString());
     }
 
     // El requisito de horas (50; 40 la esposa de 40 años o más) y si se va con atraso en el mes.

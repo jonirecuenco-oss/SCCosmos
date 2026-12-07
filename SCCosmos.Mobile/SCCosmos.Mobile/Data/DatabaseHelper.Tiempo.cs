@@ -15,10 +15,10 @@ public static partial class DatabaseHelper
 {
     /// <summary>
     /// La visita de la semana que empieza ese martes: congregación, su
-    /// municipio y provincia, y las coordenadas del salón. Null si esa semana
-    /// no hay visita.
+    /// municipio y provincia, las coordenadas del salón y su código (para sus
+    /// pueblos). Null si esa semana no hay visita.
     /// </summary>
-    public static (string Congregacion, string Municipio, string Provincia, double Latitud, double Longitud)?
+    public static (string Congregacion, string Municipio, string Provincia, double Latitud, double Longitud, string Codigo)?
         ObtenerVisitaParaTiempo(DateTime martes)
     {
         try
@@ -37,7 +37,8 @@ public static partial class DatabaseHelper
                        COALESCE(c.Municipio, ''),
                        COALESCE(c.Provincia, ''),
                        COALESCE(c.Latitud, 0),
-                       COALESCE(c.Longitud, 0)
+                       COALESCE(c.Longitud, 0),
+                       COALESCE(c.Codigo, '')
                 FROM Semanas s
                 LEFT JOIN Congregaciones c
                     ON c.Nombre = s.Congregacion
@@ -64,7 +65,8 @@ public static partial class DatabaseHelper
                 reader.GetString(1),
                 reader.GetString(2),
                 Convert.ToDouble(reader.GetValue(3)),
-                Convert.ToDouble(reader.GetValue(4)));
+                Convert.ToDouble(reader.GetValue(4)),
+                reader.GetString(5));
         }
         catch
         {

@@ -77,8 +77,6 @@
                       BorderThickness="1"
                       BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
                       Background="Transparent"
-                      RowBackground="Transparent"
-                      AlternatingRowBackground="Transparent"
                       EnableRowVirtualization="True"
                       VirtualizingPanel.IsVirtualizingWhenGrouping="True"
                       VirtualizingPanel.ScrollUnit="Pixel"
@@ -106,7 +104,8 @@
                         <Style.Triggers>
                             <!-- SEMANA ACTUAL -->
                             <DataTrigger Binding="{Binding IsActual}" Value="True">
-                                <Setter Property="Background" Value="#664BA3E3"/>
+                                <!-- Azul claro y suave en toda la fila (las celdas son transparentes: CellStyle) -->
+                                <Setter Property="Background" Value="#404BA3E3"/>
                                 <!-- Solo "encendemos" el color del borde, el grosor de 4px ya está aplicado -->
                                 <Setter Property="BorderBrush" Value="#4BA3E3"/>
                                 <Setter Property="FontWeight" Value="SemiBold"/>
@@ -120,6 +119,13 @@
                         </Style.Triggers>
                     </Style>
                 </DataGrid.RowStyle>
+
+                <!-- Las celdas, sin fondo propio: así se ve el de la fila (la semana actual) -->
+                <DataGrid.CellStyle>
+                    <Style TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
+                        <Setter Property="Background" Value="Transparent"/>
+                    </Style>
+                </DataGrid.CellStyle>
 
                 <DataGrid.GroupStyle>
                     <GroupStyle>

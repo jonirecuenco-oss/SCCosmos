@@ -721,6 +721,54 @@ public partial class InicioPage : ContentPage, IActualizableMobile
     /// visita se puede cambiar de día) o el de hoy, en el sitio donde se va a
     /// estar: el salón de la congregación visitada o, si no, la ubicación.
     /// </summary>
+    // El día del cuadro del tiempo: el que se ve en la semana de la visita o, si no, hoy.
+    private DateTime DiaTiempo() =>
+        string.IsNullOrWhiteSpace(_codigoVisitaActual) || _diaPrograma == default
+            ? DateTime.Today
+            : _diaPrograma.Date;
+
+
+    /// <summary>
+    /// Dónde ver el tiempo esta semana: donde estoy, la actividad (el salón de la
+    /// visita) o un pueblo de la congregación. Se sincroniza y lo sigue el widget.
+    /// </summary>
+    private async void UbicacionTiempo_Tapped(object? sender, TappedEventArgs e)
+    {
+        try
+        {
+            DateTime dia = DiaTiempo();
+
+            var (opciones, elegida) =
+                await Task.Run(() => TiempoAemetService.OpcionesParaDia(dia));
+
+            // La puesta, con su marca (sin depender del color).
+            string[] textos =
+                opciones.Select((o, i) => (i == elegida ? "✓ " : "") + o.Texto).ToArray();
+
+            string? respuesta =
+                await DisplayActionSheet("¿Dónde quieres ver el tiempo esta semana?", "Cancelar", null, textos);
+
+            int indice = Array.IndexOf(textos, respuesta);
+
+            if (indice < 0 || indice == elegida)
+            {
+                return;
+            }
+
+            LblPieTiempo.Text = "Buscando el tiempo de " + opciones[indice].Texto + "…";
+            LblPieTiempo.IsVisible = true;
+
+            await TiempoAemetService.ElegirAsync(dia, opciones[indice]);
+            await CargarTiempoAsync();
+
+            SCCosmos.Mobile.Platforms.Android.SccosmosWidgetProvider.ActualizarTodos();
+        }
+        catch
+        {
+        }
+    }
+
+
     private async Task CargarTiempoAsync()
     {
         _cargaTiempo?.Cancel();
@@ -728,10 +776,7 @@ public partial class InicioPage : ContentPage, IActualizableMobile
         var cancelacion =
             _cargaTiempo = new CancellationTokenSource();
 
-        DateTime dia =
-            string.IsNullOrWhiteSpace(_codigoVisitaActual) || _diaPrograma == default
-                ? DateTime.Today
-                : _diaPrograma.Date;
+        DateTime dia = DiaTiempo();
 
         try
         {

@@ -34,8 +34,45 @@ namespace SCCosmos
         }
 
 
+        /// <summary>Lo elegido en el cuadro del tiempo esa semana o, si no, la visita y, sin ella, donde está el móvil.</summary>
         public static LugarTiempo LugarParaDia(DateTime dia) =>
-            LugarVisita(dia) ?? UbicacionMovil();
+            UbicacionTiempo.LugarParaDia(
+                DatabaseHelper.ObtenerConfiguracion(UbicacionTiempo.Clave, ""),
+                dia,
+                () => Visita(dia)?.Lugar,
+                UbicacionMovil);
+
+
+        /// <summary>Las opciones del botón de la ubicación para ese día y cuál está puesta.</summary>
+        public static (List<UbicacionTiempo.Opcion> Opciones, int Elegida) OpcionesParaDia(DateTime dia)
+        {
+            var visita = Visita(dia);
+
+            List<LugarTiempo> pueblos =
+                visita is { } v
+                    ? UbicacionTiempo.PueblosDeLaVisita(
+                        v.Lugar,
+                        DatabaseHelper.ObtenerPueblosTerritorio(v.Codigo),
+                        DatabaseHelper.ObtenerDireccionesCongregacion(v.Codigo))
+                    : new List<LugarTiempo>();
+
+            var opciones =
+                UbicacionTiempo.Opciones("Donde está tu móvil", UbicacionMovil(), visita?.Lugar, pueblos);
+
+            return (opciones, UbicacionTiempo.Elegida(opciones, DatabaseHelper.ObtenerConfiguracion(UbicacionTiempo.Clave, ""), dia));
+        }
+
+
+        /// <summary>Si el móvil ha dicho dónde está (si no, «Donde está tu móvil» no se puede elegir).</summary>
+        public static bool SabeDondeEstaElMovil() => UbicacionMovil() != null;
+
+
+        /// <summary>Guarda la opción elegida para la semana de ese día (se sincroniza con el móvil).</summary>
+        public static async Task ElegirAsync(DateTime dia, UbicacionTiempo.Opcion opcion)
+        {
+            string valor = await UbicacionTiempo.ValorAsync(dia, opcion, CancellationToken.None);
+            DatabaseHelper.GuardarConfiguracion(UbicacionTiempo.Clave, valor);
+        }
 
 
         /// <summary>El sitio de una congregación, para su tiempo en Circuito.</summary>
@@ -50,7 +87,7 @@ namespace SCCosmos
                     congregacion.Nombre);
 
 
-        private static LugarTiempo LugarVisita(DateTime dia)
+        private static (LugarTiempo Lugar, string Codigo)? Visita(DateTime dia)
         {
             // El lunes ya no se está en la congregación (la visita acaba el domingo).
             if (dia.DayOfWeek == DayOfWeek.Monday)
@@ -76,7 +113,8 @@ namespace SCCosmos
                            COALESCE(c.Municipio, ''),
                            COALESCE(c.Provincia, ''),
                            COALESCE(c.Latitud, 0),
-                           COALESCE(c.Longitud, 0)
+                           COALESCE(c.Longitud, 0),
+                           COALESCE(c.Codigo, '')
                     FROM Semanas s
                     LEFT JOIN Congregaciones c
                         ON c.Nombre = s.Congregacion
@@ -101,12 +139,13 @@ namespace SCCosmos
 
                 return ine == null
                     ? null
-                    : new LugarTiempo(
+                    : (new LugarTiempo(
                         ine,
                         TiempoAemet.NombreMunicipio(ine, municipio),
                         "Visita a " + lector.GetString(0),
                         Convert.ToDouble(lector.GetValue(3), CultureInfo.InvariantCulture),
-                        Convert.ToDouble(lector.GetValue(4), CultureInfo.InvariantCulture));
+                        Convert.ToDouble(lector.GetValue(4), CultureInfo.InvariantCulture)),
+                       lector.GetString(5));
             }
             catch
             {

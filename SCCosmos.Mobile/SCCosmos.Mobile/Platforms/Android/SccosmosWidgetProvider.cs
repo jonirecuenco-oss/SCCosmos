@@ -422,6 +422,25 @@ public class SccosmosWidgetProvider : AppWidgetProvider
                 break;
             }
 
+            case "ubicacion_tiempo":
+            {
+                // Dónde ver el tiempo: una ventanita sobre el escritorio (sin abrir la app).
+                try
+                {
+                    var ubicacion =
+                        new Intent(contexto, typeof(UbicacionTiempoDialogActivity));
+
+                    ubicacion.AddFlags(ActivityFlags.NewTask);
+
+                    contexto.StartActivity(ubicacion);
+                }
+                catch
+                {
+                }
+
+                break;
+            }
+
             case "horas":
             {
                 try

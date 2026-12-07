@@ -237,10 +237,13 @@
                                         </DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>
 
-                                    <DataGridTemplateColumn Header="Acciones" Width="100" IsReadOnly="True">
+                                    <DataGridTemplateColumn Header="Acciones" Width="176" IsReadOnly="True">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
                                                 <StackPanel Orientation="Horizontal">
+                                                    <!-- También aquí, a la derecha (como las dos primeras columnas), para no tener que volver al principio de la fila -->
+                                                    <ui:Button Click="BtnTiempoCongregacion_Click" Appearance="Transparent" Padding="6" Margin="0,0,2,0" Icon="{ui:SymbolIcon WeatherPartlyCloudyDay24}" ToolTip="Tiempo de AEMET"/>
+                                                    <ui:Button Click="BtnEstadisticasCongregacion_Click" Appearance="Transparent" Padding="6" Margin="0,0,8,0" Icon="{ui:SymbolIcon DataBarVertical24}" ToolTip="Estadísticas de JW Hub"/>
                                                     <ui:Button Icon="{ui:SymbolIcon Edit24}" Margin="0,0,5,0" Padding="6" Click="BtnEditarCongregacion_Click" Tag="{Binding}" ToolTip="Editar"/>
                                                     <ui:Button Icon="{ui:SymbolIcon Delete24}" Appearance="Danger" Padding="6" Click="BtnBorrarCongregacion_Click" Tag="{Binding}" ToolTip="Eliminar"/>
                                                 </StackPanel>

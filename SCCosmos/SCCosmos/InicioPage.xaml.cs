@@ -1382,8 +1382,66 @@ namespace SCCosmos
 
         private System.Threading.CancellationTokenSource _cargaTiempo;
 
+        // El día del cuadro del tiempo (para volver a cargarlo al elegir la ubicación).
+        private DateTime _diaTiempo = DateTime.Today;
+
+        private async void BtnUbicacionTiempo_Click(object sender, RoutedEventArgs e)
+        {
+            DateTime dia = _diaTiempo;
+            var (opciones, elegida) = await Task.Run(() => TiempoPc.OpcionesParaDia(dia));
+            bool sabeDondeEstaElMovil = await Task.Run(TiempoPc.SabeDondeEstaElMovil);
+
+            var menu = new ContextMenu { PlacementTarget = BtnUbicacionTiempo, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+
+            for (int i = 0; i < opciones.Count; i++)
+            {
+                UbicacionTiempo.Opcion opcion = opciones[i];
+
+                // Entre «donde está el móvil» y lo de la visita, una raya; y antes de sus pueblos, su título.
+                if (i == 1)
+                {
+                    menu.Items.Add(new Separator());
+                }
+
+                if (opcion.Tipo == UbicacionTiempo.Pueblo && opciones[i - 1].Tipo != UbicacionTiempo.Pueblo)
+                {
+                    menu.Items.Add(new MenuItem { Header = "Pueblos de la congregación", IsEnabled = false });
+                }
+
+                var item = new MenuItem
+                {
+                    Header = opcion.Texto,
+                    IsChecked = i == elegida,
+                    IsEnabled = opcion.Tipo != UbicacionTiempo.DondeEstoy || sabeDondeEstaElMovil,
+                    ToolTip = opcion.Tipo == UbicacionTiempo.DondeEstoy && !sabeDondeEstaElMovil
+                        ? "El móvil todavía no ha dicho dónde está (se ve al abrir SCCosmos en el móvil)."
+                        : null
+                };
+
+                ToolTipService.SetShowOnDisabled(item, true);
+
+                item.Click += async (_, _) =>
+                {
+                    try
+                    {
+                        await TiempoPc.ElegirAsync(dia, opcion);
+                    }
+                    catch
+                    {
+                    }
+
+                    await CargarTiempoAsync(dia);
+                };
+
+                menu.Items.Add(item);
+            }
+
+            menu.IsOpen = true;
+        }
+
         private async Task CargarTiempoAsync(DateTime dia)
         {
+            _diaTiempo = dia;
             _cargaTiempo?.Cancel();
 
             var cancelacion =

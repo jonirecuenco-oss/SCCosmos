@@ -145,9 +145,14 @@
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <TextBlock x:Name="TxtTituloTiempo" Text="TIEMPO" Style="{StaticResource Rotulo}" VerticalAlignment="Center"/>
                         <TextBlock x:Name="TxtMaxMinTiempo" Grid.Column="1" Style="{StaticResource NotaDato}" FontSize="13" VerticalAlignment="Center"/>
+                        <!-- Dónde: donde está el móvil, la actividad de la semana o un pueblo de la congregación que se visita (UbicacionTiempo) -->
+                        <ui:Button x:Name="BtnUbicacionTiempo" Grid.Column="2" Content="Ubicación" Icon="{ui:SymbolIcon Location24}" Appearance="Secondary"
+                                   Padding="10,4" Margin="14,0,0,0" Cursor="Hand" VerticalAlignment="Center"
+                                   ToolTip="Elegir dónde ver el tiempo esta semana" Click="BtnUbicacionTiempo_Click"/>
                     </Grid>
 
                     <ScrollViewer x:Name="ScrollHorasTiempo" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" PreviewMouseWheel="ScrollTiempo_PreviewMouseWheel">

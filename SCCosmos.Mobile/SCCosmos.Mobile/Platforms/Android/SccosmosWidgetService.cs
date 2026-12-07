@@ -59,6 +59,10 @@ public class SccosmosWidgetFactory
     private const int TipoAvisoTiempo =
         6;
 
+    // La cabecera del tiempo: el sitio y el botón de la ubicación.
+    private const int TipoCabeceraTiempo =
+        7;
+
 
     private sealed class Fila
     {
@@ -105,7 +109,7 @@ public class SccosmosWidgetFactory
         null;
 
     public int ViewTypeCount =>
-        7;
+        8;
 
 
     public void OnCreate()
@@ -316,9 +320,8 @@ public class SccosmosWidgetFactory
 
             _filas.Add(new Fila
             {
-                Tipo = TipoSeccion,
-                Texto = tiempo.Lugar.ToUpper(CultureInfo.GetCultureInfo("es-ES")) + extremos,
-                Color = "#F5C451"
+                Tipo = TipoCabeceraTiempo,
+                Texto = tiempo.Lugar.ToUpper(CultureInfo.GetCultureInfo("es-ES")) + extremos
             });
 
             List<HoraTiempo> horas =
@@ -420,6 +423,24 @@ public class SccosmosWidgetFactory
                             Resource.Id.fila_seccion_texto,
                             global::Android.Graphics.Color.ParseColor(fila.Color));
                     }
+
+                    return vistas;
+                }
+
+                case TipoCabeceraTiempo:
+                {
+                    var vistas =
+                        new RemoteViews(
+                            _contexto.PackageName,
+                            Resource.Layout.widget_fila_tiempo_cabecera);
+
+                    vistas.SetTextViewText(
+                        Resource.Id.tiempo_cabecera_texto,
+                        fila.Texto);
+
+                    // El botón (y el sitio) abren la ventanita para elegir dónde.
+                    SccosmosWidgetProvider.PonerClicItem(vistas, Resource.Id.tiempo_cabecera_ubicacion, "ubicacion_tiempo");
+                    SccosmosWidgetProvider.PonerClicItem(vistas, Resource.Id.tiempo_cabecera_texto, "ubicacion_tiempo");
 
                     return vistas;
                 }
