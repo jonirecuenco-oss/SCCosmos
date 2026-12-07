@@ -3367,7 +3367,10 @@ public static class ConvertidorS21
 
         static string Dos(int n) => n.ToString("00", CultureInfo.InvariantCulture);
 
-        static string Anio(string a) => a.Length == 2 ? (int.Parse(a, CultureInfo.InvariantCulture) > 30 ? "19" : "20") + a : a;
+        // Con dos cifras, del siglo XXI salvo que caiga en el futuro (un nacimiento del 28 es de 1928).
+        static string Anio(string a) => a.Length == 2
+            ? (2000 + int.Parse(a, CultureInfo.InvariantCulture) > DateTime.Today.Year ? "19" : "20") + a
+            : a;
 
         static bool Valida(int dia, int mes, string anio) =>
             mes is >= 1 and <= 12
@@ -3420,7 +3423,20 @@ public static class ConvertidorS21
 
         if (!coincidencia.Success)
         {
-            return texto;
+            // La de JW Hub en el campo («Ene 15 1980») o escrita a mano; si no, tal cual.
+            Match deHub = Regex.Match(texto, @"^(\p{L}{3,4})\.?\s+(\d{1,2}),?\s+(\d{4})$");
+
+            if (deHub.Success
+                && MesesAbrev.TryGetValue(deHub.Groups[1].Value, out int mesHub)
+                && int.Parse(deHub.Groups[2].Value, CultureInfo.InvariantCulture) is >= 1 and <= 31 and int diaHub)
+            {
+                return diaHub.ToString("00", CultureInfo.InvariantCulture)
+                    + "-" + mesHub.ToString("00", CultureInfo.InvariantCulture)
+                    + "-" + deHub.Groups[3].Value;
+            }
+
+            string escrita = FechaEscrita(texto);
+            return escrita.Length > 0 ? escrita : texto;
         }
 
         int dia = int.Parse(coincidencia.Groups[1].Value);
@@ -3429,7 +3445,8 @@ public static class ConvertidorS21
 
         if (anio.Length == 2)
         {
-            anio = (int.Parse(anio) > 30 ? "19" : "20") + anio;
+            // Del siglo XXI salvo que caiga en el futuro (como en FechaEscrita).
+            anio = (2000 + int.Parse(anio) > DateTime.Today.Year ? "19" : "20") + anio;
         }
 
         return dia.ToString("00", CultureInfo.InvariantCulture)

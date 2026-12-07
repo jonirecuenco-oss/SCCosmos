@@ -2148,8 +2148,12 @@ internal static class Programa
             "Prueba Ejemplo, Juan | 1 | Hombre | Otras ovejas | Anciano | Precursor regular | 2026 | 05-03-1980 | 10-06-1995");
         Ver("S-21: fechas escritas a mano (separadores sueltos, una «O» por un 0, con el nombre del mes, solo mes y año, imposibles)",
             string.Join(" | ", new[] { "05 - 03 - 1980", "5- 3 -80", "05 03 - 1980", "O5 - 03 - 19O5", "9 de Julio del 1999", "12 de Septiembre 1975",
-                "07 - 1985", "07 . 1985", "31 - 02 - 1980", "13 - 1985", "Hombre" }.Select(ConvertidorS21.FechaEscrita)),
-            "05-03-1980 | 05-03-1980 | 05-03-1980 | 05-03-1905 | 09-07-1999 | 12-09-1975 | 07-1985 | 07-1985 |  |  | ");
+                "07 - 1985", "07 . 1985", "31 - 02 - 1980", "13 - 1985", "Hombre", "05.03.28", "05.03.12" }.Select(ConvertidorS21.FechaEscrita)),
+            "05-03-1980 | 05-03-1980 | 05-03-1980 | 05-03-1905 | 09-07-1999 | 12-09-1975 | 07-1985 | 07-1985 |  |  |  | 05-03-1928 | 05-03-2012");
+        Ver("S-21 formulario: la fecha como la pone JW Hub en el campo («Ene 15 1980») y con puntos, a dd-mm-aaaa",
+            string.Join(" | ", new[] { "Ene 15 1980", "Sept 3 2001", "05.03.1980" }.Select(f =>
+                (string)typeof(ConvertidorS21).GetMethod("FechaFormulario", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!.Invoke(null, new object[] { f })!)),
+            "15-01-1980 | 03-09-2001 | 05-03-1980");
         Ver("S-21 con casillas de texto: los meses (participó, auxiliar, cursos, horas y notas)",
             string.Join(" · ", new[] { "septiembre", "octubre", "noviembre", "abril", "agosto" }.Select(Mes)),
             "P- /50/ · PA /51/ · P- 3/52/ · -- // · P- /61/55 HORAS - 5 CRÉDITO");
