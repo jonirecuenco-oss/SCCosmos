@@ -82,8 +82,9 @@ public static class ConvertidorS88
 
         var datos = new List<Dato>();
 
-        // El año de cada bloque o, si está vacío, el del otro bloque del mismo lado; y la
-        // izquierda es siempre el año anterior a la derecha (si pusieron el mismo en los dos).
+        // El año de cada bloque o, si está vacío, el del otro bloque del mismo lado. Si pusieron
+        // el mismo en los dos, la izquierda es el anterior; si los pusieron al revés (el más
+        // reciente a la izquierda, como en Cabeza del Buey), cada uno el suyo.
         var anios = new int?[5];
 
         for (int bloque = 1; bloque <= 4; bloque++)
@@ -93,7 +94,7 @@ public static class ConvertidorS88
 
         foreach ((int izquierda, int derecha) in new[] { (1, 2), (3, 4) })
         {
-            if (anios[izquierda] is int i && anios[derecha] is int d && i >= d)
+            if (anios[izquierda] is int i && anios[derecha] is int d && i == d)
             {
                 anios[izquierda] = d - 1;
             }
@@ -185,8 +186,9 @@ public static class ConvertidorS88
                 lados.Add((lado, meses, encima, anio));
             }
 
-            // La izquierda es el año anterior a la derecha (si pusieron el mismo en los dos).
-            if (lados[0].Anio is int izquierda && lados[1].Anio is int derecho && izquierda >= derecho)
+            // La izquierda es el año anterior a la derecha si pusieron el mismo en los dos (al
+            // revés, cada uno el suyo).
+            if (lados[0].Anio is int izquierda && lados[1].Anio is int derecho && izquierda == derecho)
             {
                 lados[0] = (lados[0].Palabras, lados[0].Meses, lados[0].Encima, derecho - 1);
             }

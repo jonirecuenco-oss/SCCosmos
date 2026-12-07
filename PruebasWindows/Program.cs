@@ -877,6 +877,15 @@ internal static class Programa
             })),
             "2023-09 EntreSemana 4/200 · 2024-09 EntreSemana 4/210");
 
+        Ver("S-88 formulario: los años al revés (el más reciente a la izquierda), cada bloque con el suyo",
+            Lista(ConvertidorS88.DeCampos(new Dictionary<string, string>
+            {
+                ["Service Year_1"] = "2027", ["Service Year_2"] = "2026", ["Service Year_3"] = "2027", ["Service Year_4"] = "2026",
+                ["1-Meeting_1"] = "4", ["1-Attendance_1"] = "136", ["2-Meeting_1"] = "4", ["2-Attendance_1"] = "120",
+                ["3-Meeting_2"] = "4", ["3-Attendance_2"] = "141"
+            })),
+            "2025-09 EntreSemana 4/120 · 2026-09 EntreSemana 4/136 · 2026-10 FinDeSemana 4/141");
+
         string carpeta = Path.Combine(Path.GetTempPath(), "s88_" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(carpeta);
         try
