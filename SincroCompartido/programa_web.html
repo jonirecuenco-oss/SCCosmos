@@ -274,7 +274,9 @@ window.BORRADOR = /*BORRADOR*/null;
         });
         if (r.ok) {
           try { localStorage.setItem("programa_nombre", nombre.value.trim()); } catch (e) { }
-          location.reload();
+          // Una navegación nueva desde esta misma página (no recargar: algunos navegadores tratan la
+          // recarga de una página abierta desde el correo como de otro sitio y no mandan la marca).
+          location.replace(location.pathname + location.search);
           return;
         }
         error.textContent = r.status === 429 ? "Demasiados intentos. Esperad unos minutos y volved a probar."

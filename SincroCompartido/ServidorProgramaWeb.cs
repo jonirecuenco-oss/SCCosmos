@@ -614,9 +614,13 @@ public sealed class ServidorProgramaWeb : IDisposable
 
         _fallosContrasena.TryRemove(codigo, out _);
 
+        // Lax, no Strict: con Strict, al abrir el enlace desde el correo (otro sitio) el navegador no
+        // la manda, y algunos (Safari, Samsung Internet…) tampoco al recargar después de la
+        // contraseña: se volvía a pedir sin fin. Lax sí va al abrir la página y nunca en un POST de
+        // otro sitio (los cambios siguen protegidos).
         string cookie =
             $"Set-Cookie: {NombreCookie}={ProgramaWebCambios.MarcaAcceso(codigo, contrasena!)}; Path=/programa/{codigo}; " +
-            "Max-Age=7776000; HttpOnly; Secure; SameSite=Strict\r\n";
+            "Max-Age=7776000; HttpOnly; Secure; SameSite=Lax\r\n";
 
         await ResponderAsync(red, 200, "application/json", "{\"ok\":true}", token, cookie);
     }
