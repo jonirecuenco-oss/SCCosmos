@@ -180,22 +180,6 @@
                                 </DataGrid.RowStyle>
 
                                 <DataGrid.Columns>
-                                    <!-- Tiempo de AEMET: se despliega debajo de la fila -->
-                                    <DataGridTemplateColumn Width="44">
-                                        <DataGridTemplateColumn.CellTemplate>
-                                            <DataTemplate>
-                                                <ui:Button Click="BtnTiempoCongregacion_Click" Appearance="Transparent" Padding="4" Icon="{ui:SymbolIcon WeatherPartlyCloudyDay24}" ToolTip="Tiempo de AEMET" HorizontalAlignment="Center"/>
-                                            </DataTemplate>
-                                        </DataGridTemplateColumn.CellTemplate>
-                                    </DataGridTemplateColumn>
-                                    <!-- Estadísticas de JW Hub de la congregación (EstadisticasJwHub), mes a mes -->
-                                    <DataGridTemplateColumn Width="44">
-                                        <DataGridTemplateColumn.CellTemplate>
-                                            <DataTemplate>
-                                                <ui:Button Click="BtnEstadisticasCongregacion_Click" Appearance="Transparent" Padding="4" Icon="{ui:SymbolIcon DataBarVertical24}" ToolTip="Estadísticas de JW Hub" HorizontalAlignment="Center"/>
-                                            </DataTemplate>
-                                        </DataGridTemplateColumn.CellTemplate>
-                                    </DataGridTemplateColumn>
                                     <DataGridTextColumn Header="Código" Binding="{Binding Codigo}" Width="65"/>
                                     <DataGridTextColumn Header="Nombre" Binding="{Binding Nombre}" Width="140"/>
                                     <DataGridTextColumn Header="Sección" Binding="{Binding NombreSeccion}" Width="70"/>
@@ -241,7 +225,7 @@
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
                                                 <StackPanel Orientation="Horizontal">
-                                                    <!-- También aquí, a la derecha (como las dos primeras columnas), para no tener que volver al principio de la fila -->
+                                                    <!-- Tiempo de AEMET (se despliega debajo de la fila) y estadísticas de JW Hub (EstadisticasJwHub), mes a mes -->
                                                     <ui:Button Click="BtnTiempoCongregacion_Click" Appearance="Transparent" Padding="6" Margin="0,0,2,0" Icon="{ui:SymbolIcon WeatherPartlyCloudyDay24}" ToolTip="Tiempo de AEMET"/>
                                                     <ui:Button Click="BtnEstadisticasCongregacion_Click" Appearance="Transparent" Padding="6" Margin="0,0,8,0" Icon="{ui:SymbolIcon DataBarVertical24}" ToolTip="Estadísticas de JW Hub"/>
                                                     <ui:Button Icon="{ui:SymbolIcon Edit24}" Margin="0,0,5,0" Padding="6" Click="BtnEditarCongregacion_Click" Tag="{Binding}" ToolTip="Editar"/>

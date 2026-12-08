@@ -4295,8 +4295,8 @@ public sealed class ProgramaVisitaUi
             ? ""
             : "con " + Original.Companero;
 
-    public bool MostrarCompanero =>
-        !string.IsNullOrWhiteSpace(Original.Companero);
+    // El acompañante ya no se guarda en el programa: no se enseña (ni el de las actividades antiguas).
+    public bool MostrarCompanero => false;
 
     public bool MostrarMapa =>
         Original.Latitud != 0

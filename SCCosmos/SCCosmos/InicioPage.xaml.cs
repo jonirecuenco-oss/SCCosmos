@@ -463,14 +463,6 @@ namespace SCCosmos
                 responsable = "";
             }
 
-            Persona acompanante =
-                ObtenerPersonaActual(
-                    actividad.CompaneroId);
-
-            string nombreAcompanante =
-                ObtenerNombrePreferido(
-                    acompanante);
-
             string ubicacion =
                 actividad.Direccion?.Trim() ?? "";
 
@@ -486,18 +478,10 @@ namespace SCCosmos
                         ? Visibility.Collapsed
                         : Visibility.Visible,
                 TipoActividad = tipo,
-                CompaneroNombre =
-                    string.IsNullOrWhiteSpace(nombreAcompanante)
-                        ? "Sin acompañante"
-                        : nombreAcompanante,
                 Ubicacion =
                     string.IsNullOrWhiteSpace(ubicacion)
                         ? ""
                         : "📍 " + ubicacion,
-                VerCompanero =
-                    string.IsNullOrWhiteSpace(nombreAcompanante)
-                        ? Visibility.Collapsed
-                        : Visibility.Visible,
                 VerUbicacion =
                     string.IsNullOrWhiteSpace(ubicacion)
                         ? Visibility.Collapsed
@@ -911,51 +895,6 @@ namespace SCCosmos
                 || string.Equals(valor, "Dormir", StringComparison.OrdinalIgnoreCase);
         }
 
-        private static Persona ObtenerPersonaActual(int personaId)
-        {
-            if (personaId <= 0)
-            {
-                return null;
-            }
-
-            Persona persona =
-                DatabaseHelper.ObtenerPersonaPorId(personaId);
-
-            if (persona != null
-                && persona.PersonaRaizId > 0)
-            {
-                Persona raiz =
-                    DatabaseHelper.ObtenerPersonaPorId(
-                        persona.PersonaRaizId);
-
-                if (raiz != null)
-                {
-                    persona = raiz;
-                }
-            }
-
-            return persona;
-        }
-
-        private static string ObtenerNombrePreferido(Persona persona)
-        {
-            if (persona == null)
-            {
-                return "";
-            }
-
-            if (!string.IsNullOrWhiteSpace(persona.NombreComun))
-            {
-                return persona.NombreComun.Trim();
-            }
-
-            if (!string.IsNullOrWhiteSpace(persona.NombreJWHub))
-            {
-                return persona.NombreJWHub.Trim();
-            }
-
-            return persona.Nombre?.Trim() ?? "";
-        }
 
         private void BtnVerVisita_Click(
             object sender,
@@ -1613,12 +1552,10 @@ namespace SCCosmos
             public string Hora { get; set; }
             public string Responsable { get; set; }
             public string TipoActividad { get; set; }
-            public string CompaneroNombre { get; set; }
             public string Ubicacion { get; set; }
             public string Direccion { get; set; }
             public double Latitud { get; set; }
             public double Longitud { get; set; }
-            public Visibility VerCompanero { get; set; }
             public Visibility VerUbicacion { get; set; }
             public Visibility VerResponsable { get; set; }
             public Visibility VerMapa { get; set; }

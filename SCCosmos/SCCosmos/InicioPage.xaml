@@ -224,8 +224,6 @@
                                         </Border>
                                         <StackPanel Grid.Column="2" VerticalAlignment="Center">
                                             <TextBlock Text="{Binding TipoActividad}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                                            <TextBlock Text="{Binding CompaneroNombre, StringFormat='Con {0}'}" FontSize="13"
-                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" Visibility="{Binding VerCompanero}"/>
                                             <TextBlock Text="{Binding Ubicacion}" FontSize="12" TextWrapping="Wrap"
                                                        Foreground="{DynamicResource TextFillColorTertiaryBrush}" Visibility="{Binding VerUbicacion}"/>
                                         </StackPanel>

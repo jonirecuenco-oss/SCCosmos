@@ -32,13 +32,7 @@
                     BackgroundColor="{StaticResource Superficie}"
                     TextColor="{StaticResource TextoPrincipal}" />
 
-            <Label Text="Acompañante / familia" TextColor="{StaticResource TextoSecundario}" FontSize="12" />
-            <Picker x:Name="PickerCompanero"
-                    ItemDisplayBinding="{Binding Nombre}"
-                    SelectedIndexChanged="PickerCompanero_SelectedIndexChanged"
-                    BackgroundColor="{StaticResource Superficie}"
-                    TextColor="{StaticResource TextoPrincipal}" />
-
+            <!-- (Sin acompañante: ya no se elige ni se guarda) -->
             <Label Text="Ubicación / dirección" TextColor="{StaticResource TextoSecundario}" FontSize="12" />
             <Entry x:Name="TxtUbicacion"
                    Placeholder="Dirección o lugar de la actividad"
@@ -47,23 +41,11 @@
                    PlaceholderColor="{StaticResource TextoTerciario}"
                    BackgroundColor="{StaticResource Superficie}" />
 
-            <Grid ColumnDefinitions="*,Auto"
-                  ColumnSpacing="8">
-                <Label x:Name="LblCoordenadas"
-                       Text="Sin coordenadas"
-                       TextColor="{StaticResource TextoTerciario}"
-                       FontSize="10"
-                       VerticalTextAlignment="Center" />
-
-                <Button Grid.Column="1"
-                        Text="Usar dirección del acompañante"
-                        Clicked="BtnUsarDireccionCompanero_Clicked"
-                        BackgroundColor="{StaticResource SuperficieAlta}"
-                        TextColor="#B9DEFF"
-                        FontSize="10"
-                        CornerRadius="8"
-                        Padding="9,5" />
-            </Grid>
+            <Label x:Name="LblCoordenadas"
+                   Text="Sin coordenadas"
+                   TextColor="{StaticResource TextoTerciario}"
+                   FontSize="10"
+                   VerticalTextAlignment="Center" />
 
             <Label Text="Hora (ej. 10:00)" TextColor="{StaticResource TextoSecundario}" FontSize="12" />
             <Entry x:Name="TxtHora"

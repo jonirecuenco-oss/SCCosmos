@@ -734,10 +734,12 @@ window.BORRADOR = /*BORRADOR*/null;
 
   // ---- 6. Archivos: se suben al momento a la carpeta de la visita, en el PC ----
   const MAX_ARCHIVO = 50 * 1024 * 1024;
-  // Por quién los prepara. Todos son obligatorios menos los marcados como opcionales y los
-  // que se llevarán en papel («fisico», con su casilla marcada). Los de «si» solo salen si la
-  // congregación lo es (Circuito en SCCosmos): las cuentas del Comité de Mantenimiento, la
-  // de contacto; la S-28, la coordinadora de idioma.
+  // Por quién los prepara. Todos son obligatorios menos los marcados como opcionales, los
+  // que se llevarán en papel («fisico», con su casilla marcada) y las cuentas («enPapel»: se
+  // pueden subir, pero hacen falta en papel igualmente, y lo dice su nota). Los de «si» solo
+  // salen si la congregación lo es (Circuito en SCCosmos): las cuentas del Comité de
+  // Mantenimiento, la de contacto; la S-28, la coordinadora de idioma.
+  const NOTA_EN_PAPEL = "Aunque puedes subirlas electrónicamente, necesitaré también el archivo en físico.";
   const ARCHIVOS = [
     { cargo: "Coordinador", tipo: "s61", titulo: "Información necesaria para la visita (S-61)" },
     { cargo: "Coordinador", tipo: "grupos", titulo: "Grupos de predicación" },
@@ -746,8 +748,8 @@ window.BORRADOR = /*BORRADOR*/null;
       explicacion: "Del año de servicio actual y el anterior. Súbelas por grupos de predicación." },
     { cargo: "Secretario", tipo: "s88", titulo: "Registro de asistencia a las reuniones de congregación (S-88)",
       explicacion: "Del año de servicio actual y el anterior." },
-    { cargo: "Secretario", tipo: "cuentas", titulo: "Cuentas de la congregación", fisico: "Las llevaré en físico" },
-    { cargo: "Secretario", tipo: "mantenimiento", titulo: "Cuentas del Comité de Mantenimiento del Salón del Reino", si: "contacto", fisico: "Las llevaré en físico" },
+    { cargo: "Secretario", tipo: "cuentas", titulo: "Cuentas de la congregación", enPapel: true },
+    { cargo: "Secretario", tipo: "mantenimiento", titulo: "Cuentas del Comité de Mantenimiento del Salón del Reino", si: "contacto", enPapel: true },
     { cargo: "Secretario", tipo: "contactos", titulo: "Datos de contacto de todos los publicadores (incluidos los inactivos)" },
     { cargo: "Superintendente de servicio", tipo: "s13", titulo: "Registro de asignación de territorio (S-13)" },
     { cargo: "Superintendente de servicio", tipo: "s28", titulo: "Movimiento mensual de publicaciones (S-28)", si: "coordinadoraIdioma" },
@@ -929,6 +931,7 @@ window.BORRADOR = /*BORRADOR*/null;
         b.append(el("div", { className: "cab" }, titulo, s.subir));
         if (a.explicacion) b.append(explicacion(a.explicacion));
         b.append(s.ul, s.input);
+        if (a.enPapel) b.append(nota([NOTA_EN_PAPEL]));
         if (a.fisico) {
           const casilla = el("input", { type: "checkbox", name: "fisico-" + a.tipo });
           casilla.setAttribute("aria-label", a.fisico + ": " + a.titulo);
@@ -1238,9 +1241,10 @@ window.BORRADOR = /*BORRADOR*/null;
       else if (quien && !texto) falta(b.querySelector('[name="asunto"]'), "Falta el asunto", donde);
     });
 
-    // Archivos: todos menos los opcionales y los que se llevarán en papel; de la S-21, cada grupo.
+    // Archivos: todos menos los opcionales, las cuentas (van en papel) y los que se llevarán en
+    // papel; de la S-21, cada grupo.
     if (V.archivos) {
-      ARCHIVOS.filter(a => !a.opcional && !(fisicos[a.tipo] && fisicos[a.tipo].checked)).forEach(a => {
+      ARCHIVOS.filter(a => !a.opcional && !a.enPapel && !(fisicos[a.tipo] && fisicos[a.tipo].checked)).forEach(a => {
         if (a.tipo === "s21") {
           [...gruposS21.children].forEach((g, i, grupos) => {
             if (g.querySelector("li.ok")) return;

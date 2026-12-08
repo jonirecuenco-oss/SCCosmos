@@ -1343,32 +1343,6 @@ public partial class InicioPage : ContentPage, IActualizableMobile
                         tipo = "Actividad";
                     }
 
-                    string nombreCompanero =
-                        "";
-
-                    if (!esLegacy
-                        && actividad.CompaneroId > 0)
-                    {
-                        Persona? persona =
-                            DatabaseHelper
-                                .ObtenerPersonaPorId(
-                                    actividad.CompaneroId);
-
-                        if (persona != null &&
-                            !string.IsNullOrWhiteSpace(
-                                persona.Nombre))
-                        {
-                            nombreCompanero =
-                                persona.Nombre
-                                    .Split(
-                                        ' ',
-                                        StringSplitOptions
-                                            .RemoveEmptyEntries)
-                                    .FirstOrDefault()
-                                ?? "";
-                        }
-                    }
-
                     (bool paraSC, bool paraEsposa) =
                         ClasificarResponsableActividad(
                             responsableCrudo);
@@ -1385,13 +1359,8 @@ public partial class InicioPage : ContentPage, IActualizableMobile
                             Responsable =
                                 responsable,
 
-                            CompaneroNombre =
-                                nombreCompanero,
-
-                            VerCompanero =
-                                !esLegacy &&
-                                !string.IsNullOrWhiteSpace(
-                                    nombreCompanero),
+                            // Sin acompañante: ya no se guarda en el programa.
+                            VerCompanero = false,
 
                             EsDelSC =
                                 paraSC,

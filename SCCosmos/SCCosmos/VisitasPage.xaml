@@ -408,9 +408,6 @@
                                                                         <TextBlock Text="{Binding TipoActividad}" FontSize="14"
                                                                                    FontWeight="SemiBold"
                                                                                    TextWrapping="Wrap"/>
-                                                                        <TextBlock Text="{Binding Acompanante}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="13"
-                                                                                   Margin="0,3,0,0"
-                                                                                   TextWrapping="Wrap"/>
                                                                     </StackPanel>
 
                                                                     <StackPanel Grid.Column="3"

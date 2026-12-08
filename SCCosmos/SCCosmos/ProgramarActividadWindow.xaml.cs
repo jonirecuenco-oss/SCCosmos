@@ -32,9 +32,6 @@ namespace SCCosmos
         private bool _cargandoInicial;
         private bool _cargandoDireccion;
 
-        private List<OpcionPersonaPrograma> _personas =
-            new List<OpcionPersonaPrograma>();
-
         // =====================================================
         // ALTA
         // =====================================================
@@ -86,8 +83,6 @@ namespace SCCosmos
                     ? _dia
                     : $"{_dia} · {nombreCongregacion}";
 
-            CargarPersonas();
-
             string responsableInicial =
                 NormalizarResponsable(
                     actividadEditar?.Responsable
@@ -118,13 +113,6 @@ namespace SCCosmos
 
                 TxtNotas.Text =
                     actividadEditar.NotasLibro ?? "";
-
-                int companeroSeleccionado =
-                    ResolverIdRaizPersona(
-                        actividadEditar.CompaneroId);
-
-                CmbAcompanante.SelectedValue =
-                    companeroSeleccionado;
 
                 _latitud = actividadEditar.Latitud;
                 _longitud = actividadEditar.Longitud;
@@ -222,224 +210,6 @@ namespace SCCosmos
                     ?.Content
                     ?.ToString()
                 ?? "SC";
-        }
-
-        // =====================================================
-        // PERSONAS
-        // =====================================================
-        private void CargarPersonas()
-        {
-            var historicas =
-                DatabaseHelper
-                    .ObtenerPersonasHistoricasPorMes(
-                        _congreCodigo,
-                        _mesReferencia);
-
-            var actuales =
-                DatabaseHelper
-                    .ObtenerPersonasPorCongregacion(
-                        _congreCodigo);
-
-            var actualesPorId =
-                actuales
-                    .GroupBy(p => p.Id)
-                    .ToDictionary(
-                        g => g.Key,
-                        g => g.First());
-
-            var opciones =
-                new Dictionary<int, OpcionPersonaPrograma>();
-
-            foreach (Persona historica in historicas)
-            {
-                int raizId =
-                    historica.PersonaRaizId > 0
-                        ? historica.PersonaRaizId
-                        : historica.Id;
-
-                Persona personaMostrar = historica;
-
-                if (actualesPorId.TryGetValue(
-                        raizId,
-                        out Persona actual))
-                {
-                    personaMostrar = actual;
-                }
-                else if (raizId > 0)
-                {
-                    Persona raizActual =
-                        DatabaseHelper.ObtenerPersonaPorId(
-                            raizId);
-
-                    if (raizActual != null)
-                    {
-                        personaMostrar = raizActual;
-                    }
-                }
-
-                string nombre =
-                    ObtenerNombrePreferido(
-                        personaMostrar);
-
-                if (string.IsNullOrWhiteSpace(nombre))
-                {
-                    continue;
-                }
-
-                opciones[raizId] =
-                    new OpcionPersonaPrograma
-                    {
-                        Id = raizId,
-                        Texto = nombre,
-                        Persona = personaMostrar
-                    };
-            }
-
-            // Si no hubiera instantánea para alguna ficha actual, también
-            // permitimos seleccionarla como acompañante.
-            foreach (Persona actual in actuales)
-            {
-                if (opciones.ContainsKey(actual.Id))
-                {
-                    continue;
-                }
-
-                string nombre =
-                    ObtenerNombrePreferido(actual);
-
-                if (!string.IsNullOrWhiteSpace(nombre))
-                {
-                    opciones[actual.Id] =
-                        new OpcionPersonaPrograma
-                        {
-                            Id = actual.Id,
-                            Texto = nombre,
-                            Persona = actual
-                        };
-                }
-            }
-
-            _personas =
-                opciones
-                    .Values
-                    .OrderBy(
-                        p => p.Texto,
-                        StringComparer.CurrentCultureIgnoreCase)
-                    .ToList();
-
-            // El acompañante es opcional. Añadimos una opción explícita
-            // para poder dejar el evento sin acompañante o quitar uno existente.
-            _personas.Insert(
-                0,
-                new OpcionPersonaPrograma
-                {
-                    Id = 0,
-                    Texto = "— Sin acompañante —",
-                    Persona = null
-                });
-
-            CmbAcompanante.ItemsSource =
-                _personas;
-
-            CmbAcompanante.SelectedIndex = 0;
-        }
-
-        private static string ObtenerNombrePreferido(
-            Persona persona)
-        {
-            if (persona == null)
-            {
-                return "";
-            }
-
-            if (!string.IsNullOrWhiteSpace(
-                    persona.NombreComun))
-            {
-                return persona.NombreComun.Trim();
-            }
-
-            if (!string.IsNullOrWhiteSpace(
-                    persona.NombreJWHub))
-            {
-                return persona.NombreJWHub.Trim();
-            }
-
-            return persona.Nombre?.Trim() ?? "";
-        }
-
-        private int ResolverIdRaizPersona(
-            int personaId)
-        {
-            if (personaId <= 0)
-            {
-                return 0;
-            }
-
-            Persona persona =
-                DatabaseHelper.ObtenerPersonaPorId(
-                    personaId);
-
-            return
-                persona != null
-                && persona.PersonaRaizId > 0
-                    ? persona.PersonaRaizId
-                    : personaId;
-        }
-
-        private OpcionPersonaPrograma ObtenerOpcionPersonaSeleccionada()
-        {
-            return
-                CmbAcompanante.SelectedItem
-                as OpcionPersonaPrograma;
-        }
-
-        private Persona ObtenerPersonaSeleccionada()
-        {
-            return
-                ObtenerOpcionPersonaSeleccionada()
-                ?.Persona;
-        }
-
-        private void CmbAcompanante_SelectionChanged(
-            object sender,
-            SelectionChangedEventArgs e)
-        {
-            if (_cargandoInicial)
-            {
-                return;
-            }
-
-            AplicarDireccionPersonaSeleccionada();
-        }
-
-        private void BtnUsarDireccionAcompanante_Click(
-            object sender,
-            RoutedEventArgs e)
-        {
-            AplicarDireccionPersonaSeleccionada();
-        }
-
-        private void AplicarDireccionPersonaSeleccionada()
-        {
-            Persona persona =
-                ObtenerPersonaSeleccionada();
-
-            if (persona == null)
-            {
-                return;
-            }
-
-            _cargandoDireccion = true;
-
-            TxtDireccion.Text =
-                persona.Direccion ?? "";
-
-            _cargandoDireccion = false;
-
-            _latitud = persona.Latitud;
-            _longitud = persona.Longitud;
-
-            ActualizarTextoCoordenadas();
         }
 
         // =====================================================
@@ -819,12 +589,9 @@ namespace SCCosmos
                 return;
             }
 
-            OpcionPersonaPrograma opcionAcompanante =
-                ObtenerOpcionPersonaSeleccionada();
-
-            // El acompañante es opcional. Id 0 representa "sin acompañante".
-            int companeroId =
-                opcionAcompanante?.Id ?? 0;
+            // El acompañante ya no se elige ni se guarda (0: sin acompañante; al editar
+            // una actividad antigua que lo tenía, se quita).
+            int companeroId = 0;
 
             string responsable =
                 ObtenerResponsableSeleccionado();
@@ -1071,13 +838,6 @@ namespace SCCosmos
         {
             DialogResult = false;
             Close();
-        }
-
-        private sealed class OpcionPersonaPrograma
-        {
-            public int Id { get; set; }
-            public string Texto { get; set; }
-            public Persona Persona { get; set; }
         }
 
         private sealed class NominatimResultado

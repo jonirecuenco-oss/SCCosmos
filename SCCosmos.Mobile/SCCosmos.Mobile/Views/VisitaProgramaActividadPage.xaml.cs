@@ -10,7 +10,6 @@ public partial class VisitaProgramaActividadPage
     private readonly string _mesReferencia;
     private readonly VistaProgramaVisitaMobile? _existente;
     private readonly Func<Task> _alGuardar;
-    private readonly List<VisitaPersonaSelectorMobile> _personas;
 
     private double _latitudUbicacion;
     private double _longitudUbicacion;
@@ -51,23 +50,9 @@ public partial class VisitaProgramaActividadPage
         _existente = existente;
         _alGuardar = alGuardar;
 
-        _personas =
-            personas
-                .OrderBy(p => p.NombreVisual)
-                .Select(p =>
-                    new VisitaPersonaSelectorMobile
-                    {
-                        Id = p.Id,
-                        Nombre = p.NombreVisual,
-                        Direccion = p.Direccion,
-                        Latitud = p.Latitud,
-                        Longitud = p.Longitud
-                    })
-                .ToList();
-
+        // «personas» ya no se usa: el acompañante no se elige ni se guarda.
         PickerDia.ItemsSource = Dias;
         PickerTurno.ItemsSource = Turnos;
-        PickerCompanero.ItemsSource = _personas;
 
         if (_existente is null)
         {
@@ -82,8 +67,6 @@ public partial class VisitaProgramaActividadPage
             PickerTurno.SelectedItem = _existente.Turno;
             ActualizarResponsables();
             PickerResponsable.SelectedItem = _existente.Responsable;
-            PickerCompanero.SelectedItem =
-                _personas.FirstOrDefault(p => p.Id == _existente.CompaneroId);
             TxtHora.Text = _existente.Hora;
             TxtTipo.Text = _existente.TipoActividad;
             TxtNotas.Text = _existente.Notas;
@@ -94,57 +77,6 @@ public partial class VisitaProgramaActividadPage
 
         ActualizarEtiquetaCoordenadas();
         _inicializando = false;
-    }
-
-
-    private void PickerCompanero_SelectedIndexChanged(
-        object sender,
-        EventArgs e)
-    {
-        if (_inicializando)
-        {
-            return;
-        }
-
-        AutorrellenarUbicacionDesdeCompanero();
-    }
-
-
-    private void BtnUsarDireccionCompanero_Clicked(
-        object sender,
-        EventArgs e)
-    {
-        AutorrellenarUbicacionDesdeCompanero();
-    }
-
-
-    private void AutorrellenarUbicacionDesdeCompanero()
-    {
-        if (PickerCompanero.SelectedItem
-            is not VisitaPersonaSelectorMobile persona)
-        {
-            return;
-        }
-
-        _actualizandoUbicacionAutomatica = true;
-
-        try
-        {
-            TxtUbicacion.Text =
-                persona.Direccion ?? "";
-
-            _latitudUbicacion =
-                persona.Latitud;
-
-            _longitudUbicacion =
-                persona.Longitud;
-
-            ActualizarEtiquetaCoordenadas();
-        }
-        finally
-        {
-            _actualizandoUbicacionAutomatica = false;
-        }
     }
 
 
@@ -234,8 +166,6 @@ public partial class VisitaProgramaActividadPage
         string dia = PickerDia.SelectedItem as string ?? "";
         string turno = PickerTurno.SelectedItem as string ?? "";
         string responsable = PickerResponsable.SelectedItem as string ?? "";
-        VisitaPersonaSelectorMobile? companero =
-            PickerCompanero.SelectedItem as VisitaPersonaSelectorMobile;
         string hora = TxtHora.Text?.Trim() ?? "";
 
         if (string.IsNullOrWhiteSpace(dia)
@@ -244,13 +174,11 @@ public partial class VisitaProgramaActividadPage
             ||
             string.IsNullOrWhiteSpace(responsable)
             ||
-            companero is null
-            ||
             string.IsNullOrWhiteSpace(hora))
         {
             await DisplayAlert(
                 "Programa de la visita",
-                "Indica día, turno, responsable, acompañante y hora.",
+                "Indica día, turno, responsable y hora.",
                 "Aceptar");
             return;
         }
@@ -266,7 +194,8 @@ public partial class VisitaProgramaActividadPage
                     Dia = dia,
                     Turno = turno,
                     Responsable = responsable,
-                    CompaneroId = companero.Id,
+                    // El acompañante ya no se guarda.
+                    CompaneroId = 0,
                     Hora = hora,
                     TipoActividad = TxtTipo.Text?.Trim() ?? "",
                     Notas = TxtNotas.Text?.Trim() ?? "",

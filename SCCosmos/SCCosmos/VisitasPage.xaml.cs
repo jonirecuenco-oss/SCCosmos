@@ -1771,14 +1771,6 @@ namespace SCCosmos
                         .ThenBy(a => a.Id)
                         .Select(a =>
                         {
-                            Persona acompanante =
-                                ObtenerPersonaActualParaPrograma(
-                                    a.CompaneroId);
-
-                            string nombreAcompanante =
-                                ObtenerNombrePreferidoPrograma(
-                                    acompanante);
-
                             string tipo =
                                 a.TipoActividad?.Trim() ?? "";
 
@@ -1815,10 +1807,6 @@ namespace SCCosmos
                                         : a.Hora.Trim(),
 
                                 TipoActividad = tipo,
-                                Acompanante =
-                                    string.IsNullOrWhiteSpace(nombreAcompanante)
-                                        ? "Sin acompañante"
-                                        : nombreAcompanante,
 
                                 Ubicacion =
                                     string.IsNullOrWhiteSpace(a.Direccion)
@@ -1846,54 +1834,6 @@ namespace SCCosmos
 
             ListaProgramaDias.ItemsSource = diasPrograma;
 
-        }
-
-        private Persona ObtenerPersonaActualParaPrograma(int personaId)
-        {
-            if (personaId <= 0)
-            {
-                return null;
-            }
-
-            Persona persona =
-                DatabaseHelper.ObtenerPersonaPorId(
-                    personaId);
-
-            if (persona != null
-                &&
-                persona.PersonaRaizId > 0)
-            {
-                Persona raiz =
-                    DatabaseHelper.ObtenerPersonaPorId(
-                        persona.PersonaRaizId);
-
-                if (raiz != null)
-                {
-                    persona = raiz;
-                }
-            }
-
-            return persona;
-        }
-
-        private static string ObtenerNombrePreferidoPrograma(Persona persona)
-        {
-            if (persona == null)
-            {
-                return "";
-            }
-
-            if (!string.IsNullOrWhiteSpace(persona.NombreComun))
-            {
-                return persona.NombreComun.Trim();
-            }
-
-            if (!string.IsNullOrWhiteSpace(persona.NombreJWHub))
-            {
-                return persona.NombreJWHub.Trim();
-            }
-
-            return persona.Nombre?.Trim() ?? "";
         }
 
         private static string NormalizarResponsablePrograma(string responsable)
@@ -2164,14 +2104,6 @@ namespace SCCosmos
                             "La propiedad de actividades del JSON debe contener una lista.");
                     }
 
-                    var personas =
-                        DatabaseHelper
-                            .ObtenerPersonasPorCongregacion(_congreCodigo)
-                            .Where(p =>
-                                p != null
-                                && string.IsNullOrWhiteSpace(p.FechaEliminacion))
-                            .ToList();
-
                     var importadas =
                         new List<DatabaseHelper.ActividadPrograma>();
 
@@ -2243,32 +2175,7 @@ namespace SCCosmos
                                     ? "SC"
                                     : responsableRaw);
 
-                        string nombreAcompanante =
-                            LeerTextoJson(
-                                item,
-                                "acompanante",
-                                "acompañante",
-                                "companero",
-                                "compañero");
-
-                        int companeroId =
-                            ResolverAcompananteProgramaJson(
-                                personas,
-                                nombreAcompanante,
-                                out bool acompananteAmbiguo);
-
-                        if (!string.IsNullOrWhiteSpace(nombreAcompanante)
-                            &&
-                            !EsTextoSinAcompanante(nombreAcompanante)
-                            &&
-                            companeroId <= 0)
-                        {
-                            avisos.Add(
-                                acompananteAmbiguo
-                                    ? $"Registro {numeroRegistro} ({dia} {hora}): hay más de una coincidencia para el acompañante '{nombreAcompanante}'. Se importó sin acompañante."
-                                    : $"Registro {numeroRegistro} ({dia} {hora}): no se encontró el acompañante '{nombreAcompanante}'. Se importó sin acompañante.");
-                        }
-
+                        // El acompañante ya no se guarda en el programa (si el JSON lo trae, se ignora).
                         importadas.Add(
                             new DatabaseHelper.ActividadPrograma
                             {
@@ -2282,7 +2189,7 @@ namespace SCCosmos
                                         item,
                                         "notas",
                                         "nota"),
-                                CompaneroId = companeroId,
+                                CompaneroId = 0,
                                 Direccion =
                                     LeerTextoJson(
                                         item,
@@ -2568,94 +2475,6 @@ namespace SCCosmos
 
             // Se permiten también descripciones personalizadas.
             return valor;
-        }
-
-        private static bool EsTextoSinAcompanante(
-            string texto)
-        {
-            string valor =
-                (texto ?? "").Trim();
-
-            return
-                string.IsNullOrWhiteSpace(valor)
-                || valor.Equals(
-                    "sin acompañante",
-                    StringComparison.OrdinalIgnoreCase)
-                || valor.Equals(
-                    "sin acompanante",
-                    StringComparison.OrdinalIgnoreCase)
-                || valor.Equals(
-                    "ninguno",
-                    StringComparison.OrdinalIgnoreCase)
-                || valor.Equals(
-                    "-",
-                    StringComparison.OrdinalIgnoreCase);
-        }
-
-        private static bool TextoProgramaCoincide(
-            string a,
-            string b)
-        {
-            if (string.IsNullOrWhiteSpace(a)
-                || string.IsNullOrWhiteSpace(b))
-            {
-                return false;
-            }
-
-            return
-                CultureInfo
-                    .GetCultureInfo("es-ES")
-                    .CompareInfo
-                    .Compare(
-                        a.Trim(),
-                        b.Trim(),
-                        CompareOptions.IgnoreCase
-                        | CompareOptions.IgnoreNonSpace)
-                == 0;
-        }
-
-        private static int ResolverAcompananteProgramaJson(
-            List<Persona> personas,
-            string nombre,
-            out bool ambiguo)
-        {
-            ambiguo = false;
-
-            if (EsTextoSinAcompanante(nombre))
-            {
-                return 0;
-            }
-
-            var coincidencias =
-                (personas ?? new List<Persona>())
-                    .Where(p =>
-                        TextoProgramaCoincide(
-                            nombre,
-                            p.NombreComun)
-                        ||
-                        TextoProgramaCoincide(
-                            nombre,
-                            p.NombreJWHub)
-                        ||
-                        TextoProgramaCoincide(
-                            nombre,
-                            p.Nombre))
-                    .Select(p =>
-                        p.PersonaRaizId > 0
-                            ? p.PersonaRaizId
-                            : p.Id)
-                    .Distinct()
-                    .ToList();
-
-            if (coincidencias.Count == 1)
-            {
-                return coincidencias[0];
-            }
-
-            ambiguo =
-                coincidencias.Count > 1;
-
-            return 0;
         }
 
         private static bool SonActividadesProgramaIguales(
