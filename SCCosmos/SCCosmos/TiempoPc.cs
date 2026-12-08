@@ -87,16 +87,11 @@ namespace SCCosmos
                     congregacion.Nombre);
 
 
+        // La visita de la semana de ese día (de lunes a domingo: el lunes, la que empieza el martes).
+        // Que el lunes salga donde está el móvil, si no se elige otra cosa, lo decide UbicacionTiempo.
         private static (LugarTiempo Lugar, string Codigo)? Visita(DateTime dia)
         {
-            // El lunes ya no se está en la congregación (la visita acaba el domingo).
-            if (dia.DayOfWeek == DayOfWeek.Monday)
-            {
-                return null;
-            }
-
-            DateTime martes =
-                dia.Date.AddDays(-(((int)dia.DayOfWeek - (int)DayOfWeek.Tuesday + 7) % 7));
+            DateTime martes = UbicacionTiempo.Martes(dia);
 
             try
             {

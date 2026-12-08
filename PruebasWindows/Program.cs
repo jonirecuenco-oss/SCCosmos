@@ -1395,10 +1395,17 @@ internal static class Programa
         var miercoles = new DateTime(2026, 12, 9);
         string eleccion = UbicacionTiempo.Escribir(miercoles, new UbicacionTiempo.Opcion(UbicacionTiempo.Pueblo, "Millanes", millanes));
         string Lugar(string? e, DateTime dia, LugarTiempo? actividad) => UbicacionTiempo.LugarParaDia(e, dia, () => actividad, () => aqui)?.Nombre ?? "nada";
-        Ver("Tiempo: el pueblo elegido vale para su semana (de martes a lunes) y solo los días de la visita; la semana siguiente, el salón",
+        Ver("Tiempo: el pueblo elegido vale para su semana (de lunes a domingo, como el Calendario); la siguiente, lo de siempre (su lunes, donde estoy)",
             string.Join(" | ", Lugar(eleccion, new DateTime(2026, 12, 8), salon), Lugar(eleccion, new DateTime(2026, 12, 13), salon),
-                Lugar(eleccion, new DateTime(2026, 12, 14), null), Lugar(eleccion, new DateTime(2026, 12, 16), salon), Lugar(null, miercoles, salon), Lugar(null, miercoles, null)),
+                Lugar(eleccion, new DateTime(2026, 12, 14), salon), Lugar(eleccion, new DateTime(2026, 12, 16), salon), Lugar(null, miercoles, salon), Lugar(null, miercoles, null)),
             "Millanes | Millanes | Badajoz | Talayuela | Talayuela | Badajoz");
+        var lunes = new DateTime(2026, 12, 7);
+        string puebloLunes = UbicacionTiempo.Escribir(lunes, new UbicacionTiempo.Opcion(UbicacionTiempo.Pueblo, "Millanes", millanes));
+        string visitaLunes = UbicacionTiempo.Escribir(lunes, new UbicacionTiempo.Opcion(UbicacionTiempo.Actividad, "Visita", salon));
+        Ver("Tiempo: el lunes se puede elegir la visita que empieza el martes y sus pueblos (sin elegir, donde estoy; sin saberlo, la visita)",
+            string.Join(" | ", Lugar(puebloLunes, lunes, salon), Lugar(puebloLunes, miercoles, salon), Lugar(visitaLunes, lunes, salon), Lugar(null, lunes, salon),
+                UbicacionTiempo.LugarParaDia(null, lunes, () => salon, () => null)?.Nombre ?? "nada", UbicacionTiempo.Martes(lunes).ToString("dd/MM")),
+            "Millanes | Millanes | Talayuela | Badajoz | Talayuela | 08/12");
         string dondeEstoy = UbicacionTiempo.Escribir(miercoles, new UbicacionTiempo.Opcion(UbicacionTiempo.DondeEstoy, "Donde estoy", null));
         Ver("Tiempo: «donde estoy» en la semana de la visita; sin saber dónde, el salón",
             Lugar(dondeEstoy, miercoles, salon) + " | " + (UbicacionTiempo.LugarParaDia(dondeEstoy, miercoles, () => salon, () => null)?.Nombre ?? "nada"),
@@ -1407,8 +1414,10 @@ internal static class Programa
         Ver("Tiempo: las opciones (sin repetir ni el salón entre los pueblos) y cuál está puesta",
             string.Join(" · ", opciones.Select(o => o.Texto)) + " | " + UbicacionTiempo.Elegida(opciones, eleccion, miercoles)
                 + " " + UbicacionTiempo.Elegida(opciones, null, miercoles) + " " + UbicacionTiempo.Elegida(opciones, dondeEstoy, miercoles)
+                + " " + UbicacionTiempo.Elegida(opciones, null, lunes) + " " + UbicacionTiempo.Elegida(opciones, visitaLunes, lunes)
+                + " " + UbicacionTiempo.Elegida(UbicacionTiempo.Opciones("Donde estoy", null, salon, new[] { millanes }), null, lunes)
                 + " | " + UbicacionTiempo.Opciones("Donde estoy", null, null, Array.Empty<LugarTiempo>()).Count,
-            "Donde estoy (Badajoz) · Visita a Talayuela: Talayuela (salón) · Millanes | 2 1 0 | 1");
+            "Donde estoy (Badajoz) · Visita a Talayuela: Talayuela (salón) · Millanes | 2 1 0 0 1 1 | 1");
         Ver("Tiempo: lo guardado de un pueblo se lee igual",
             UbicacionTiempo.Leer(eleccion, miercoles)?.Lugar?.ToString() ?? "nada",
             millanes.ToString());

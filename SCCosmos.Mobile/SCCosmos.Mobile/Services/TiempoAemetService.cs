@@ -47,7 +47,7 @@ public static class TiempoAemetService
     /// <summary>
     /// Lo elegido en el cuadro del tiempo esa semana (UbicacionTiempo) o, si
     /// no, el salón de la congregación que se visita ese día (de martes a
-    /// domingo) y, sin visita, la última ubicación del móvil.
+    /// domingo) y, sin visita (o el lunes), la última ubicación del móvil.
     /// </summary>
     public static LugarTiempo? LugarParaDia(DateTime dia) =>
         UbicacionTiempo.LugarParaDia(
@@ -57,8 +57,9 @@ public static class TiempoAemetService
             UbicacionGuardada);
 
 
+    /// <summary>Si ese día se está en la visita (de martes a domingo: el lunes aún no).</summary>
     public static bool HayVisita(DateTime dia) =>
-        LugarVisita(dia) is not null;
+        dia.DayOfWeek != DayOfWeek.Monday && LugarVisita(dia) is not null;
 
 
     /// <summary>Las opciones del botón de la ubicación para ese día y cuál está puesta.</summary>
@@ -103,16 +104,11 @@ public static class TiempoAemetService
         Visita(dia)?.Lugar;
 
 
+    // La visita de la semana de ese día (de lunes a domingo: el lunes, la que empieza el martes).
+    // Que el lunes salga donde estoy, si no se elige otra cosa, lo decide UbicacionTiempo.
     private static (LugarTiempo Lugar, string Codigo)? Visita(DateTime dia)
     {
-        // El lunes ya no se está en la congregación (la visita acaba el domingo).
-        if (dia.DayOfWeek == DayOfWeek.Monday)
-        {
-            return null;
-        }
-
-        DateTime martes =
-            dia.Date.AddDays(-(((int)dia.DayOfWeek - (int)DayOfWeek.Tuesday + 7) % 7));
+        DateTime martes = UbicacionTiempo.Martes(dia);
 
         var visita =
             DatabaseHelper.ObtenerVisitaParaTiempo(martes);

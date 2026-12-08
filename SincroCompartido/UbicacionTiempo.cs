@@ -17,8 +17,10 @@ namespace SCCosmos.Sincro;
 // salón de la visita: lo de siempre) o, si es una visita, cualquier pueblo
 // de la congregación (los suyos de Circuito y donde viven sus
 // publicadores). Va en Configuracion («Tiempo_Eleccion»), que se
-// sincroniza, y vale solo para esa semana (de martes a lunes): la
-// siguiente vuelve sola a la de la actividad.
+// sincroniza, y vale solo para esa semana (de lunes a domingo, como en el
+// Calendario): la siguiente vuelve sola a la de la actividad. El lunes ya
+// se puede elegir la visita que empieza el martes y sus pueblos (sin
+// elegir nada, el lunes es «donde estoy»: aún no se está allí).
 // ============================================================
 
 public static class UbicacionTiempo
@@ -41,9 +43,14 @@ public static class UbicacionTiempo
     public sealed record Opcion(string Tipo, string Texto, LugarTiempo? Lugar);
 
 
-    /// <summary>El martes de la semana de ese día (la semana va de martes a lunes).</summary>
+    /// <summary>
+    /// El martes de la semana de ese día (la semana va de lunes a domingo, como en
+    /// el Calendario: el lunes es el de la visita que empieza al día siguiente).
+    /// </summary>
     public static DateTime Martes(DateTime dia) =>
-        dia.Date.AddDays(-(((int)dia.DayOfWeek - (int)DayOfWeek.Tuesday + 7) % 7));
+        dia.DayOfWeek == DayOfWeek.Monday
+            ? dia.Date.AddDays(1)
+            : dia.Date.AddDays(-(((int)dia.DayOfWeek - (int)DayOfWeek.Tuesday + 7) % 7));
 
 
     /// <summary>Lo elegido para la semana de ese día; null si esa semana no se eligió nada.</summary>
@@ -97,22 +104,29 @@ public static class UbicacionTiempo
 
 
     /// <summary>
-    /// El sitio de ese día: el pueblo elegido (solo los días de la visita), «donde
-    /// estoy» si se eligió y se sabe, y si no, el de la actividad o, sin ella,
-    /// donde estoy (lo de siempre).
+    /// El sitio de ese día. «visita»: el salón de la visita de esa semana (de lunes
+    /// a domingo; null si no hay). Lo elegido esa semana (un pueblo o la visita,
+    /// solo si la hay; «donde estoy», si se sabe) y, si no, lo de siempre: la
+    /// visita de martes a domingo y donde estoy el lunes (aún no se está allí) y
+    /// las semanas sin visita.
     /// </summary>
     public static LugarTiempo? LugarParaDia(
         string? eleccion,
         DateTime dia,
-        Func<LugarTiempo?> actividad,
+        Func<LugarTiempo?> visita,
         Func<LugarTiempo?> dondeEstoy)
     {
         var elegido = Leer(eleccion, dia);
-        LugarTiempo? deLaActividad = actividad();
+        LugarTiempo? deLaVisita = visita();
 
-        if (elegido is { Tipo: Pueblo, Lugar: { } pueblo } && deLaActividad is not null)
+        if (elegido is { Tipo: Pueblo, Lugar: { } pueblo } && deLaVisita is not null)
         {
             return pueblo;
+        }
+
+        if (elegido is { Tipo: Actividad } && deLaVisita is not null)
+        {
+            return deLaVisita;
         }
 
         if (elegido is { Tipo: DondeEstoy } && dondeEstoy() is { } aqui)
@@ -120,7 +134,9 @@ public static class UbicacionTiempo
             return aqui;
         }
 
-        return deLaActividad ?? dondeEstoy();
+        return dia.DayOfWeek == DayOfWeek.Monday
+            ? dondeEstoy() ?? deLaVisita
+            : deLaVisita ?? dondeEstoy();
     }
 
 
@@ -161,9 +177,10 @@ public static class UbicacionTiempo
         LugarTiempo? actividad,
         IEnumerable<LugarTiempo> pueblos)
     {
+        // («Donde estoy» lleva su sitio solo para saber si se conoce: no se guarda.)
         var lista = new List<Opcion>
         {
-            new(DondeEstoy, dondeEstoy is null ? textoDondeEstoy : $"{textoDondeEstoy} ({dondeEstoy.Nombre})", null)
+            new(DondeEstoy, dondeEstoy is null ? textoDondeEstoy : $"{textoDondeEstoy} ({dondeEstoy.Nombre})", dondeEstoy)
         };
 
         if (actividad is null)
@@ -182,7 +199,10 @@ public static class UbicacionTiempo
     }
 
 
-    /// <summary>La opción que está puesta para ese día (la de la actividad si no se eligió nada).</summary>
+    /// <summary>
+    /// La opción que está puesta para ese día; sin elegir nada, la de la actividad
+    /// (el lunes, «donde estoy» si se sabe: como LugarParaDia).
+    /// </summary>
     public static int Elegida(IReadOnlyList<Opcion> opciones, string? eleccion, DateTime dia)
     {
         var elegido = Leer(eleccion, dia);
@@ -190,9 +210,15 @@ public static class UbicacionTiempo
         int indice = elegido switch
         {
             { Tipo: Pueblo, Lugar: { } pueblo } => FindIndex(opciones, o => o.Tipo == Pueblo && o.Lugar?.Ine == pueblo.Ine),
+            { Tipo: Actividad } => FindIndex(opciones, o => o.Tipo == Actividad),
             { Tipo: DondeEstoy } => FindIndex(opciones, o => o.Tipo == DondeEstoy),
             _ => -1
         };
+
+        if (indice < 0 && dia.DayOfWeek == DayOfWeek.Monday)
+        {
+            indice = FindIndex(opciones, o => o.Tipo == DondeEstoy && o.Lugar is not null);
+        }
 
         if (indice < 0)
         {
