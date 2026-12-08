@@ -799,6 +799,7 @@ namespace SCCosmos
                                     Nombramiento = pe.Nombramiento,
                                     Servicio = pe.Servicio,
                                     Privilegios = pe.Privilegios,
+                                    Designaciones = pe.Designaciones,
                                     CongregacionNombre = nombreLimpiado,
                                     CongregacionCodigo = codigoDetectado,
                                     Telefono = pe.Telefono,
@@ -808,6 +809,13 @@ namespace SCCosmos
                                     Foto = pe.Foto
                                 };
                             }).ToList();
+
+                            // Las designaciones van directas a cada ficha (no se revisan), por su nombre de JW Hub.
+                            DatabaseHelper.GuardarDesignacionesJwHub(personasExtraidas.Select(pe => new Persona
+                            {
+                                NombreJWHub = !string.IsNullOrWhiteSpace(pe.NombreJWHub) ? pe.NombreJWHub : pe.NombreCompleto,
+                                Designaciones = pe.Designaciones
+                            }));
 
                             if (HayCambiosEnSincronizacion(personasParaBD))
                             {

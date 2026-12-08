@@ -1084,9 +1084,7 @@ namespace SCCosmos
                         ? edades.Average()
                         : 0;
 
-                res.Betel =
-                    personasActuales.Count(p =>
-                        ResumenActividadInicio.EsDeBetel(p.Privilegios));
+                // Betel, por las designaciones de JW Hub: en CargarResumenActividadActual.
 
                 res.PrecRegulares =
                     personasActuales.Count(p =>
@@ -1156,6 +1154,10 @@ namespace SCCosmos
                     $"Data Source={DatabaseHelper.RutaBaseDatos};Pooling=True");
 
             connection.Open();
+
+            // Quien tiene alguna designación de Betel en JW Hub (Personas.Designaciones).
+            res.Betel =
+                ResumenActividadInicio.ContarBetel(connection);
 
             ResumenActividadInicio.Resultado resumen =
                 ResumenActividadInicio.Calcular(

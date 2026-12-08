@@ -516,6 +516,7 @@ namespace SCCosmos
                             Nombramiento = pe.Nombramiento,
                             Servicio = pe.Servicio,
                             Privilegios = pe.Privilegios,
+                            Designaciones = pe.Designaciones,
                             CongregacionNombre = nombreLimpiado,
                             CongregacionCodigo = codigoDetectado,
                             Telefono = pe.Telefono,
@@ -525,6 +526,9 @@ namespace SCCosmos
                             Foto = pe.Foto
                         };
                     }).ToList();
+
+                    // Las designaciones van directas a cada ficha (no se revisan).
+                    await Task.Run(() => DatabaseHelper.GuardarDesignacionesJwHub(personasParaBD));
 
                     var ventana = new SyncHubWindow(personasParaBD);
                     ventana.Owner = Window.GetWindow(this);

@@ -70,6 +70,9 @@ public sealed class PersonaExtraidaJwHubAndroid
     public string Privilegios { get; set; } = "";
     public string Esperanza { get; set; } = "";
 
+    // Las del «Estado» sin las de precursor, una por línea (DesignacionesPersona); null si no se pudo leer.
+    public string? Designaciones { get; set; }
+
     public string Foto { get; set; } = "";
 
     public string UrlFoto { get; set; } = "";
@@ -1251,6 +1254,42 @@ public static partial class JwHubExtractorAndroid
                 ConvertirFechaJWHub(
                     LimpiarFechaCruda(
                         estado.FechaInicioPrec));
+        }
+
+
+        // Fechas exactas de nacimiento y bautismo: mejores que las
+        // aproximadas de la edad de la lista (si no son una fecha
+        // completa, se quedan esas).
+        string nacimientoEstado =
+            SCCosmos.Sincro.EstadoJwHub.Fecha(
+                estado.FechaNacimiento);
+
+        if (nacimientoEstado.Length > 0)
+        {
+            persona.FechaNacimiento =
+                nacimientoEstado;
+        }
+
+
+        string bautismoEstado =
+            SCCosmos.Sincro.EstadoJwHub.Fecha(
+                estado.FechaBautismo);
+
+        if (bautismoEstado.Length > 0)
+        {
+            persona.FechaBautismo =
+                bautismoEstado;
+        }
+
+
+        // Designaciones (sin las de precursor), solo si la página
+        // tenía datos: si no, null y no se tocan las guardadas.
+        if (estado.Cargada)
+        {
+            persona.Designaciones =
+                SCCosmos.Sincro.DesignacionesPersona.Filtrar(
+                    estado.Designaciones
+                    ?? new List<string>());
         }
 
 
@@ -2697,6 +2736,17 @@ public static partial class JwHubExtractorAndroid
                 let fechaInicioPrec =
                     '';
 
+                // «Fecha de nacimiento (edad)», «Fecha de bautismo (edad)» y las
+                // designaciones (cada una en su línea o en su dd).
+                let fechaNacimiento =
+                    '';
+
+                let fechaBautismo =
+                    '';
+
+                const designaciones =
+                    [];
+
 
                 const pares =
                     Array.from(
@@ -2761,6 +2811,46 @@ public static partial class JwHubExtractorAndroid
                         fechaInicioPrec =
                             valor;
                     }
+
+
+                    if (
+                        !fechaNacimiento
+                        &&
+                        etiqueta.includes(
+                            'fecha de nacimiento')
+                    )
+                    {
+                        fechaNacimiento =
+                            valor;
+                    }
+
+
+                    if (
+                        !fechaBautismo
+                        &&
+                        etiqueta.includes(
+                            'fecha de bautismo')
+                    )
+                    {
+                        fechaBautismo =
+                            valor;
+                    }
+
+
+                    if (
+                        etiqueta.includes(
+                            'designacion')
+                    )
+                    {
+                        for (const d of par.querySelectorAll('dd'))
+                        {
+                            for (const linea of (d.innerText || d.textContent || '').split('\n'))
+                            {
+                                designaciones.push(
+                                    linea);
+                            }
+                        }
+                    }
                 }
 
 
@@ -2769,7 +2859,19 @@ public static partial class JwHubExtractorAndroid
                         esperanza,
 
                     FechaInicioPrec:
-                        fechaInicioPrec
+                        fechaInicioPrec,
+
+                    FechaNacimiento:
+                        fechaNacimiento,
+
+                    FechaBautismo:
+                        fechaBautismo,
+
+                    Designaciones:
+                        designaciones,
+
+                    Cargada:
+                        pares.length > 0
                 });
             })();
             """,
@@ -4867,5 +4969,36 @@ public static partial class JwHubExtractorAndroid
             get;
             set;
         } = "";
+
+
+        // «22 de febrero de 2005 (21.8)» (EstadoJwHub.Fecha).
+        public string FechaNacimiento
+        {
+            get;
+            set;
+        } = "";
+
+
+        public string FechaBautismo
+        {
+            get;
+            set;
+        } = "";
+
+
+        // Tal cual, una por elemento (las de precursor las quita DesignacionesPersona).
+        public List<string>? Designaciones
+        {
+            get;
+            set;
+        }
+
+
+        // Si la página tenía datos: sin ella, las designaciones no se tocan.
+        public bool Cargada
+        {
+            get;
+            set;
+        }
     }
 }

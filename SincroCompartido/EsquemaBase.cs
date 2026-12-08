@@ -122,6 +122,14 @@ public static class EsquemaBase
             "Direccion2",
             "TEXT");
 
+        // Las designaciones de JW Hub (Betel, voluntarios…; sin las de precursor), una
+        // por línea: las escribe la sincronización con JW Hub (DesignacionesPersona).
+        AnadirSiFalta(
+            conexion,
+            "Personas",
+            "Designaciones",
+            "TEXT");
+
         // Horas en otras actividades que se suman a las de predicación.
         AnadirSiFalta(
             conexion,

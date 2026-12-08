@@ -53,6 +53,7 @@ internal static class Programa
             TiempoHorasPasadas();
             TiempoTercerDia();
             PueblosDelTerritorio();
+            DesignacionesYFechasJwHub();
             RequisitoDeHoras();
             AjustesDeAvisos();
             ProgramaWebRecibido();
@@ -1421,6 +1422,51 @@ internal static class Programa
         Ver("Tiempo: lo guardado de un pueblo se lee igual",
             UbicacionTiempo.Leer(eleccion, miercoles)?.Lugar?.ToString() ?? "nada",
             millanes.ToString());
+    }
+
+    // JW Hub: las fechas exactas del «Estado», las designaciones (sin las de precursor), dónde se
+    // guardan y «Betel» de Inicio.
+    private static void DesignacionesYFechasJwHub()
+    {
+        Ver("JW Hub: fechas del «Estado» («22 de febrero de 2005 (21.8)»); lo que no es una fecha completa, nada",
+            string.Join(" | ", new[] { "22 de febrero de 2005 (21.8)", " 1 de septiembre de 1990​ (36,2) ", "2005", "", "febrero de 2005" }.Select(EstadoJwHub.Fecha)),
+            "22/02/2005 | 01/09/1990 |  |  | ");
+        Ver("JW Hub: designaciones sin las de precursor, sin repetir y una por línea",
+            DesignacionesPersona.Filtrar(new[] { "Precursor regular", "Asesor de Betel", "  Voluntario   a distancia ", "asesor de betel", "", "precursor especial" }).Replace("\n", " / "),
+            "Asesor de Betel / Voluntario a distancia");
+
+        using var conexion = new SqliteConnection("Data Source=:memory:");
+        conexion.Open();
+        using (var crear = conexion.CreateCommand())
+        {
+            crear.CommandText = """
+                CREATE TABLE Personas (Id INTEGER PRIMARY KEY, NombreJWHub TEXT, MesHistorico TEXT, FechaEliminacion TEXT, Designaciones TEXT);
+                INSERT INTO Personas VALUES (1, 'Ejemplo, Ana', NULL, NULL, 'Vieja');
+                INSERT INTO Personas VALUES (2, 'Ejemplo, Ana', '2026-11', NULL, 'Vieja');
+                INSERT INTO Personas VALUES (3, 'Repetido, Luis', NULL, NULL, NULL);
+                INSERT INTO Personas VALUES (4, 'Repetido, Luis', NULL, NULL, NULL);
+                INSERT INTO Personas VALUES (5, 'Leida, Sin', NULL, NULL, 'Asesor de Betel');
+                INSERT INTO Personas VALUES (6, 'Baja, Eva', NULL, '2026-01-01', 'Asesor de Betel');
+                """;
+            crear.ExecuteNonQuery();
+        }
+
+        int cambiadas = DesignacionesPersona.Guardar(conexion, new (string?, string?)[]
+        {
+            ("Ejemplo, Ana", "Voluntario a distancia"), ("Repetido, Luis", "Asesor de Betel"), ("Leida, Sin", null), ("Nadie, Nadie", "Asesor de Betel")
+        });
+        string Designaciones()
+        {
+            using var leer = conexion.CreateCommand();
+            leer.CommandText = "SELECT group_concat(Id || '=' || COALESCE(Designaciones, '-'), ' ') FROM Personas;";
+            return (string)leer.ExecuteScalar()!;
+        }
+        Ver("JW Hub: se guardan en la ficha actual con ese nombre (no en su histórico, ni con dos fichas así, ni si no se leyeron)",
+            $"{cambiadas} | {Designaciones()}",
+            "1 | 1=Voluntario a distancia 2=Vieja 3=- 4=- 5=Asesor de Betel 6=Asesor de Betel");
+        Ver("Inicio: «Betel», por las designaciones de las fichas actuales (sin bajas)",
+            ResumenActividadInicio.ContarBetel(conexion).ToString(),
+            "2");
     }
 
     // El requisito de horas (50; 40 la esposa de 40 años o más) y si se va con atraso en el mes.

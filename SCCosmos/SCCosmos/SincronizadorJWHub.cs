@@ -7,6 +7,7 @@ using System.Windows;
 using OpenQA.Selenium;
 using OpenQA.Selenium.Firefox;
 using OpenQA.Selenium.Support.UI;
+using SCCosmos.Sincro;
 
 namespace SCCosmos
 {
@@ -414,6 +415,23 @@ namespace SCCosmos
                                                         else if (txtEsp.Contains("Ungido", StringComparison.OrdinalIgnoreCase)) tempPersona.Esperanza = "Ungido";
                                                     }
 
+                                                    // Fechas exactas de nacimiento y bautismo («22 de febrero de 2005 (21.8)»):
+                                                    // mejores que las aproximadas de la edad de la lista (EstadoJwHub).
+                                                    string fechaNacEstado = EstadoJwHub.Fecha(TextoDeEstado(driver, "fecha de nacimiento"));
+                                                    if (fechaNacEstado.Length > 0) tempPersona.FechaNacimiento = fechaNacEstado;
+
+                                                    string fechaBautEstado = EstadoJwHub.Fecha(TextoDeEstado(driver, "fecha de bautismo"));
+                                                    if (fechaBautEstado.Length > 0) tempPersona.FechaBautismo = fechaBautEstado;
+
+                                                    // Designaciones (sin las de precursor). Solo con la página ya cargada
+                                                    // (su esperanza o sus fechas): si no, null, y no se tocan las guardadas.
+                                                    if (ddEsperanza != null || fechaNacEstado.Length > 0 || fechaBautEstado.Length > 0)
+                                                    {
+                                                        var ddsDesignaciones = driver.FindElements(By.XPath("//dt[contains(translate(., 'ABCDEFGHIJKLMNOPQRSTUVWXYZÁÉÍÓÚ', 'abcdefghijklmnopqrstuvwxyzáéíóú'), 'designaci')]/following-sibling::dd"));
+                                                        tempPersona.Designaciones = DesignacionesPersona.Filtrar(
+                                                            ddsDesignaciones.SelectMany(dd => (dd.GetAttribute("innerText") ?? dd.GetAttribute("textContent") ?? "").Split('\n')));
+                                                    }
+
                                                     if (string.IsNullOrEmpty(tempPersona.FechaInicioPrec))
                                                     {
                                                         var ddInicio = driver.FindElements(By.XPath("//dt[contains(translate(., 'ABCDEFGHIJKLMNOPQRSTUVWXYZÁÉÍÓÚ', 'abcdefghijklmnopqrstuvwxyzáéíóú'), 'inicio del precursorado') or contains(translate(., 'ABCDEFGHIJKLMNOPQRSTUVWXYZÁÉÍÓÚ', 'abcdefghijklmnopqrstuvwxyzáéíóú'), 'tiempo completo')]/following-sibling::dd")).FirstOrDefault();
@@ -503,11 +521,9 @@ namespace SCCosmos
                                         {
                                             if (string.IsNullOrWhiteSpace(dbDate) || string.IsNullOrWhiteSpace(hubDate)) return false;
 
-                                            bool dbAprox = dbDate.StartsWith("01/01/");
-                                            bool hubAprox = hubDate.StartsWith("01/01/");
-
-                                            if (!dbAprox && !hubAprox) return dbDate.Trim() != hubDate.Trim();
-
+                                            // También con las dos exactas (las de «Estado» de JW Hub y las de la
+                                            // S-21 pueden no coincidir del todo): solo con más de dos años de
+                                            // diferencia son otra persona. Así no sale un duplicado por un día.
                                             int yearDB = 0, yearHub = 0;
                                             if (dbDate.Length >= 4) int.TryParse(dbDate.Substring(dbDate.Length - 4), out yearDB);
                                             if (hubDate.Length >= 4) int.TryParse(hubDate.Substring(hubDate.Length - 4), out yearHub);
@@ -1183,8 +1199,18 @@ namespace SCCosmos
             // que es solo una aproximación calculada a partir de la edad.
             if (!db.TieneOrigenS21)
             {
-                if (!string.IsNullOrEmpty(hub.FechaNacimiento) && !MismoTexto(db.FechaNacimiento, hub.FechaNacimiento) && !hub.FechaNacimiento.StartsWith("01/01/")) return true;
-                if (!string.IsNullOrEmpty(hub.FechaBautismo) && !MismoTexto(db.FechaBautismo, hub.FechaBautismo) && !hub.FechaBautismo.StartsWith("01/01/")) return true;
+                // La exacta del «Estado» en vez de la aproximada de la edad (mismo año, ±1) no es un
+                // cambio en JW Hub: no hace falta volver a leer a la persona (en la primera
+                // sincronización serían casi todas, tres veces cada una).
+                static bool Afina(string enBase, string deHub) =>
+                    (enBase ?? "").StartsWith("01/01/") && (enBase ?? "").Length >= 4 && deHub.Length >= 4
+                    && int.TryParse(enBase[^4..], out int anioBase) && int.TryParse(deHub[^4..], out int anioHub)
+                    && Math.Abs(anioBase - anioHub) <= 1;
+
+                if (!string.IsNullOrEmpty(hub.FechaNacimiento) && !MismoTexto(db.FechaNacimiento, hub.FechaNacimiento) && !hub.FechaNacimiento.StartsWith("01/01/")
+                    && !Afina(db.FechaNacimiento, hub.FechaNacimiento)) return true;
+                if (!string.IsNullOrEmpty(hub.FechaBautismo) && !MismoTexto(db.FechaBautismo, hub.FechaBautismo) && !hub.FechaBautismo.StartsWith("01/01/")
+                    && !Afina(db.FechaBautismo, hub.FechaBautismo)) return true;
             }
 
             if (!string.IsNullOrEmpty(hub.FechaInicioPrec) && !MismoTexto(db.FechaInicioPrec, hub.FechaInicioPrec) && !hub.FechaInicioPrec.StartsWith("01/01/")) return true;
@@ -1465,6 +1491,13 @@ namespace SCCosmos
             catch { return null; }
         }
 
+        // El texto del dato del «Estado» cuya etiqueta contiene esa (en minúsculas); «» si no está.
+        private static string TextoDeEstado(IWebDriver driver, string etiqueta)
+        {
+            var dd = driver.FindElements(By.XPath($"//dt[contains(translate(., 'ABCDEFGHIJKLMNOPQRSTUVWXYZÁÉÍÓÚ', 'abcdefghijklmnopqrstuvwxyzáéíóú'), '{etiqueta}')]/following-sibling::dd")).FirstOrDefault();
+            return dd?.GetAttribute("textContent") ?? "";
+        }
+
         private static string ConvertirFechaJWHub(string textoFecha)
         {
             if (string.IsNullOrWhiteSpace(textoFecha)) return "";
@@ -1549,6 +1582,8 @@ namespace SCCosmos
         public string Nombramiento { get; set; }
         public string Solicitudes { get; set; }
         public string Privilegios { get; set; }
+        // Las de «Estado» sin las de precursor, una por línea (DesignacionesPersona); null si no se pudo leer.
+        public string Designaciones { get; set; }
         public string Foto { get; set; }
         public string FechaNacimiento { get; set; }
         public string Esperanza { get; set; }

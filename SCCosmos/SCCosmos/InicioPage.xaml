@@ -343,7 +343,7 @@
                         <TextBlock x:Name="TxtTotalSM" Text="-" Style="{StaticResource CifraDato}"/>
                     </StackPanel>
                 </Border>
-                <Border Style="{StaticResource TarjetaInicio}" ToolTip="Personas con algún privilegio de Betel (Betel en el extranjero, voluntarios, familia Betel, Asesor de Betel, Residente de Watchtower…)">
+                <Border Style="{StaticResource TarjetaInicio}" ToolTip="Personas con alguna designación de Betel en JW Hub (Betel en el extranjero, voluntarios, familia Betel, Asesor de Betel, Residente de Watchtower…)">
                     <StackPanel>
                         <TextBlock Text="Betel" Style="{StaticResource EtiquetaDato}"/>
                         <TextBlock x:Name="TxtTotalBetel" Text="-" Style="{StaticResource CifraDato}"/>

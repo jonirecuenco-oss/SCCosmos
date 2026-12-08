@@ -26,6 +26,9 @@ namespace SCCosmos
         public string Solicitudes { get; set; }
         public string Privilegios { get; set; }
         public string PrivilegiosLista => string.IsNullOrEmpty(Privilegios) ? "" : Privilegios.Replace(", ", "\n");
+        // Las designaciones de JW Hub (una por línea). Solo la trae la sincronización con JW Hub
+        // (null: no leídas); las lecturas generales de personas no la cargan: DesignacionesPersona.
+        public string Designaciones { get; set; }
         public string Foto { get; set; }
         public string AnioNacimiento { get; set; }
         public string NombreComun { get; set; }

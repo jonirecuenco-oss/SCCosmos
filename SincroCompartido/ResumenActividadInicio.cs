@@ -22,8 +22,11 @@ public static class ResumenActividadInicio
     /// <summary>Meses (con informes) de los que se saca la media de auxiliares.</summary>
     public const int MesesMedia = 6;
 
-    /// <summary>Los privilegios que cuentan en «Betel» (con cualquiera de ellos).</summary>
-    public static readonly string[] PrivilegiosBetel =
+    /// <summary>
+    /// Las designaciones de JW Hub que cuentan en «Betel» (con cualquiera de ellas):
+    /// Personas.Designaciones, no los privilegios (DesignacionesPersona).
+    /// </summary>
+    public static readonly string[] DesignacionesBetel =
     {
         "Betel en el extranjero",
         "Voluntario externo ocasional",
@@ -43,10 +46,44 @@ public static class ResumenActividadInicio
         "Voluntario externo de tiempo parcial"
     };
 
-    /// <summary>Si los privilegios de una persona (uno por línea) incluyen alguno de Betel.</summary>
-    public static bool EsDeBetel(string? privilegios) =>
-        !string.IsNullOrWhiteSpace(privilegios)
-        && PrivilegiosBetel.Any(p => privilegios.Contains(p, StringComparison.OrdinalIgnoreCase));
+    /// <summary>Si las designaciones de una persona (una por línea) incluyen alguna de Betel.</summary>
+    public static bool EsDeBetel(string? designaciones) =>
+        !string.IsNullOrWhiteSpace(designaciones)
+        && DesignacionesBetel.Any(p => designaciones.Contains(p, StringComparison.OrdinalIgnoreCase));
+
+
+    /// <summary>«Betel» de Inicio: las fichas actuales (ni históricos ni bajas) con alguna designación de Betel.</summary>
+    public static int ContarBetel(SqliteConnection conexion)
+    {
+        try
+        {
+            using SqliteCommand cmd = conexion.CreateCommand();
+            cmd.CommandText = """
+                SELECT COALESCE(Designaciones, '') FROM Personas
+                WHERE MesHistorico IS NULL
+                  AND (FechaEliminacion IS NULL OR trim(FechaEliminacion) = '')
+                  AND trim(COALESCE(Designaciones, '')) <> '';
+                """;
+
+            int betel = 0;
+            using SqliteDataReader lector = cmd.ExecuteReader();
+
+            while (lector.Read())
+            {
+                if (EsDeBetel(lector.GetString(0)))
+                {
+                    betel++;
+                }
+            }
+
+            return betel;
+        }
+        catch (SqliteException)
+        {
+            // Una base que aún no ha arrancado con esta versión no tiene la columna.
+            return 0;
+        }
+    }
 
     public sealed class Resultado
     {

@@ -27,6 +27,9 @@ public static partial class DatabaseHelper
         public string FechaBautismo { get; set; } = "";
 
         public string FechaNacimiento { get; set; } = "";
+
+        /// <summary>Las de JW Hub, una por línea (cuentan en «Betel»).</summary>
+        public string Designaciones { get; set; } = "";
     }
 
 
@@ -60,7 +63,8 @@ public static partial class DatabaseHelper
                     COALESCE(Solicitudes, ''),
                     COALESCE(Privilegios, ''),
                     COALESCE(FechaBautismo, ''),
-                    COALESCE(FechaNacimiento, '')
+                    COALESCE(FechaNacimiento, ''),
+                    COALESCE(Designaciones, '')
                 FROM Personas
                 WHERE MesHistorico IS NULL
                   AND (FechaEliminacion IS NULL
@@ -80,7 +84,8 @@ public static partial class DatabaseHelper
                     Solicitudes = LeerTexto(reader, 3),
                     Privilegios = LeerTexto(reader, 4),
                     FechaBautismo = LeerTexto(reader, 5),
-                    FechaNacimiento = LeerTexto(reader, 6)
+                    FechaNacimiento = LeerTexto(reader, 6),
+                    Designaciones = LeerTexto(reader, 7)
                 });
             }
         }

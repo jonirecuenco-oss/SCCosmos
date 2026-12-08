@@ -1761,8 +1761,8 @@ public partial class InicioPage : ContentPage, IActualizableMobile
 
                 int betel =
                     personasActivas.Count(p =>
-                        // Igual que en Windows.
-                        SCCosmos.Sincro.ResumenActividadInicio.EsDeBetel(p.Privilegios));
+                        // Igual que en Windows: por las designaciones de JW Hub.
+                        SCCosmos.Sincro.ResumenActividadInicio.EsDeBetel(p.Designaciones));
 
                 List<int> edades =
                     personasActivas

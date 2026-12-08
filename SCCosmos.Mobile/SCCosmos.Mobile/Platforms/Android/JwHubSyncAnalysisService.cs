@@ -403,6 +403,19 @@ public static class JwHubSyncAnalysisService
                 extraccion.Personas);
 
 
+        // Las designaciones van directas a la ficha de cada persona (por su nombre de JW
+        // Hub): no se revisan ni se editan a mano (DesignacionesPersona). Es lo único que
+        // el análisis escribe.
+        try
+        {
+            DatabaseHelper.GuardarDesignacionesJwHubMobile(
+                personasHub);
+        }
+        catch
+        {
+        }
+
+
         // =====================================================
         // CARGAR PERSONAS ACTIVAS DE SQLITE
         // =====================================================
@@ -1312,6 +1325,9 @@ public static class JwHubSyncAnalysisService
                         pe.Privilegios
                         ?? "",
 
+                    Designaciones =
+                        pe.Designaciones,
+
                     CongregacionNombre =
                         nombreLimpiado,
 
@@ -1826,32 +1842,10 @@ public static class JwHubSyncAnalysisService
             fechaHub.Trim();
 
 
-        bool dbAproximada =
-            db.StartsWith(
-                "01/01/",
-                StringComparison.Ordinal);
-
-
-        bool hubAproximada =
-            hub.StartsWith(
-                "01/01/",
-                StringComparison.Ordinal);
-
-
-        // Si las dos son exactas, deben coincidir.
-
-        if (!dbAproximada
-            &&
-            !hubAproximada)
-        {
-            return
-                db != hub;
-        }
-
-
-        // Si alguna es aproximada, solo consideramos
-        // incompatibilidad clara cuando los años están
-        // separados por más de dos años.
+        // Exactas o aproximadas (01/01/aaaa), solo es otra persona con
+        // más de dos años de diferencia: las exactas del «Estado» de JW
+        // Hub y las de la S-21 pueden no coincidir del todo, y no debe
+        // salir un duplicado por un día (como en Windows).
 
         int anioDB =
             ObtenerAnio(

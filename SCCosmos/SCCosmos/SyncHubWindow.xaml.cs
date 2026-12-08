@@ -443,6 +443,9 @@ namespace SCCosmos
                 int nuevoId = DatabaseHelper.InsertarPersonaNueva(item.PersonaHub);
                 item.PersonaHub.Id = nuevoId;
 
+                // Sus designaciones de JW Hub (al leerlas aún no tenía ficha).
+                DatabaseHelper.GuardarDesignacionesPersona(nuevoId, item.PersonaHub.Designaciones);
+
                 var ventana = new FormularioPersonaWindow(item.PersonaHub);
                 ventana.Owner = Window.GetWindow(this);
                 ventana.ConfigurarOrigenSincronizacion("JWHub");
