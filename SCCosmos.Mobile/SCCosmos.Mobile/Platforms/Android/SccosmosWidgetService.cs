@@ -71,6 +71,9 @@ public class SccosmosWidgetFactory
         public string Secundaria = "";
         public string Tiempo = "";
         public string ConsultaMapa = "";
+        // Un evento del programa (no «Sin programación…»): al pulsarlo, su dirección.
+        public bool EsEvento;
+        public string Direccion = "";
         public string Color = "";
         public string Firma = "";
         public int TareaId;
@@ -157,7 +160,7 @@ public class SccosmosWidgetFactory
                 Color = "#4BA3E3"
             });
 
-            List<(string Texto, string ConsultaMapa, string Descripcion, string Tiempo)>
+            List<(string Texto, string ConsultaMapa, string Descripcion, string Tiempo, string Direccion)>
                 programa =
                     SccosmosWidgetProvider
                         .ObtenerProgramaDelDia(dia);
@@ -182,7 +185,9 @@ public class SccosmosWidgetFactory
                         Texto = evento.Texto,
                         Secundaria = evento.Descripcion,
                         Tiempo = evento.Tiempo,
-                        ConsultaMapa = evento.ConsultaMapa
+                        ConsultaMapa = evento.ConsultaMapa,
+                        EsEvento = true,
+                        Direccion = evento.Direccion
                     });
                 }
             }
@@ -510,11 +515,26 @@ public class SccosmosWidgetFactory
                             ViewStates.Visible);
                     }
 
-                    SccosmosWidgetProvider.PonerClicItem(
-                        vistas,
-                        Resource.Id.fila_programa_raiz,
-                        "abrir",
-                        destino: "visita");
+                    // Un evento: una ventanita con su dirección (y desde ella, el
+                    // mapa o la app). «Sin programación…»: la app, como antes.
+                    if (fila.EsEvento)
+                    {
+                        SccosmosWidgetProvider.PonerClicItem(
+                            vistas,
+                            Resource.Id.fila_programa_raiz,
+                            "evento",
+                            consulta: fila.ConsultaMapa,
+                            titulo: fila.Texto,
+                            direccion: fila.Direccion);
+                    }
+                    else
+                    {
+                        SccosmosWidgetProvider.PonerClicItem(
+                            vistas,
+                            Resource.Id.fila_programa_raiz,
+                            "abrir",
+                            destino: "visita");
+                    }
 
                     return vistas;
                 }

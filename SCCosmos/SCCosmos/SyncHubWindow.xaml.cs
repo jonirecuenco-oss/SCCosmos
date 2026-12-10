@@ -585,6 +585,84 @@ namespace SCCosmos
         }
 
         // ==========================================
+        // FUNCION: APLICAR TODOS LOS CAMBIOS
+        // Cada conflicto como «Resolver» y guardar sin tocar nada: lo que propone el
+        // formulario, con sus protecciones (nombres ya rellenos, fechas de la S-21,
+        // contacto solo si JW Hub lo ha cambiado, grupo). Nuevos, bajas y traslados no.
+        // ==========================================
+        private async void BtnAplicarTodos_Click(object sender, RoutedEventArgs e)
+        {
+            var pendientes = _conflictos.Where(i => i.PersonaDB != null && i.PersonaHub != null).ToList();
+
+            if (pendientes.Count == 0)
+            {
+                MessageBox.Show("No hay conflictos por resolver.", "Aplicar todos los cambios", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            if (MessageBox.Show(
+                    $"Se aplicarán los cambios de JW Hub a {(pendientes.Count == 1 ? "1 persona" : pendientes.Count + " personas")}, como al pulsar «Resolver» y guardar sin tocar nada.\n\n"
+                    + "Los nuevos, las bajas y los traslados no se tocan.\n\n¿Aplicarlos?",
+                    "Aplicar todos los cambios", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            {
+                return;
+            }
+
+            object textoBoton = BtnAplicarTodos.Content;
+            IsEnabled = false;
+            int aplicados = 0;
+            var fallidos = new List<string>();
+
+            try
+            {
+                foreach (var item in pendientes)
+                {
+                    BtnAplicarTodos.Content = $"Aplicando {aplicados + fallidos.Count + 1} de {pendientes.Count}…";
+                    FormularioPersonaWindow ventana = null;
+
+                    try
+                    {
+                        ventana = new FormularioPersonaWindow(item.PersonaDB);
+                        ventana.CargarConflictosDesdeHub(item.PersonaHub);
+                        await ventana.AceptarPropuestaSinMostrarAsync();
+
+                        ventana.PersonaActualizada.OrigenRegistro = DatabaseHelper.CombinarOrigenes(ventana.PersonaActualizada.OrigenRegistro, "JWHub");
+                        DatabaseHelper.ActualizarPersona(ventana.PersonaActualizada);
+                        DatabaseHelper.MarcarOrigenPersona(ventana.PersonaActualizada.Id, "JWHub");
+                        AnotarLoDeJw(item);
+                        _conflictos.Remove(item);
+                        item.Descripcion = "Resuelto con «Aplicar todos los cambios».";
+                        _iguales.Add(item);
+                        aplicados++;
+                    }
+                    catch (Exception ex)
+                    {
+                        fallidos.Add($"{item.NombreVisual}: {ex.Message}");
+                    }
+                    finally
+                    {
+                        // Nunca se ha mostrado, pero hay que cerrarla (si no, queda en Application.Windows).
+                        try { ventana?.Close(); } catch { }
+                    }
+
+                    // Que la ventana pinte el progreso entre persona y persona.
+                    await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
+                }
+            }
+            finally
+            {
+                BtnAplicarTodos.Content = textoBoton;
+                IsEnabled = true;
+                ActualizarListasUI();
+            }
+
+            MessageBox.Show(
+                $"Aplicados: {aplicados}."
+                + (fallidos.Count == 0 ? "" : $"\n\nNo se han podido aplicar {fallidos.Count} (siguen en «Conflictos»):\n" + string.Join("\n", fallidos.Take(10)) + (fallidos.Count > 10 ? "\n…" : "")),
+                "Aplicar todos los cambios", MessageBoxButton.OK, fallidos.Count == 0 ? MessageBoxImage.Information : MessageBoxImage.Warning);
+        }
+
+        // ==========================================
         // FUNCION: DESCARTAR ITEM
         // ==========================================
         private void BtnDescartar_Click(object sender, RoutedEventArgs e)

@@ -95,6 +95,13 @@ public class SccosmosWidgetProvider : AppWidgetProvider
     internal const string ExtraDestinoItem =
         "w_destino";
 
+    // Un evento del programa: su línea y su dirección (EventoWidgetDialogActivity).
+    internal const string ExtraTituloItem =
+        "w_titulo";
+
+    internal const string ExtraDireccionItem =
+        "w_direccion";
+
     private const string AccionAlertaOk =
         "sccosmos_widget_alerta_ok";
 
@@ -372,28 +379,30 @@ public class SccosmosWidgetProvider : AppWidgetProvider
 
             case "mapa":
             {
-                string consulta =
-                    intent.GetStringExtra(ExtraConsultaItem) ?? "";
+                AbrirMapa(
+                    contexto,
+                    intent.GetStringExtra(ExtraConsultaItem) ?? "");
 
-                if (consulta.Length > 0)
+                break;
+            }
+
+            case "evento":
+            {
+                // Un evento del programa: una ventanita con su dirección (sin abrir la app).
+                try
                 {
-                    try
-                    {
-                        var uri =
-                            global::Android.Net.Uri.Parse(
-                                "https://www.google.com/maps/search/?api=1&query="
-                                + global::Android.Net.Uri.Encode(consulta));
+                    var evento =
+                        new Intent(contexto, typeof(EventoWidgetDialogActivity));
 
-                        var ver =
-                            new Intent(Intent.ActionView, uri);
+                    evento.PutExtra(ExtraTituloItem, intent.GetStringExtra(ExtraTituloItem) ?? "");
+                    evento.PutExtra(ExtraDireccionItem, intent.GetStringExtra(ExtraDireccionItem) ?? "");
+                    evento.PutExtra(ExtraConsultaItem, intent.GetStringExtra(ExtraConsultaItem) ?? "");
+                    evento.AddFlags(ActivityFlags.NewTask);
 
-                        ver.AddFlags(ActivityFlags.NewTask);
-
-                        contexto.StartActivity(ver);
-                    }
-                    catch
-                    {
-                    }
+                    contexto.StartActivity(evento);
+                }
+                catch
+                {
                 }
 
                 break;
@@ -461,33 +470,73 @@ public class SccosmosWidgetProvider : AppWidgetProvider
 
             default:
             {
-                string destino =
-                    intent.GetStringExtra(ExtraDestinoItem) ?? "";
-
-                Intent? abrir =
-                    contexto.PackageManager?.GetLaunchIntentForPackage(
-                        contexto.PackageName ?? "");
-
-                if (abrir is not null)
-                {
-                    if (destino.Length > 0)
-                    {
-                        abrir.PutExtra(ExtraDestino, destino);
-                    }
-
-                    abrir.AddFlags(ActivityFlags.NewTask);
-
-                    try
-                    {
-                        contexto.StartActivity(abrir);
-                    }
-                    catch
-                    {
-                    }
-                }
+                AbrirApp(
+                    contexto,
+                    intent.GetStringExtra(ExtraDestinoItem) ?? "");
 
                 break;
             }
+        }
+    }
+
+
+    /// <summary>Google Maps con esa dirección o «lat,lng» (el 📍 y «Cómo llegar»).</summary>
+    internal static void AbrirMapa(
+        Context contexto,
+        string consulta)
+    {
+        if (string.IsNullOrWhiteSpace(consulta))
+        {
+            return;
+        }
+
+        try
+        {
+            var uri =
+                global::Android.Net.Uri.Parse(
+                    "https://www.google.com/maps/search/?api=1&query="
+                    + global::Android.Net.Uri.Encode(consulta));
+
+            var ver =
+                new Intent(Intent.ActionView, uri);
+
+            ver.AddFlags(ActivityFlags.NewTask);
+
+            contexto.StartActivity(ver);
+        }
+        catch
+        {
+        }
+    }
+
+
+    /// <summary>La app, en esa sección (visita, tareas, alertas…) si se indica.</summary>
+    internal static void AbrirApp(
+        Context contexto,
+        string destino)
+    {
+        Intent? abrir =
+            contexto.PackageManager?.GetLaunchIntentForPackage(
+                contexto.PackageName ?? "");
+
+        if (abrir is null)
+        {
+            return;
+        }
+
+        if (!string.IsNullOrWhiteSpace(destino))
+        {
+            abrir.PutExtra(ExtraDestino, destino);
+        }
+
+        abrir.AddFlags(ActivityFlags.NewTask);
+
+        try
+        {
+            contexto.StartActivity(abrir);
+        }
+        catch
+        {
         }
     }
 
@@ -524,13 +573,25 @@ public class SccosmosWidgetProvider : AppWidgetProvider
         int tarea = 0,
         string alerta = "",
         string consulta = "",
-        string destino = "")
+        string destino = "",
+        string titulo = "",
+        string direccion = "")
     {
         try
         {
             var relleno = new Intent();
 
             relleno.PutExtra(ExtraAccionItem, accion);
+
+            if (!string.IsNullOrWhiteSpace(titulo))
+            {
+                relleno.PutExtra(ExtraTituloItem, titulo);
+            }
+
+            if (!string.IsNullOrWhiteSpace(direccion))
+            {
+                relleno.PutExtra(ExtraDireccionItem, direccion);
+            }
 
             if (tarea > 0)
             {
@@ -1246,12 +1307,13 @@ public class SccosmosWidgetProvider : AppWidgetProvider
     }
 
 
-    internal static List<(string Texto, string ConsultaMapa, string Descripcion, string Tiempo)>
+    // Direccion: la escrita del evento (la ventanita al pulsarlo); «» si no tiene.
+    internal static List<(string Texto, string ConsultaMapa, string Descripcion, string Tiempo, string Direccion)>
         ObtenerProgramaDelDia(
             DateTime dia)
     {
         var resultado =
-            new List<(string Texto, string ConsultaMapa, string Descripcion, string Tiempo)>();
+            new List<(string Texto, string ConsultaMapa, string Descripcion, string Tiempo, string Direccion)>();
 
         // Destinos del PRÓXIMO evento (del SC y de la esposa) sin tiempo
         // calculado todavía; se calculan en segundo plano.
@@ -1553,7 +1615,8 @@ public class SccosmosWidgetProvider : AppWidgetProvider
                     filas[i].Texto,
                     filas[i].ConsultaMapa,
                     filas[i].Descripcion,
-                    tiempo));
+                    tiempo,
+                    filas[i].Direccion));
             }
 
             if (pendientes.Count > 0)

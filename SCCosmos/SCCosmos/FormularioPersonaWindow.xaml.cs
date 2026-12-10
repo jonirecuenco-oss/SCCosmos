@@ -1878,7 +1878,8 @@ namespace SCCosmos
             }
         }
 
-        private async void BtnGuardar_Click(object sender, RoutedEventArgs e)
+        // Una dirección sin coordenadas se sitúa al guardar.
+        private async System.Threading.Tasks.Task SituarDireccionSiFaltaAsync()
         {
             if (_latitudActual == 0 && _longitudActual == 0 && !string.IsNullOrWhiteSpace(TxtDireccion.Text))
             {
@@ -1898,6 +1899,23 @@ namespace SCCosmos
                 }
                 catch { }
             }
+        }
+
+        /// <summary>
+        /// «Aplicar todos los cambios» de la revisión de JW Hub: lo mismo que «Guardar» sin tocar
+        /// nada después de CargarConflictosDesdeHub, sin mostrar la ventana (PersonaActualizada
+        /// queda lista para guardarla). No une fichas ni vuelve a guardar la actividad, el
+        /// requisito ni el contacto de emergencia: no vienen de JW Hub y nadie los ha tocado.
+        /// </summary>
+        public async System.Threading.Tasks.Task AceptarPropuestaSinMostrarAsync()
+        {
+            await SituarDireccionSiFaltaAsync();
+            GuardarCamposEnObjeto();
+        }
+
+        private async void BtnGuardar_Click(object sender, RoutedEventArgs e)
+        {
+            await SituarDireccionSiFaltaAsync();
 
             GuardarCamposEnObjeto();
 

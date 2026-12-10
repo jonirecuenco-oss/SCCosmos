@@ -186,10 +186,14 @@
         </TabControl>
 
         <Border Grid.Row="3" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="0,1,0,0" Margin="0,15,0,0" Padding="0,15,0,0">
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <ui:Button Content="Cerrar" Appearance="Secondary" Margin="0,0,10,0" Click="BtnCancelar_Click"/>
-                <ui:Button Content="Guardar" Appearance="Primary" Click="BtnFinalizar_Click"/>
-            </StackPanel>
+            <Grid>
+                <ui:Button x:Name="BtnAplicarTodos" Content="Aplicar todos los cambios" Appearance="Secondary" HorizontalAlignment="Left" Click="BtnAplicarTodos_Click"
+                           ToolTip="Resuelve todos los conflictos como «Resolver» y guardar sin tocar nada. Los nuevos, las bajas y los traslados no se tocan."/>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <ui:Button Content="Cerrar" Appearance="Secondary" Margin="0,0,10,0" Click="BtnCancelar_Click"/>
+                    <ui:Button Content="Guardar" Appearance="Primary" Click="BtnFinalizar_Click"/>
+                </StackPanel>
+            </Grid>
         </Border>
     </Grid>
 </Window>

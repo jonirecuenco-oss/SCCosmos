@@ -833,210 +833,8 @@ public partial class JwHubSyncConflictPage
 
         try
         {
-            // =================================================
-            // LEER DE NUEVO LA FICHA ACTUAL DESDE SQLITE
-            //
-            // Esto es especialmente importante al vincular:
-            // conservamos el Id, grupo, cónyuge, notas,
-            // historial y cualquier dato local.
-            // =================================================
-
-            Persona actualizada =
-                DatabaseHelper
-                    .ObtenerPersonaPorId(
-                        _item.PersonaDB.Id);
-
-
-            if (actualizada is null)
-            {
-                throw new Exception(
-                    "La persona ya no existe en " +
-                    "la base de datos.");
-            }
-
-
-            Persona hub =
-                _item.PersonaHub;
-
-
-            // =================================================
-            // APLICAR SOLAMENTE LOS CAMPOS ELEGIDOS
-            // =================================================
-
-            foreach (CampoResolucion campo
-                     in _campos)
-            {
-                switch (campo.Seleccion)
-                {
-                    // -----------------------------------------
-                    // CONSERVAR BD
-                    // -----------------------------------------
-
-                    case "Base de datos":
-
-                        break;
-
-
-                    // -----------------------------------------
-                    // TOMAR JW HUB
-                    // -----------------------------------------
-
-                    case "JW Hub":
-
-                        AplicarValorHub(
-                            actualizada,
-                            hub,
-                            campo.Clave);
-
-                        break;
-
-
-                    // -----------------------------------------
-                    // COMBINAR PRIVILEGIOS
-                    // -----------------------------------------
-
-                    case "Combinar ambos":
-
-                        if (campo.Clave ==
-                            "Privilegios")
-                        {
-                            actualizada.Privilegios =
-                                CombinarPrivilegios(
-                                    campo.ValorBd,
-                                    campo.ValorHub);
-                        }
-
-                        break;
-                }
-            }
-
-
-            // =================================================
-            // FOTOGRAFÍA
-            // =================================================
-
-            if (_fotoVisible
-                &&
-                _usarFotoHub)
-            {
-                actualizada.Foto =
-                    hub.Foto;
-            }
-
-
-            // =================================================
-            // GUARDAR EN SQLITE
-            //
-            // En modo vinculación sigue siendo la misma
-            // persona y conserva su Id.
-            // =================================================
-
-            DatabaseHelper
-                .ActualizarPersona(
-                    actualizada);
-
-
-            // =================================================
-            // ACTUALIZAR EL ANÁLISIS EN MEMORIA
-            // =================================================
-
-            ResultadoAnalisisJwHub?
-                analisis =
-                    JwHubSyncAnalysisService
-                        .UltimoAnalisis;
-
-
-            if (analisis is not null)
-            {
-                // =============================================
-                // VINCULACIÓN:
-                //
-                // NUEVO + BAJA -> IGUAL
-                // =============================================
-
-                if (_modoVinculacion
-                    &&
-                    _itemNuevoVinculado is not null
-                    &&
-                    _itemBajaVinculada is not null)
-                {
-                    // El registro que JW Hub parecía presentar
-                    // como nuevo deja de estar pendiente.
-
-                    analisis.Nuevos.Remove(
-                        _itemNuevoVinculado);
-
-
-                    // La ficha antigua tampoco es ya una
-                    // posible baja.
-
-                    analisis.Bajas.Remove(
-                        _itemBajaVinculada);
-
-
-                    // Conservamos el elemento que representaba
-                    // al registro Hub y lo transformamos en un
-                    // elemento procesado.
-
-                    _itemNuevoVinculado.Tipo =
-                        TipoAnalisisJwHub.Igual;
-
-
-                    _itemNuevoVinculado.PersonaDB =
-                        actualizada;
-
-
-                    _itemNuevoVinculado.Descripcion =
-                        "Vinculado con una persona existente.";
-
-
-                    _itemNuevoVinculado
-                        .CamposCambiados
-                        .Clear();
-
-
-                    analisis.Iguales.Add(
-                        _itemNuevoVinculado);
-                }
-
-                // =============================================
-                // CONFLICTO NORMAL
-                // =============================================
-
-                else
-                {
-                    analisis.Conflictos.Remove(
-                        _item);
-
-
-                    _item.Tipo =
-                        TipoAnalisisJwHub.Igual;
-
-
-                    _item.PersonaDB =
-                        actualizada;
-
-
-                    _item.Descripcion =
-                        "Resuelto manualmente.";
-
-
-                    _item.CamposCambiados.Clear();
-
-
-                    analisis.Iguales.Add(
-                        _item);
-                }
-            }
-
-
-            // Lo que dice JW Hub de su teléfono, email y
-            // dirección queda anotado (ContactoJwHub): no se
-            // vuelve a avisar mientras no cambie.
-            JwHubSyncReviewPage.AnotarLoDeJw(
-                _modoVinculacion && _itemNuevoVinculado is not null
-                    ? _itemNuevoVinculado
-                    : _item);
+            GuardarSeleccion(
+                "Resuelto manualmente.");
 
 
             // =================================================
@@ -1119,6 +917,276 @@ public partial class JwHubSyncConflictPage
             BtnGuardar.IsEnabled =
                 true;
         }
+    }
+
+
+    // =========================================================
+    // GUARDAR LO ELEGIDO
+    //
+    // «Guardar resolución» y «Aplicar todos los cambios»
+    // (AplicarPropuesta): lo seleccionado en cada campo y en la
+    // foto, la ficha guardada, el elemento a «Iguales» y lo de
+    // JW Hub anotado. No guarda la revisión ni avisa.
+    // =========================================================
+
+    private void GuardarSeleccion(
+        string descripcion)
+    {
+        // =================================================
+        // LEER DE NUEVO LA FICHA ACTUAL DESDE SQLITE
+        //
+        // Esto es especialmente importante al vincular:
+        // conservamos el Id, grupo, cónyuge, notas,
+        // historial y cualquier dato local.
+        // =================================================
+
+        Persona actualizada =
+            DatabaseHelper
+                .ObtenerPersonaPorId(
+                    _item.PersonaDB.Id);
+
+
+        if (actualizada is null)
+        {
+            throw new Exception(
+                "La persona ya no existe en " +
+                "la base de datos.");
+        }
+
+
+        Persona hub =
+            _item.PersonaHub;
+
+
+        // =================================================
+        // APLICAR SOLAMENTE LOS CAMPOS ELEGIDOS
+        // =================================================
+
+        foreach (CampoResolucion campo
+                 in _campos)
+        {
+            switch (campo.Seleccion)
+            {
+                // -----------------------------------------
+                // CONSERVAR BD
+                // -----------------------------------------
+
+                case "Base de datos":
+
+                    break;
+
+
+                // -----------------------------------------
+                // TOMAR JW HUB
+                // -----------------------------------------
+
+                case "JW Hub":
+
+                    AplicarValorHub(
+                        actualizada,
+                        hub,
+                        campo.Clave);
+
+                    break;
+
+
+                // -----------------------------------------
+                // COMBINAR PRIVILEGIOS
+                // -----------------------------------------
+
+                case "Combinar ambos":
+
+                    if (campo.Clave ==
+                        "Privilegios")
+                    {
+                        actualizada.Privilegios =
+                            CombinarPrivilegios(
+                                campo.ValorBd,
+                                campo.ValorHub);
+                    }
+
+                    break;
+            }
+        }
+
+
+        // =================================================
+        // FOTOGRAFÍA
+        // =================================================
+
+        if (_fotoVisible
+            &&
+            _usarFotoHub)
+        {
+            actualizada.Foto =
+                hub.Foto;
+        }
+
+
+        // =================================================
+        // GUARDAR EN SQLITE
+        //
+        // En modo vinculación sigue siendo la misma
+        // persona y conserva su Id.
+        // =================================================
+
+        DatabaseHelper
+            .ActualizarPersona(
+                actualizada);
+
+
+        // =================================================
+        // ACTUALIZAR EL ANÁLISIS EN MEMORIA
+        // =================================================
+
+        ResultadoAnalisisJwHub?
+            analisis =
+                JwHubSyncAnalysisService
+                    .UltimoAnalisis;
+
+
+        if (analisis is not null)
+        {
+            // =============================================
+            // VINCULACIÓN:
+            //
+            // NUEVO + BAJA -> IGUAL
+            // =============================================
+
+            if (_modoVinculacion
+                &&
+                _itemNuevoVinculado is not null
+                &&
+                _itemBajaVinculada is not null)
+            {
+                // El registro que JW Hub parecía presentar
+                // como nuevo deja de estar pendiente.
+
+                analisis.Nuevos.Remove(
+                    _itemNuevoVinculado);
+
+
+                // La ficha antigua tampoco es ya una
+                // posible baja.
+
+                analisis.Bajas.Remove(
+                    _itemBajaVinculada);
+
+
+                // Conservamos el elemento que representaba
+                // al registro Hub y lo transformamos en un
+                // elemento procesado.
+
+                _itemNuevoVinculado.Tipo =
+                    TipoAnalisisJwHub.Igual;
+
+
+                _itemNuevoVinculado.PersonaDB =
+                    actualizada;
+
+
+                _itemNuevoVinculado.Descripcion =
+                    "Vinculado con una persona existente.";
+
+
+                _itemNuevoVinculado
+                    .CamposCambiados
+                    .Clear();
+
+
+                analisis.Iguales.Add(
+                    _itemNuevoVinculado);
+            }
+
+            // =============================================
+            // CONFLICTO NORMAL
+            // =============================================
+
+            else
+            {
+                analisis.Conflictos.Remove(
+                    _item);
+
+
+                _item.Tipo =
+                    TipoAnalisisJwHub.Igual;
+
+
+                _item.PersonaDB =
+                    actualizada;
+
+
+                _item.Descripcion =
+                    descripcion;
+
+
+                _item.CamposCambiados.Clear();
+
+
+                analisis.Iguales.Add(
+                    _item);
+            }
+        }
+
+
+        // Lo que dice JW Hub de su teléfono, email y
+        // dirección queda anotado (ContactoJwHub): no se
+        // vuelve a avisar mientras no cambie.
+        JwHubSyncReviewPage.AnotarLoDeJw(
+            _modoVinculacion && _itemNuevoVinculado is not null
+                ? _itemNuevoVinculado
+                : _item);
+    }
+
+
+    // =========================================================
+    // «APLICAR TODOS LOS CAMBIOS» (JwHubSyncReviewPage)
+    //
+    // Un conflicto como si se abriera y se pulsara «Guardar
+    // resolución» sin tocar nada: lo que se propone por defecto
+    // en cada campo y en la foto. Sin pantalla ni mensajes; la
+    // revisión la guarda quien llama (GuardarUltimoAnalisis).
+    // =========================================================
+
+    public static void AplicarPropuesta(
+        JwHubSyncItemAnalisis item)
+    {
+        new JwHubSyncConflictPage(
+                item,
+                sinPantalla: true)
+            .GuardarSeleccion(
+                "Resuelto con «Aplicar todos los cambios».");
+    }
+
+
+    // Sin pantalla: solo los campos y la foto que se proponen.
+    private JwHubSyncConflictPage(
+        JwHubSyncItemAnalisis item,
+        bool sinPantalla)
+    {
+        _item =
+            item;
+
+
+        if (_item.PersonaDB is null ||
+            _item.PersonaHub is null)
+        {
+            throw new ArgumentException(
+                "El conflicto no contiene " +
+                "las dos personas necesarias.");
+        }
+
+
+        CrearCampos();
+
+
+        _fotoVisible =
+            HayFotoQueProponer(
+                _item);
+
+
+        _usarFotoHub =
+            _fotoVisible;
     }
 
 
@@ -1286,21 +1354,28 @@ public partial class JwHubSyncConflictPage
     private bool _fotoVisible;
 
 
+    // Si se ofrece la foto de JW Hub (y entonces se propone esa).
+    private static bool HayFotoQueProponer(
+        JwHubSyncItemAnalisis item) =>
+        item.PersonaDB is not null
+        &&
+        item.PersonaHub is not null
+        &&
+        !string.IsNullOrWhiteSpace(
+            item.PersonaHub.Foto)
+        &&
+        item.CamposCambiados.Any(c =>
+            string.Equals(
+                c,
+                "Fotografía",
+                StringComparison.OrdinalIgnoreCase));
+
+
     private void PrepararFoto()
     {
         _fotoVisible =
-            _item.PersonaDB is not null
-            &&
-            _item.PersonaHub is not null
-            &&
-            !string.IsNullOrWhiteSpace(
-                _item.PersonaHub.Foto)
-            &&
-            _item.CamposCambiados.Any(c =>
-                string.Equals(
-                    c,
-                    "Fotografía",
-                    StringComparison.OrdinalIgnoreCase));
+            HayFotoQueProponer(
+                _item);
 
 
         if (!_fotoVisible)

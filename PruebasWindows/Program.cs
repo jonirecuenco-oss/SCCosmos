@@ -54,6 +54,7 @@ internal static class Programa
             TiempoTercerDia();
             PueblosDelTerritorio();
             DesignacionesYFechasJwHub();
+            AplicarTodosJwHub();
             RequisitoDeHoras();
             AjustesDeAvisos();
             ProgramaWebRecibido();
@@ -1467,6 +1468,33 @@ internal static class Programa
         Ver("Inicio: «Betel», por las designaciones de las fichas actuales (sin bajas)",
             ResumenActividadInicio.ContarBetel(conexion).ToString(),
             "2");
+    }
+
+    // «Aplicar todos los cambios» (revisión de JW Hub, PC): cada conflicto como «Resolver» y guardar sin
+    // tocar nada. Las fechas exactas de JW Hub sustituyen a las aproximadas, no a las de la S-21; el nombre
+    // completo, el grupo y el teléfono (JW Hub no lo trae) se quedan.
+    private static void AplicarTodosJwHub()
+    {
+        Persona Aplicar(Persona ficha, Persona hub)
+        {
+            var formulario = new FormularioPersonaWindow(ficha, new List<Persona>());
+            formulario.CargarConflictosDesdeHub(hub);
+            formulario.AceptarPropuestaSinMostrarAsync().GetAwaiter().GetResult();
+            formulario.Close();
+            return formulario.PersonaActualizada;
+        }
+
+        Persona aproximadas = Aplicar(
+            new Persona { Id = (int)Ficha("AT", "Ana Inventada Aprox", hub: "Inventada, Ana"), Nombre = "Ana Inventada Aprox", NombreJWHub = "Inventada, Ana", CongregacionCodigo = "AT", OrigenRegistro = "JWHub", FechaNacimiento = "01/01/1980", FechaBautismo = "01/01/1995", Grupo = 3, Telefono = "600111222" },
+            new Persona { Nombre = "Inventada, Ana", NombreJWHub = "Inventada, Ana", CongregacionCodigo = "AT", FechaNacimiento = "22/02/1980", FechaBautismo = "05/06/1995" });
+        Persona deS21 = Aplicar(
+            new Persona { Id = (int)Ficha("AT", "Luis Inventado S21", hub: "Inventado, Luis", origen: "S21"), Nombre = "Luis Inventado S21", NombreJWHub = "Inventado, Luis", CongregacionCodigo = "AT", OrigenRegistro = "S21", FechaNacimiento = "14/03/1979" },
+            new Persona { Nombre = "Inventado, Luis", NombreJWHub = "Inventado, Luis", CongregacionCodigo = "AT", FechaNacimiento = "22/02/1980" });
+
+        Ver("Aplicar todos (JW Hub, PC): las fechas exactas en vez de las aproximadas; el nombre, el grupo y el teléfono se quedan",
+            $"{aproximadas.FechaNacimiento} {aproximadas.FechaBautismo} | {aproximadas.Nombre} | {aproximadas.Grupo} | {aproximadas.Telefono}",
+            "22/02/1980 05/06/1995 | Ana Inventada Aprox | 3 | 600111222");
+        Ver("Aplicar todos (JW Hub, PC): la fecha de la S-21 se queda", deS21.FechaNacimiento, "14/03/1979");
     }
 
     // El requisito de horas (50; 40 la esposa de 40 años o más) y si se va con atraso en el mes.

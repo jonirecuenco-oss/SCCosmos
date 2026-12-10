@@ -262,9 +262,177 @@ public partial class JwHubSyncReviewPage
             TipoAnalisisJwHub.Igual
                 ? 1
                 : 0.55;
+
+
+        BtnAplicarTodos.IsVisible =
+            _categoriaActual ==
+            TipoAnalisisJwHub.Conflicto
+            &&
+            conflictos > 0;
     }
 
 #endif
+
+
+    // =========================================================
+    // APLICAR TODOS LOS CAMBIOS
+    //
+    // Cada conflicto como «Resolver» y «Guardar resolución» sin
+    // tocar nada (JwHubSyncConflictPage.AplicarPropuesta): lo que
+    // se propone en cada campo, con sus protecciones. Nuevos,
+    // bajas y traslados siguen uno a uno.
+    // =========================================================
+
+    private async void BtnAplicarTodos_Clicked(
+        object sender,
+        EventArgs e)
+    {
+#if ANDROID
+
+        if (_analisis is null)
+        {
+            return;
+        }
+
+
+        List<JwHubSyncItemAnalisis> pendientes =
+            _analisis.Conflictos
+                .Where(i =>
+                    i.PersonaDB is not null
+                    &&
+                    i.PersonaHub is not null)
+                .ToList();
+
+
+        if (pendientes.Count == 0)
+        {
+            return;
+        }
+
+
+        bool confirmar =
+            await DisplayAlert(
+                "Aplicar todos los cambios",
+                "Se aplicarán los cambios de JW Hub a " +
+                (pendientes.Count == 1
+                    ? "1 persona"
+                    : $"{pendientes.Count} personas") +
+                ", como al pulsar «Resolver» y guardar " +
+                "sin tocar nada.\n\n" +
+                "Los nuevos, las bajas y los traslados " +
+                "no se tocan.",
+                "Aplicar",
+                "Cancelar");
+
+
+        if (!confirmar)
+        {
+            return;
+        }
+
+
+        string textoBoton =
+            BtnAplicarTodos.Text;
+
+        BtnAplicarTodos.IsEnabled =
+            false;
+
+        BtnFinalizar.IsEnabled =
+            false;
+
+        BtnCerrar.IsEnabled =
+            false;
+
+        ListaResultados.IsEnabled =
+            false;
+
+
+        int aplicados =
+            0;
+
+        var fallos =
+            new List<string>();
+
+
+        try
+        {
+            foreach (JwHubSyncItemAnalisis item
+                     in pendientes)
+            {
+                BtnAplicarTodos.Text =
+                    $"Aplicando {aplicados + fallos.Count + 1} " +
+                    $"de {pendientes.Count}…";
+
+
+                // Que se vea el progreso entre persona y persona.
+                await Task.Delay(1);
+
+
+                try
+                {
+                    JwHubSyncConflictPage.AplicarPropuesta(
+                        item);
+
+                    aplicados++;
+                }
+                catch (Exception ex)
+                {
+                    fallos.Add(
+                        $"{item.NombreVisual}: {ex.Message}");
+                }
+            }
+        }
+        finally
+        {
+            // La revisión, una vez al final: lo resuelto no vuelve
+            // a salir aunque Android cierre la aplicación.
+            try
+            {
+                JwHubSyncAnalysisService
+                    .GuardarUltimoAnalisis();
+            }
+            catch
+            {
+            }
+
+
+            BtnAplicarTodos.Text =
+                textoBoton;
+
+            BtnAplicarTodos.IsEnabled =
+                true;
+
+            BtnFinalizar.IsEnabled =
+                true;
+
+            BtnCerrar.IsEnabled =
+                true;
+
+            ListaResultados.IsEnabled =
+                true;
+
+
+            CargarAnalisis();
+        }
+
+
+        await DisplayAlert(
+            "Aplicar todos los cambios",
+            $"Aplicados: {aplicados}." +
+            (fallos.Count == 0
+                ? ""
+                : $"\n\nNo se han podido aplicar {fallos.Count} " +
+                  "(siguen en «Conflictos»):\n" +
+                  string.Join(
+                      "\n",
+                      fallos.Take(10)) +
+                  (fallos.Count > 10
+                      ? "\n…"
+                      : "")),
+            "Aceptar");
+
+#endif
+    }
 
 
     // =========================================================
