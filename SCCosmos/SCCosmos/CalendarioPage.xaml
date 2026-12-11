@@ -304,6 +304,19 @@
                                                    Visibility="{Binding RelativeSource={RelativeSource AncestorType=DataGridRow}, Path=IsMouseOver, Converter={StaticResource BooleanToVisibilityConverter}}"/>
                                     </ContentControl>
 
+                                    <!-- Desde esta semana, todas una más tarde o una antes (DesplazarSemanasWindow) -->
+                                    <ContentControl Margin="0,0,5,0" Visibility="{Binding VisibilidadAccionesSoloSC}">
+                                        <ui:Button 
+                                                   Icon="{ui:SymbolIcon ArrowSort24}" 
+                                                   Appearance="Transparent" 
+                                                   Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                                   Padding="6" 
+                                                   Cursor="Hand" 
+                                                   Click="BtnDesplazarSemanas_Click" 
+                                                   ToolTip="Desplazar una semana: desde esta, todas una más tarde o una antes"
+                                                   Visibility="{Binding RelativeSource={RelativeSource AncestorType=DataGridRow}, Path=IsMouseOver, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                    </ContentControl>
+
                                 </StackPanel>
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>

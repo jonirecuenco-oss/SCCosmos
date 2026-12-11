@@ -895,6 +895,16 @@ public sealed class SincroAlmacen
             throw;
         }
 
+        // Anotaciones de antes (por la fecha de la semana) que llegan de un dispositivo sin
+        // actualizar, o antes que sus semanas: a su actividad, como al arrancar (sin anotarse;
+        // si no hay ninguna, no hace nada).
+        if (cambios.Any(cambio =>
+                cambio.Tabla is AnotacionesSemana.Tabla or "Semanas" or "Documentos"))
+        {
+            AnotacionesSemana.Migrar(
+                conexion);
+        }
+
         return resultado;
     }
 

@@ -134,13 +134,16 @@ namespace SCCosmos
         }
 
         // --- ANOTACIONES ---
-        // Un texto libre de la semana de la visita (AnotacionesSemana, por la fecha de su
-        // martes en el Calendario): lo mismo que se ve en la semana del Calendario y en el móvil.
+        // Un texto libre de la visita (AnotacionesSemana, por el Id de su semana en el Calendario):
+        // lo mismo que se ve en esa semana del Calendario y en el móvil.
         private DateTime? _semanaAnotaciones;
+
+        private long _idSemanaAnotaciones;
 
         private void CargarAnotaciones(DateTime mesVisita)
         {
             _semanaAnotaciones = null;
+            _idSemanaAnotaciones = 0;
             string texto = "";
 
             try
@@ -149,14 +152,17 @@ namespace SCCosmos
                 conn.Open();
 
                 var cmd = conn.CreateCommand();
-                cmd.CommandText = "SELECT FechaMartes FROM Semanas WHERE Congregacion = @c AND Actividad = 'Visita' AND FechaMartes LIKE @m || '%' LIMIT 1";
+                cmd.CommandText = "SELECT Id, FechaMartes FROM Semanas WHERE Congregacion = @c AND Actividad = 'Visita' AND FechaMartes LIKE @m || '%' ORDER BY Id LIMIT 1";
                 cmd.Parameters.AddWithValue("@c", _congreNombre);
                 cmd.Parameters.AddWithValue("@m", mesVisita.ToString("yyyy-MM", CultureInfo.InvariantCulture));
 
-                if (cmd.ExecuteScalar() is object fecha && DateTime.TryParse(fecha.ToString(), out DateTime martes))
+                using var lector = cmd.ExecuteReader();
+
+                if (lector.Read() && DateTime.TryParse(lector.GetValue(1)?.ToString(), out DateTime martes))
                 {
                     _semanaAnotaciones = martes.Date;
-                    texto = AnotacionesSemana.Leer(conn, martes, AnotacionesSemana.PerfilSC);
+                    _idSemanaAnotaciones = lector.GetInt64(0);
+                    texto = AnotacionesSemana.Leer(conn, _idSemanaAnotaciones, AnotacionesSemana.PerfilSC);
                 }
             }
             catch (Microsoft.Data.Sqlite.SqliteException)
@@ -173,14 +179,14 @@ namespace SCCosmos
 
         private void GuardarAnotaciones()
         {
-            if (_semanaAnotaciones is not DateTime martes)
+            if (_idSemanaAnotaciones <= 0)
             {
                 return;
             }
 
             using var conn = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={DatabaseHelper.RutaBaseDatos};Pooling=True");
             conn.Open();
-            AnotacionesSemana.Guardar(conn, martes, AnotacionesSemana.PerfilSC, TxtAnotaciones.Text);
+            AnotacionesSemana.Guardar(conn, _idSemanaAnotaciones, AnotacionesSemana.PerfilSC, TxtAnotaciones.Text);
         }
 
         private void TxtAnotaciones_LostFocus(object sender, RoutedEventArgs e) => GuardarAnotaciones();

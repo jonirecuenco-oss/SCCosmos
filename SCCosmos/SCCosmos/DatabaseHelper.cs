@@ -3537,7 +3537,8 @@ namespace SCCosmos
                         INSERT INTO Semanas 
                         (FechaMartes, Actividad, Congregacion, Tipo, Acompanante, Alojamiento, S302Enviado, DocEnviada, SeccionAsamblea, FechaAsamblea, NotificacionEnviada, RecordatorioEnviado, DatosImportados)
                         VALUES 
-                        (@FechaMartes, @Actividad, @Congregacion, @Tipo, @Acompanante, @Alojamiento, @S302Enviado, @DocEnviada, @SeccionAsamblea, @FechaAsamblea, @NotificacionEnviada, @RecordatorioEnviado, @DatosImportados)";
+                        (@FechaMartes, @Actividad, @Congregacion, @Tipo, @Acompanante, @Alojamiento, @S302Enviado, @DocEnviada, @SeccionAsamblea, @FechaAsamblea, @NotificacionEnviada, @RecordatorioEnviado, @DatosImportados);
+                        SELECT last_insert_rowid();";
                     cmdInsert.Parameters.AddWithValue("@FechaMartes", semana.FechaMartes);
                     cmdInsert.Parameters.AddWithValue("@Actividad", semana.Actividad ?? "");
                     cmdInsert.Parameters.AddWithValue("@Congregacion", semana.Congregacion ?? "");
@@ -3551,7 +3552,13 @@ namespace SCCosmos
                     cmdInsert.Parameters.AddWithValue("@NotificacionEnviada", semana.NotificacionEnviada ? 1 : 0);
                     cmdInsert.Parameters.AddWithValue("@RecordatorioEnviado", semana.RecordatorioEnviado ? 1 : 0);
                     cmdInsert.Parameters.AddWithValue("@DatosImportados", semana.TieneDatosImportados ? 1 : 0);
-                    cmdInsert.ExecuteNonQuery();
+
+                    // Ya guardada, con su Id (como en el móvil): otro guardado la actualiza en vez de
+                    // duplicarla, y sus anotaciones (AnotacionesSemana) tienen a qué ir.
+                    if (cmdInsert.ExecuteScalar() is long nuevoId)
+                    {
+                        semana.Id = (int)nuevoId;
+                    }
                 }
             }
         }

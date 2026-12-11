@@ -41,12 +41,13 @@ namespace SCCosmos
 
             TxtRango.Text = semana.RangoFechas;
 
-            // Las anotaciones de la semana (AnotacionesSemana: por la fecha de su martes).
+            // Las anotaciones de esta actividad de la semana (AnotacionesSemana: por su Id; una semana
+            // con dos actividades tiene las de cada una).
             using (var conexion = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={DatabaseHelper.RutaBaseDatos};Pooling=True"))
             {
                 conexion.Open();
                 // En el PC, siempre las del SC.
-                TxtAnotaciones.Text = SCCosmos.Sincro.AnotacionesSemana.Leer(conexion, semana.FechaMartes, SCCosmos.Sincro.AnotacionesSemana.PerfilSC);
+                TxtAnotaciones.Text = SCCosmos.Sincro.AnotacionesSemana.Leer(conexion, semana.Id, SCCosmos.Sincro.AnotacionesSemana.PerfilSC);
             }
 
             try
@@ -560,14 +561,26 @@ namespace SCCosmos
                 _semanaActual.RepBetelEmail = "";
             }
 
-            // Las anotaciones van aparte (AnotacionesSemana): se guardan aquí, sea cual sea la actividad.
-            using (var conexion = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={DatabaseHelper.RutaBaseDatos};Pooling=True"))
+            // Las anotaciones van aparte (AnotacionesSemana, por actividad): se guardan aquí, sea cual sea
+            // la actividad. Necesitan su fila: una semana vacía que aún no lo está se guarda ya (quien
+            // abrió el formulario la vuelve a guardar después, ya con su Id).
+            bool hayQueAnotar = !string.IsNullOrWhiteSpace(TxtAnotaciones.Text) || _archivosAnotacion.Any(a => a.Id == 0);
+
+            if (_semanaActual.Id <= 0 && hayQueAnotar)
             {
-                conexion.Open();
-                SCCosmos.Sincro.AnotacionesSemana.Guardar(conexion, _semanaActual.FechaMartes, SCCosmos.Sincro.AnotacionesSemana.PerfilSC, TxtAnotaciones.Text);
+                DatabaseHelper.GuardarSemana(_semanaActual);
             }
 
-            GuardarArchivosAnotacion();
+            if (_semanaActual.Id > 0)
+            {
+                using (var conexion = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={DatabaseHelper.RutaBaseDatos};Pooling=True"))
+                {
+                    conexion.Open();
+                    SCCosmos.Sincro.AnotacionesSemana.Guardar(conexion, _semanaActual.Id, SCCosmos.Sincro.AnotacionesSemana.PerfilSC, TxtAnotaciones.Text);
+                }
+
+                GuardarArchivosAnotacion();
+            }
 
             this.DialogResult = true;
         }
@@ -577,9 +590,9 @@ namespace SCCosmos
             this.DialogResult = false;
         }
 
-        // En el PC, siempre los del SC (como el texto).
+        // En el PC, siempre los del SC (como el texto), de esta actividad.
         private string CategoriaArchivosAnotacion() =>
-            SCCosmos.Sincro.AnotacionesSemana.CategoriaArchivos(_semanaActual.FechaMartes, SCCosmos.Sincro.AnotacionesSemana.PerfilSC);
+            SCCosmos.Sincro.AnotacionesSemana.CategoriaArchivos(_semanaActual.Id, SCCosmos.Sincro.AnotacionesSemana.PerfilSC);
 
         private void BtnAnadirArchivoAnotacion_Click(object sender, RoutedEventArgs e)
         {

@@ -1380,9 +1380,16 @@ public partial class CalendarioPage : ContentPage, IActualizableMobile
         {
             if (e.Parameter is CalendarioItem semana)
             {
+                // Las de esa actividad (una semana puede tener varias).
                 await Navigation.PushAsync(
                     new AnotacionesSemanaPage(
-                        semana.Semana.FechaMartes));
+                        semana.Semana.Id,
+                        semana.Semana.FechaMartes,
+                        SCCosmos.Sincro.AnotacionesSemana.NombreActividad(
+                            semana.Semana.Actividad,
+                            semana.Semana.Congregacion,
+                            semana.Semana.Tipo,
+                            semana.Semana.FechaAsamblea)));
             }
 
             return;
@@ -1509,6 +1516,13 @@ public partial class CalendarioPage : ContentPage, IActualizableMobile
             claves.Add("eliminar");
         }
 
+        // Quien puede añadir actividades puede desplazarlas.
+        if (item.MostrarBotonSolapar)
+        {
+            opciones.Add("Desplazar semanas…");
+            claves.Add("desplazar");
+        }
+
         if (opciones.Count == 0)
         {
             return;
@@ -1552,7 +1566,151 @@ public partial class CalendarioPage : ContentPage, IActualizableMobile
             case "eliminar":
                 BtnEliminar_Clicked(disparador, EventArgs.Empty);
                 break;
+
+            case "desplazar":
+                await DesplazarSemanasAsync(item);
+                break;
         }
+    }
+
+
+    // =========================================================
+    // DESPLAZAR SEMANAS
+    //
+    // Desde esta semana (hasta otra o hasta el final), todas una más
+    // tarde o una antes, como en Windows (DesplazarSemanas): se ve lo
+    // que se moverá y lo que hay que saber antes de hacerlo.
+    // =========================================================
+
+    private async Task DesplazarSemanasAsync(
+        CalendarioItem item)
+    {
+        DateTime desde =
+            SCCosmos.Sincro.DesplazarSemanas.MartesDe(
+                item.Semana.FechaMartes);
+
+        const string masTarde = "Una semana más tarde";
+        const string antes = "Una semana antes";
+
+        string sentidoElegido =
+            await DisplayActionSheet(
+                "Desplazar desde la semana del " + desde.ToString("d MMM yyyy", new System.Globalization.CultureInfo("es-ES")),
+                "Cancelar",
+                null,
+                masTarde,
+                antes);
+
+        int sentido =
+            sentidoElegido == masTarde ? 1
+            : sentidoElegido == antes ? -1
+            : 0;
+
+        if (sentido == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            // Hasta el final o hasta una de las semanas con actividad desde esta (lo de
+            // después se queda donde está).
+            var semanas =
+                await Task.Run(() =>
+                    DatabaseHelper.SemanasConActividadDesde(
+                        desde));
+
+            var es =
+                new System.Globalization.CultureInfo("es-ES");
+
+            string[] opciones =
+                new[] { "Hasta el final del calendario" }
+                    .Concat(semanas.Select(s => $"Hasta el {s.Martes.ToString("d MMM yyyy", es)} ({s.Actividades})"))
+                    .ToArray();
+
+            int indice =
+                Array.IndexOf(
+                    opciones,
+                    await DisplayActionSheet(
+                        "¿Hasta qué semana?",
+                        "Cancelar",
+                        null,
+                        opciones));
+
+            if (indice < 0)
+            {
+                return;
+            }
+
+            DateTime? hasta =
+                indice == 0
+                    ? null
+                    : semanas[indice - 1].Martes;
+
+            var simulado =
+                await Task.Run(() =>
+                    DatabaseHelper.DesplazarSemanasMobile(
+                        desde,
+                        hasta,
+                        sentido,
+                        aplicar: false));
+
+            if (!simulado.Posible)
+            {
+                await DisplayAlert(
+                    "Desplazar semanas",
+                    "No se puede: " + simulado.Motivo,
+                    "Aceptar");
+
+                return;
+            }
+
+            string mensaje =
+                (simulado.Actividades == 1
+                    ? "Se mueve 1 actividad"
+                    : $"Se mueven {simulado.Actividades} actividades")
+                + (sentido > 0 ? " una semana más tarde:\n\n" : " una semana antes:\n\n")
+                + string.Join("\n", simulado.Detalle)
+                + (simulado.Avisos.Count > 0
+                    ? "\n\nTEN EN CUENTA\n" + string.Join("\n", simulado.Avisos.Select(a => "• " + a))
+                    : "");
+
+            if (!await DisplayAlert(
+                    "Desplazar semanas",
+                    mensaje,
+                    "Desplazar",
+                    "Cancelar"))
+            {
+                return;
+            }
+
+            var hecho =
+                await Task.Run(() =>
+                    DatabaseHelper.DesplazarSemanasMobile(
+                        desde,
+                        hasta,
+                        sentido,
+                        aplicar: true));
+
+            if (!hecho.Posible)
+            {
+                // Algo ha cambiado mientras tanto (otro dispositivo).
+                await DisplayAlert(
+                    "Desplazar semanas",
+                    hecho.Motivo,
+                    "Aceptar");
+            }
+        }
+        catch (Exception ex)
+        {
+            await DisplayAlert(
+                "Desplazar semanas",
+                "No se ha podido desplazar (no se ha movido nada):\n\n" + ex.Message,
+                "Aceptar");
+        }
+
+        await CargarCalendarioAsync(
+            centrarEnActual: false,
+            ancla: desde);
     }
 
 

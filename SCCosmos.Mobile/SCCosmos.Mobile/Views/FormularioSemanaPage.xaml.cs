@@ -174,12 +174,13 @@ public partial class FormularioSemanaPage
 
             CargarAcompananteActual();
 
-            // Las anotaciones de la semana de este perfil (AnotacionesSemana).
+            // Las anotaciones de esta actividad de la semana, de este perfil
+            // (AnotacionesSemana, por su Id: «» si aún no está guardada).
             TxtAnotaciones.Text =
                 await Task.Run(() =>
                     DatabaseHelper
                         .ObtenerAnotacionesSemana(
-                            _semanaActual.FechaMartes));
+                            _semanaActual.Id));
 
             PanelAnotaciones.IsVisible =
                 true;
@@ -1215,12 +1216,15 @@ public partial class FormularioSemanaPage
                         .GuardarSemana(
                             _semanaActual);
 
-                    // Van aparte (AnotacionesSemana), sea cual sea la actividad.
-                    if (guardarAnotaciones)
+                    // Van aparte (AnotacionesSemana, por el Id de la semana, que
+                    // GuardarSemana pone al guardarla nueva), sea cual sea la actividad.
+                    if (guardarAnotaciones
+                        &&
+                        _semanaActual.Id > 0)
                     {
                         DatabaseHelper
                             .GuardarAnotacionesSemana(
-                                _semanaActual.FechaMartes,
+                                _semanaActual.Id,
                                 anotaciones);
                     }
                 });

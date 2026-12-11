@@ -248,6 +248,22 @@ namespace SCCosmos
             }
         }
 
+        // Desde esta semana, todas una más tarde o una antes (hasta otra o el final).
+        private void BtnDesplazarSemanas_Click(object sender, RoutedEventArgs e)
+        {
+            if ((sender as FrameworkElement)?.DataContext is not SemanaCalendario semana)
+            {
+                return;
+            }
+
+            var ventana = new DesplazarSemanasWindow(semana.FechaMartes) { Owner = Window.GetWindow(this) };
+
+            if (ventana.ShowDialog() == true)
+            {
+                DatosActualizados();
+            }
+        }
+
         private void BtnEliminarActividad_Click(object sender, RoutedEventArgs e)
         {
             var boton = sender as FrameworkElement;

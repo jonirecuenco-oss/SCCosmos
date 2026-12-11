@@ -55,6 +55,7 @@ internal static class Programa
             PueblosDelTerritorio();
             DesignacionesYFechasJwHub();
             AplicarTodosJwHub();
+            DesplazarSemanasCalendario();
             RequisitoDeHoras();
             AjustesDeAvisos();
             ProgramaWebRecibido();
@@ -1497,6 +1498,71 @@ internal static class Programa
         Ver("Aplicar todos (JW Hub, PC): la fecha de la S-21 se queda", deS21.FechaNacimiento, "14/03/1979");
     }
 
+    // Calendario: desplazar semanas (desde una, hasta otra o hasta el final; una más tarde o una antes).
+    private static void DesplazarSemanasCalendario()
+    {
+        Exec("INSERT INTO Congregaciones (Codigo, Nombre) VALUES ('DS1', 'Congregación Desplazada')");
+        long Semana(string fecha, string actividad, string congregacion = "", string tipo = "", string fechaAsamblea = "", int s302 = 0)
+        {
+            Exec($"INSERT INTO Semanas (FechaMartes, Actividad, Congregacion, Tipo, FechaAsamblea, S302Enviado) VALUES ('{fecha} 00:00:00', '{actividad}', '{congregacion}', '{tipo}', '{fechaAsamblea}', {s302})");
+            return long.Parse(Texto("SELECT max(Id) FROM Semanas"));
+        }
+        Semana("2032-01-13", "Asamblea de circuito", fechaAsamblea: "Sábado 17 de enero");
+        long domingo = Semana("2032-01-13", "Asamblea de circuito", fechaAsamblea: "Domingo 18 de enero");
+        Semana("2032-01-20", "Vacaciones");
+        Semana("2032-01-27", "Visita", "Congregación Desplazada", "Visita SC", s302: 1);
+        Semana("2032-02-03", "");
+        Semana("2032-02-10", "Conmemoración");
+        // Lo de la visita que va por congregación y mes: programa, formulario de los ancianos y fichas.
+        Exec("INSERT INTO ProgramaVisitaV2 (CongreCodigo, MesReferencia, DiaSemana, Turno, Responsable) VALUES ('DS1', '2032-01', 'Martes', 'Mañana', 'SC')");
+        Exec("INSERT INTO Configuracion (Clave, Valor) VALUES ('ProgramaWeb_Codigo_DS1_2032-01', 'codigo-inventado')");
+        Exec("INSERT INTO Personas (Nombre, CongregacionCodigo, MesHistorico) VALUES ('Persona Desplazada', 'DS1', '2032-01')");
+
+        string Calendario() => Texto("SELECT group_concat(substr(FechaMartes, 6, 5) || ' ' || COALESCE(NULLIF(Actividad, ''), '-') || CASE WHEN COALESCE(FechaAsamblea, '') <> '' THEN ' (' || FechaAsamblea || ')' ELSE '' END, ' | ') FROM (SELECT * FROM Semanas WHERE FechaMartes LIKE '2032-%' ORDER BY FechaMartes, Id)");
+        string DeLaVisita() => Texto("SELECT (SELECT group_concat(MesReferencia) FROM ProgramaVisitaV2 WHERE CongreCodigo = 'DS1') || ' ' || (SELECT group_concat(Clave) FROM Configuracion WHERE Clave LIKE 'ProgramaWeb_Codigo_DS1_%') || ' ' || (SELECT group_concat(MesHistorico) FROM Personas WHERE CongregacionCodigo = 'DS1')");
+
+        using var conexion = new SqliteConnection(_cadena);
+        conexion.Open();
+        AnotacionesSemana.Guardar(conexion, domingo, AnotacionesSemana.PerfilSC, "Llevar las tarjetas");
+        DateTime hoy = new DateTime(2032, 1, 7);
+        string inicial = Calendario();
+
+        var simulado = DesplazarSemanas.Simular(conexion, new DateTime(2032, 1, 13), new DateTime(2032, 1, 27), 1, hoy);
+        Ver("Desplazar (simulado): de la asamblea a la visita, una semana más tarde; avisa de lo enviado y de lo que cambia de mes; no toca nada",
+            $"{simulado.Posible} {simulado.Actividades} {simulado.Avisos.Count} | {Calendario() == inicial}",
+            "True 4 2 | True");
+
+        // Desde un miércoles: cuenta su semana.
+        var hecho = DesplazarSemanas.Aplicar(conexion, new DateTime(2032, 1, 14), new DateTime(2032, 1, 27), 1, hoy);
+        string desplazado = Calendario();
+        Ver("Desplazar: el bloque, una semana más tarde (la semana libre de después se quita y lo de después se queda), con el día de la asamblea, su anotación y lo de la visita, que cambia de mes",
+            $"{hecho.Posible} | {desplazado} | {AnotacionesSemana.Leer(conexion, domingo, AnotacionesSemana.PerfilSC)} | {DeLaVisita()}",
+            "True | 01-20 Asamblea de circuito (Sábado 24 de enero) | 01-20 Asamblea de circuito (Domingo 25 de enero) | 01-27 Vacaciones | 02-03 Visita | 02-10 Conmemoración"
+            + " | Llevar las tarjetas | 2032-02 ProgramaWeb_Codigo_DS1_2032-02 2032-02");
+
+        var ocupada = DesplazarSemanas.Simular(conexion, new DateTime(2032, 2, 10), null, -1, hoy);
+        var pasada = DesplazarSemanas.Simular(conexion, new DateTime(2031, 12, 30), null, 1, hoy);
+        Exec("INSERT INTO ProgramaVisitaV2 (CongreCodigo, MesReferencia, DiaSemana, Turno, Responsable) VALUES ('DS1', '2032-01', 'Jueves', 'Tarde', 'SC')");
+        var choque = DesplazarSemanas.Aplicar(conexion, new DateTime(2032, 1, 20), new DateTime(2032, 2, 3), -1, hoy);
+        Ver("Desplazar: no hacia una semana con actividad, ni semanas pasadas, ni una visita a un mes en el que su congregación ya tiene programa (y entonces no se toca nada)",
+            $"{ocupada.Posible} {ocupada.Motivo.Contains("tiene «Visita SC · Congregación Desplazada»")} | {pasada.Posible} | {choque.Posible} {choque.Motivo.Contains("ya tiene el programa de la visita")} {Calendario() == desplazado}",
+            "False True | False | False True True");
+
+        Exec("DELETE FROM ProgramaVisitaV2 WHERE CongreCodigo = 'DS1' AND Turno = 'Tarde'");
+        var vuelta = DesplazarSemanas.Aplicar(conexion, new DateTime(2032, 1, 20), new DateTime(2032, 2, 3), -1, hoy);
+        Ver("Desplazar: una semana antes, y todo vuelve a su sitio (menos la fila vacía, que ya no hace falta)",
+            $"{vuelta.Posible} | {Calendario()} | {DeLaVisita()}",
+            "True | 01-13 Asamblea de circuito (Sábado 17 de enero) | 01-13 Asamblea de circuito (Domingo 18 de enero) | 01-20 Vacaciones | 01-27 Visita | 02-10 Conmemoración"
+            + " | 2032-01 ProgramaWeb_Codigo_DS1_2032-01 2032-01");
+
+        // Lo inventado no se queda para las demás pruebas (las de los enlaces cuentan todos).
+        Exec("DELETE FROM Configuracion WHERE Clave LIKE 'ProgramaWeb_%DS1%'");
+        Exec("DELETE FROM ProgramaVisitaV2 WHERE CongreCodigo = 'DS1'");
+        Exec("DELETE FROM Personas WHERE CongregacionCodigo = 'DS1'");
+        Exec("DELETE FROM Semanas WHERE FechaMartes LIKE '2032-%'");
+        Exec("DELETE FROM Congregaciones WHERE Codigo = 'DS1'");
+    }
+
     // El requisito de horas (50; 40 la esposa de 40 años o más) y si se va con atraso en el mes.
     private static void RequisitoDeHoras()
     {
@@ -1652,14 +1718,47 @@ internal static class Programa
         {
             conexionAnotaciones.Open();
             const string sc = AnotacionesSemana.PerfilSC, esposa = AnotacionesSemana.PerfilEsposa;
-            AnotacionesSemana.Guardar(conexionAnotaciones, new DateTime(2026, 12, 1, 15, 30, 0), sc, "  Llamar a los ancianos\nPreparar el discurso  ");
-            AnotacionesSemana.Guardar(conexionAnotaciones, new DateTime(2026, 12, 1), esposa, "Visitar a la hermana");
-            AnotacionesSemana.Guardar(conexionAnotaciones, new DateTime(2026, 12, 8), sc, "");
-            Ver("Anotaciones: un texto por semana (por su martes, sin la hora) y por perfil (cada uno, las suyas); las demás, vacías",
-                $"{AnotacionesSemana.Leer(conexionAnotaciones, new DateTime(2026, 12, 1), sc)}|{AnotacionesSemana.Leer(conexionAnotaciones, new DateTime(2026, 12, 1), esposa)}|"
-                + $"{AnotacionesSemana.Leer(conexionAnotaciones, new DateTime(2026, 12, 8), sc)}|{AnotacionesSemana.Leer(conexionAnotaciones, new DateTime(2026, 12, 15), esposa)}|"
-                + Texto("SELECT count(*) FROM AnotacionesSemana"),
-                "Llamar a los ancianos\nPreparar el discurso|Visitar a la hermana|||2");
+            // Una semana con dos actividades (la asamblea del sábado y la del domingoAsamblea) y otra con una.
+            long Actividad(string fecha, string actividad, string fechaAsamblea = "")
+            {
+                using var cmd = conexionAnotaciones.CreateCommand();
+                cmd.CommandText = "INSERT INTO Semanas (FechaMartes, Actividad, FechaAsamblea) VALUES ($f, $a, $d); SELECT last_insert_rowid();";
+                cmd.Parameters.AddWithValue("$f", DateTime.Parse(fecha));
+                cmd.Parameters.AddWithValue("$a", actividad);
+                cmd.Parameters.AddWithValue("$d", fechaAsamblea);
+                return (long)cmd.ExecuteScalar()!;
+            }
+            long sabadoAsamblea = Actividad("2031-03-04", "Asamblea de circuito", "Sábado 8 de marzo"), domingoAsamblea = Actividad("2031-03-04", "Asamblea de circuito", "Domingo 9 de marzo");
+            long sola = Actividad("2031-03-11", "Vacaciones");
+            // Las de antes (por la fecha del martes): la de la semana con dos, un archivo suyo, y la de una semana sin actividades.
+            Exec("INSERT INTO AnotacionesSemana VALUES ('2031-03-04', 'SC', 'Compartida', '2026-12-01 10:00:00'), ('2031-03-18', 'SC', 'Sin semana', '2026-12-01 10:00:00')");
+            Exec("INSERT INTO Documentos (Categoria, NombreArchivo) VALUES ('Anotaciones de la semana|2031-03-04|SC', 'mapa.pdf')");
+            int pasadas = AnotacionesSemana.Migrar(conexionAnotaciones);
+            Ver("Anotaciones de antes (por semana): pasan a cada actividad de su semana y su archivo, a la primera; la de una semana sin actividades espera",
+                $"{pasadas} | {AnotacionesSemana.Leer(conexionAnotaciones, sabadoAsamblea, sc)} | {AnotacionesSemana.Leer(conexionAnotaciones, domingoAsamblea, sc)} | "
+                + Texto("SELECT group_concat(Semana, ',') FROM AnotacionesSemana WHERE Semana LIKE '2031-%'") + " | "
+                + (Texto("SELECT Categoria FROM Documentos WHERE NombreArchivo = 'mapa.pdf'") == AnotacionesSemana.CategoriaArchivos(sabadoAsamblea, sc)),
+                "1 | Compartida | Compartida | 2031-03-18 | True");
+            AnotacionesSemana.Guardar(conexionAnotaciones, sabadoAsamblea, sc, "  Llamar a los ancianos\nPreparar el discurso  ");
+            AnotacionesSemana.Guardar(conexionAnotaciones, domingoAsamblea, sc, "");
+            AnotacionesSemana.Guardar(conexionAnotaciones, sabadoAsamblea, esposa, "Visitar a la hermana");
+            Ver("Anotaciones: cada actividad de la semana, las suyas (la del sábado no es la del domingoAsamblea), y por perfil",
+                $"{AnotacionesSemana.Leer(conexionAnotaciones, sabadoAsamblea, sc)}|{AnotacionesSemana.Leer(conexionAnotaciones, domingoAsamblea, sc)}|{AnotacionesSemana.Leer(conexionAnotaciones, sabadoAsamblea, esposa)}|"
+                + $"{AnotacionesSemana.Leer(conexionAnotaciones, domingoAsamblea, esposa)}|{AnotacionesSemana.Leer(conexionAnotaciones, sola, sc)}",
+                "Llamar a los ancianos\nPreparar el discurso||Visitar a la hermana||");
+            // De un dispositivo sin actualizar (por fecha) después de pasarlas: no pisa una más reciente; una posterior, sí.
+            AnotacionesSemana.Guardar(conexionAnotaciones, sola, sc, "Vieja");
+            Exec("INSERT INTO AnotacionesSemana VALUES ('2031-03-04', 'Esposa', 'Antigua', '2000-01-01 00:00:00'), ('2031-03-11', 'SC', 'De un móvil sin actualizar', '2099-01-01 00:00:00')");
+            AnotacionesSemana.Migrar(conexionAnotaciones);
+            Ver("Anotaciones de antes que llegan después: no pisan una más reciente (sí la ponen donde no hay); una posterior, sí",
+                $"{AnotacionesSemana.Leer(conexionAnotaciones, sabadoAsamblea, esposa)} | {AnotacionesSemana.Leer(conexionAnotaciones, domingoAsamblea, esposa)} | {AnotacionesSemana.Leer(conexionAnotaciones, sola, sc)}",
+                "Visitar a la hermana | Antigua | De un móvil sin actualizar");
+            long vacia = AnotacionesSemana.ActividadParaAnotar(conexionAnotaciones, new DateTime(2031, 3, 25));
+            Ver("Anotaciones: en una semana sin nada guardado se crea su fila (una sola vez); en otra, la primera actividad; sus nombres",
+                $"{vacia == AnotacionesSemana.ActividadParaAnotar(conexionAnotaciones, new DateTime(2031, 3, 25))} {AnotacionesSemana.ActividadParaAnotar(conexionAnotaciones, new DateTime(2031, 3, 4)) == sabadoAsamblea} | "
+                + string.Join(" / ", AnotacionesSemana.ActividadesDeLaSemana(conexionAnotaciones, new DateTime(2031, 3, 4)).Select(a => a.Nombre)) + " | "
+                + AnotacionesSemana.NombreActividad("Visita", "Congregación Inventada", "Visita de SCS", ""),
+                "True True | Asamblea de circuito · Sábado 8 de marzo / Asamblea de circuito · Domingo 9 de marzo | Visita de SCS · Congregación Inventada");
         }
         using (var conexionJw = new SqliteConnection(_cadena))
         {

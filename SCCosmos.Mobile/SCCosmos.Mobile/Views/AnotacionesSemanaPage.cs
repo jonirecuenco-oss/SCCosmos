@@ -8,13 +8,17 @@ namespace SCCosmos.Mobile.Views;
 // ANOTACIONES DE UNA SEMANA
 // ============================================================================
 //
-// El texto libre de la semana de este perfil (AnotacionesSemana): cada uno ve
-// y escribe solo las suyas. Se abre desde Inicio (la semana actual) y, para la
-// esposa, que no edita las semanas, desde el Calendario.
+// El texto libre de una actividad de la semana de este perfil
+// (AnotacionesSemana, por el Id de su semana): cada uno ve y escribe solo las
+// suyas. Se abre desde Inicio (la semana actual) y, para la esposa, que no
+// edita las semanas, desde el Calendario.
 
 public sealed class AnotacionesSemanaPage : ContentPage
 {
     private readonly DateTime _martes;
+
+    // 0: la semana aún no tiene nada guardado (se guarda su fila al anotar).
+    private long _semanaId;
 
     private readonly Action<string>? _alGuardar;
 
@@ -24,9 +28,14 @@ public sealed class AnotacionesSemanaPage : ContentPage
 
 
     public AnotacionesSemanaPage(
+        long semanaId,
         DateTime martes,
+        string nombreActividad = "",
         Action<string>? alGuardar = null)
     {
+        _semanaId =
+            semanaId;
+
         _martes =
             martes.Date;
 
@@ -84,6 +93,14 @@ public sealed class AnotacionesSemanaPage : ContentPage
                                 FontAttributes = FontAttributes.Bold,
                                 TextColor = TemaMovil.Color("TextoPrincipal", "#FFFFFF")
                             },
+                            // De cuál de las actividades de la semana (puede haber varias).
+                            new Label
+                            {
+                                Text = nombreActividad,
+                                IsVisible = !string.IsNullOrWhiteSpace(nombreActividad),
+                                FontSize = 15,
+                                TextColor = TemaMovil.Color("TextoPrincipal", "#FFFFFF")
+                            },
                             new Label
                             {
                                 Text = "Solo las ves tú, en tu perfil.",
@@ -110,7 +127,7 @@ public sealed class AnotacionesSemanaPage : ContentPage
         _editor.Text =
             await Task.Run(() =>
                 DatabaseHelper.ObtenerAnotacionesSemana(
-                    _martes));
+                    _semanaId));
 
         _cargado =
             true;
@@ -133,9 +150,24 @@ public sealed class AnotacionesSemanaPage : ContentPage
         try
         {
             await Task.Run(() =>
+            {
+                // Una semana sin nada guardado: su fila primero (si hay algo que anotar).
+                if (_semanaId <= 0)
+                {
+                    if (texto.Length == 0)
+                    {
+                        return;
+                    }
+
+                    _semanaId =
+                        DatabaseHelper.ActividadParaAnotar(
+                            _martes);
+                }
+
                 DatabaseHelper.GuardarAnotacionesSemana(
-                    _martes,
-                    texto));
+                    _semanaId,
+                    texto);
+            });
         }
         catch (Exception ex)
         {

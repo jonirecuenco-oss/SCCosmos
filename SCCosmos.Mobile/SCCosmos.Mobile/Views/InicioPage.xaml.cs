@@ -280,12 +280,33 @@ public partial class InicioPage : ContentPage, IActualizableMobile
     }
 
 
-    // La semana (su martes) de las anotaciones de la tarjeta de esta semana.
+    // La semana (su martes) de las anotaciones de la tarjeta de esta semana y
+    // sus actividades (cada una tiene las suyas: AnotacionesSemana).
     private DateTime _martesAnotaciones;
 
+    private List<(long Id, string Nombre, string Texto)> _actividadesAnotaciones =
+        new();
+
     private void MostrarAnotaciones(
-        string texto)
+        List<(long Id, string Nombre, string Texto)> actividades)
     {
+        _actividadesAnotaciones =
+            actividades;
+
+        var conTexto =
+            actividades
+                .Where(a => a.Texto.Length > 0)
+                .ToList();
+
+        // Con varias actividades en la semana, cada texto bajo la suya.
+        string texto =
+            actividades.Count > 1
+                ? string.Join(
+                    "\n\n",
+                    conTexto.Select(a => a.Nombre + "\n" + a.Texto))
+                : string.Concat(
+                    conTexto.Select(a => a.Texto));
+
         LblAnotacionesSemana.Text =
             texto.Length > 0
                 ? texto
@@ -304,10 +325,67 @@ public partial class InicioPage : ContentPage, IActualizableMobile
         object sender,
         TappedEventArgs e)
     {
+        // Sin nada guardado en la semana: Id 0 (se guarda al anotar).
+        long id =
+            0;
+
+        string nombre =
+            "";
+
+        if (_actividadesAnotaciones.Count == 1)
+        {
+            (id, nombre, _) =
+                _actividadesAnotaciones[0];
+        }
+        else if (_actividadesAnotaciones.Count > 1)
+        {
+            // Con varias actividades, de cuál (con su número si dos se llaman igual).
+            string[] opciones =
+                _actividadesAnotaciones
+                    .Select((a, i) =>
+                        _actividadesAnotaciones.Count(b => b.Nombre == a.Nombre) > 1
+                            ? $"{a.Nombre} ({i + 1})"
+                            : a.Nombre)
+                    .ToArray();
+
+            string? elegida =
+                await DisplayActionSheet(
+                    "¿De qué actividad?",
+                    "Cancelar",
+                    null,
+                    opciones);
+
+            int indice =
+                Array.IndexOf(
+                    opciones,
+                    elegida);
+
+            if (indice < 0)
+            {
+                return;
+            }
+
+            (id, nombre, _) =
+                _actividadesAnotaciones[indice];
+        }
+
         await Navigation.PushAsync(
             new AnotacionesSemanaPage(
+                id,
                 _martesAnotaciones,
-                MostrarAnotaciones));
+                nombre,
+                texto => { _ = RecargarAnotacionesAsync(); }));
+    }
+
+    private async Task RecargarAnotacionesAsync()
+    {
+        DateTime martes =
+            _martesAnotaciones;
+
+        MostrarAnotaciones(
+            await Task.Run(() =>
+                DatabaseHelper.ObtenerAnotacionesDeLaSemana(
+                    martes)));
     }
 
     private async Task CargarSemanaActualAsync()
@@ -348,10 +426,7 @@ public partial class InicioPage : ContentPage, IActualizableMobile
         _martesAnotaciones =
             martesDeEstaSemana;
 
-        MostrarAnotaciones(
-            await Task.Run(() =>
-                DatabaseHelper.ObtenerAnotacionesSemana(
-                    martesDeEstaSemana)));
+        await RecargarAnotacionesAsync();
 
         CargarHorasMes();
 
