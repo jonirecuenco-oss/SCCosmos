@@ -52,6 +52,16 @@
                                Cursor="Hand"
                                Padding="12,6"
                                Margin="0,0,8,0"/>
+                    <!-- La ruta en PDF, de los meses que se elijan (ExportarRutaWindow) -->
+                    <ui:Button x:Name="BtnExportarPdf"
+                               ToolTip="Exportar la ruta en PDF (eligiendo los meses)"
+                               Icon="{ui:SymbolIcon DocumentPdf24}"
+                               Content="PDF"
+                               Appearance="Secondary"
+                               Click="BtnExportarPdf_Click"
+                               Cursor="Hand"
+                               Padding="12,6"
+                               Margin="0,0,8,0"/>
                     <ui:Button x:Name="BtnCiclo"
                                ToolTip="Configurar Ciclo (3 Años)"
                                Icon="{ui:SymbolIcon CalendarSettings24}"

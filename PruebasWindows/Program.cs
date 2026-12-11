@@ -56,6 +56,7 @@ internal static class Programa
             DesignacionesYFechasJwHub();
             AplicarTodosJwHub();
             DesplazarSemanasCalendario();
+            RutaEnPdf();
             RequisitoDeHoras();
             AjustesDeAvisos();
             ProgramaWebRecibido();
@@ -1561,6 +1562,61 @@ internal static class Programa
         Exec("DELETE FROM Personas WHERE CongregacionCodigo = 'DS1'");
         Exec("DELETE FROM Semanas WHERE FechaMartes LIKE '2032-%'");
         Exec("DELETE FROM Congregaciones WHERE Codigo = 'DS1'");
+    }
+
+    // Calendario › PDF: qué meses salen marcados, qué semanas lleva cada mes y qué columnas.
+    private static void RutaEnPdf()
+    {
+        DateTime mesActual = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+        // El martes de la segunda semana de ese mes (su lunes, dentro del mes).
+        DateTime Martes(DateTime mes) { DateTime d = mes.AddDays(7); while (d.DayOfWeek != DayOfWeek.Tuesday) d = d.AddDays(1); return d; }
+        SemanaCalendario Visita(DateTime martes, int id) => new SemanaCalendario { Id = id, FechaMartes = martes, Actividad = "Visita", Congregacion = "Congregación Inventada", Tipo = "Visita SC", Acompanante = "Acompañante inventado", Alojamiento = "Casa inventada" };
+        var guardadas = new List<SemanaCalendario>
+        {
+            Visita(Martes(mesActual.AddMonths(-2)), 1),
+            Visita(Martes(mesActual), 2),
+            // El mes siguiente, solo una semana vacía guardada; el otro, con actividad.
+            new SemanaCalendario { Id = 3, FechaMartes = Martes(mesActual.AddMonths(1)), Actividad = "" },
+            Visita(Martes(mesActual.AddMonths(2)), 4)
+        };
+
+        var ventana = new ExportarRutaWindow(guardadas);
+        string marcados = string.Join(" ", ((StackPanel)ventana.FindName("ListaMeses")).Children.OfType<CheckBox>().Select(c => c.IsChecked == true ? "sí" : "no"));
+        ventana.Close();
+        Ver("Ruta en PDF: los meses pasados sin marcar; desde este, marcados los que tienen actividad",
+            marcados, "no no sí no sí");
+
+        // Febrero de 2031: lunes 3, 10, 17 y 24; la del 10, con dos actividades (la asamblea).
+        var febrero = new List<SemanaCalendario>
+        {
+            new SemanaCalendario { Id = 11, FechaMartes = new DateTime(2031, 2, 11), Actividad = "Asamblea de circuito", SeccionAsamblea = "A", FechaAsamblea = "Sábado 15 de febrero" },
+            new SemanaCalendario { Id = 12, FechaMartes = new DateTime(2031, 2, 11), Actividad = "Asamblea de circuito", SeccionAsamblea = "B", FechaAsamblea = "Domingo 16 de febrero" },
+            Visita(new DateTime(2031, 2, 25), 13),
+            Visita(new DateTime(2031, 3, 4), 14)
+        };
+        List<SemanaCalendario> semanas = RutaPdf.SemanasDeLosMeses(febrero, new[] { new DateTime(2031, 2, 1) });
+        Ver("Ruta en PDF: cada semana del mes (por su lunes), las vacías también y las dos actividades de una semana",
+            string.Join(" | ", semanas.Select(s => $"{s.FechaMartes:dd} {(string.IsNullOrEmpty(s.Actividad) ? "-" : s.CongregacionVisual)}")),
+            "04 - | 11 Sección A | 11 Sección B | 18 - | 25 Congregación Inventada");
+
+        string pdf = Path.Combine(Path.GetTempPath(), "PruebasWindows_ruta_" + Guid.NewGuid().ToString("N") + ".pdf");
+        try
+        {
+            RutaPdf.Generar(pdf, "Ruta del circuito XX", semanas);
+            string texto;
+            using (var leido = new iText.Kernel.Pdf.PdfDocument(new iText.Kernel.Pdf.PdfReader(pdf)))
+            {
+                texto = iText.Kernel.Pdf.Canvas.Parser.PdfTextExtractor.GetTextFromPage(leido.GetPage(1));
+            }
+            Ver("Ruta en PDF: semana, actividad y congregación; ni tipo, ni acompañante, ni alojamiento",
+                $"{texto.Contains("FEBRERO DE 2031")} {texto.Contains("Sección B")} {texto.Contains("Congregación Inventada")} | "
+                + $"{texto.Contains("Visita SC")} {texto.Contains("Acompañante inventado")} {texto.Contains("Casa inventada")}",
+                "True True True | False False False");
+        }
+        finally
+        {
+            File.Delete(pdf);
+        }
     }
 
     // El requisito de horas (50; 40 la esposa de 40 años o más) y si se va con atraso en el mes.

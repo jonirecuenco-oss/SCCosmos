@@ -248,6 +248,53 @@ namespace SCCosmos
             }
         }
 
+        // La ruta en PDF: los meses que se elijan (ExportarRutaWindow), con la semana, la actividad y
+        // la congregación (RutaPdf). Se guarda en SCCosmos\PDFs y se abre.
+        private async void BtnExportarPdf_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                List<SemanaCalendario> guardadas = await Task.Run(DatabaseHelper.ObtenerTodasLasSemanas);
+
+                var ventana = new ExportarRutaWindow(guardadas) { Owner = Window.GetWindow(this) };
+
+                if (ventana.ShowDialog() != true)
+                {
+                    return;
+                }
+
+                List<SemanaCalendario> semanas = RutaPdf.SemanasDeLosMeses(guardadas, ventana.MesesElegidos);
+
+                string circuito = DatabaseHelper.ObtenerConfiguracion("NombreCircuito", "").Trim();
+                if (circuito.Length == 0) circuito = DatabaseHelper.ObtenerConfiguracion("Circuito", "").Trim();
+                string titulo = circuito.Length > 0 ? $"Ruta del circuito {circuito}" : "Ruta";
+
+                string carpeta = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SCCosmos", "PDFs");
+                Directory.CreateDirectory(carpeta);
+
+                DateTime primero = ventana.MesesElegidos.Min(), ultimo = ventana.MesesElegidos.Max();
+                string nombre = primero == ultimo ? $"Ruta {primero:yyyy-MM}" : $"Ruta {primero:yyyy-MM} a {ultimo:yyyy-MM}";
+                string ruta = Path.Combine(carpeta, nombre + ".pdf");
+
+                try
+                {
+                    await Task.Run(() => RutaPdf.Generar(ruta, titulo, semanas));
+                }
+                catch (IOException)
+                {
+                    // El de antes sigue abierto en el visor: con otro nombre.
+                    ruta = Path.Combine(carpeta, $"{nombre} ({DateTime.Now:HHmmss}).pdf");
+                    await Task.Run(() => RutaPdf.Generar(ruta, titulo, semanas));
+                }
+
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(ruta) { UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"No se pudo generar el PDF:\n\n{ex.Message}", "Exportar la ruta", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
         // Desde esta semana, todas una más tarde o una antes (hasta otra o el final).
         private void BtnDesplazarSemanas_Click(object sender, RoutedEventArgs e)
         {
