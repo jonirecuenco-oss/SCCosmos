@@ -57,6 +57,7 @@ internal static class Programa
             AplicarTodosJwHub();
             DesplazarSemanasCalendario();
             RutaEnPdf();
+            InicioLdcInstructoresSolicitudes();
             RequisitoDeHoras();
             AjustesDeAvisos();
             ProgramaWebRecibido();
@@ -1617,6 +1618,49 @@ internal static class Programa
         {
             File.Delete(pdf);
         }
+    }
+
+    // Inicio: «LDC» (privilegio o designaciones), «Instructores» (privilegios) y el total de solicitudes.
+    private static void InicioLdcInstructoresSolicitudes()
+    {
+        Ver("Inicio: LDC por su privilegio o por una designación de construcción (no por las de Betel)",
+            $"{ResumenActividadInicio.EsDeLdc("Coordinador\nPersona que pertenece a una entidad del LDC", "")} "
+            + $"{ResumenActividadInicio.EsDeLdc("", "Asesor de Betel\nSiervo de Salón de Asambleas expatriado")} "
+            + $"{ResumenActividadInicio.EsDeLdc("Coordinador", "Asesor de Betel")} {ResumenActividadInicio.EsDeLdc(null, null)}",
+            "True True False False");
+        Ver("Inicio: instructores (los cuatro privilegios, que ahora se toman de JW Hub) y solicitudes de cada persona",
+            $"{ResumenActividadInicio.EsInstructor("Instructor de idioma")} {ResumenActividadInicio.EsInstructor("Secretario\nInstructor de la EER")} "
+            + $"{ResumenActividadInicio.EsInstructor("Coordinador")} | "
+            + $"{ResumenActividadInicio.PrivilegiosInstructores.All(p => PrivilegiosJwHub.Permitidos.Contains(p))} | "
+            + $"{ResumenActividadInicio.NumeroSolicitudes("A-2, A-19")} {ResumenActividadInicio.NumeroSolicitudes(" A-8 ")} {ResumenActividadInicio.NumeroSolicitudes("")}",
+            "True True False | True | 2 1 0");
+
+        string Contar(bool conDesignaciones)
+        {
+            using var conexion = new SqliteConnection("Data Source=:memory:");
+            conexion.Open();
+            using (var crear = conexion.CreateCommand())
+            {
+                crear.CommandText = conDesignaciones
+                    ? """
+                      CREATE TABLE Personas (Id INTEGER PRIMARY KEY, Privilegios TEXT, Designaciones TEXT, MesHistorico TEXT, FechaEliminacion TEXT);
+                      INSERT INTO Personas VALUES (1, 'Persona que pertenece a una entidad del LDC', NULL, NULL, NULL);
+                      INSERT INTO Personas VALUES (2, '', 'Voluntario de construcción', NULL, NULL);
+                      INSERT INTO Personas VALUES (3, '', 'Voluntario de construcción', '2026-11', NULL);
+                      INSERT INTO Personas VALUES (4, '', 'Siervo de construcción', NULL, '2026-01-01');
+                      INSERT INTO Personas VALUES (5, 'Coordinador', 'Asesor de Betel', NULL, NULL);
+                      """
+                    : """
+                      CREATE TABLE Personas (Id INTEGER PRIMARY KEY, Privilegios TEXT, MesHistorico TEXT, FechaEliminacion TEXT);
+                      INSERT INTO Personas VALUES (1, 'Persona que pertenece a una entidad del LDC', NULL, NULL);
+                      INSERT INTO Personas VALUES (5, 'Coordinador', NULL, NULL);
+                      """;
+                crear.ExecuteNonQuery();
+            }
+            return ResumenActividadInicio.ContarLdc(conexion).ToString();
+        }
+        Ver("Inicio: «LDC» cuenta las fichas actuales (sin históricos ni bajas); sin la columna Designaciones, por el privilegio",
+            $"{Contar(true)} {Contar(false)}", "2 1");
     }
 
     // El requisito de horas (50; 40 la esposa de 40 años o más) y si se va con atraso en el mes.

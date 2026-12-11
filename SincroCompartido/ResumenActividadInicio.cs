@@ -52,6 +52,87 @@ public static class ResumenActividadInicio
         && DesignacionesBetel.Any(p => designaciones.Contains(p, StringComparison.OrdinalIgnoreCase));
 
 
+    /// <summary>«LDC»: con este privilegio o con alguna de DesignacionesLdc.</summary>
+    public const string PrivilegioLdc = "Persona que pertenece a una entidad del LDC";
+
+    /// <summary>Las designaciones de JW Hub que cuentan en «LDC» (Diseño y construcción o Labores de socorro).</summary>
+    public static readonly string[] DesignacionesLdc =
+    {
+        "Diseño y construcción o Labores de socorro",
+        "Siervo de centro de educación bíblica",
+        "Siervo de construcción expatriado",
+        "Siervo de Salón de Asambleas",
+        "Siervo de construcción",
+        "Siervo de centro de educación bíblica expatriado",
+        "Voluntario de construcción",
+        "Siervo de Salón de Asambleas expatriado",
+        "Voluntario externo de construcción de tiempo parcial",
+        "Voluntario externo de construcción de tiempo completo"
+    };
+
+    /// <summary>Los privilegios que cuentan en «Instructores» (los toma JW Hub: PrivilegiosJwHub).</summary>
+    public static readonly string[] PrivilegiosInstructores =
+    {
+        "Instructor de idioma",
+        "Instructor de la EER",
+        "Instructor de la Escuela del Servicio de Precursor",
+        "Instructor de la Escuela para Ancianos de Congregación"
+    };
+
+    /// <summary>Si una persona cuenta en «LDC» (por su privilegio o sus designaciones).</summary>
+    public static bool EsDeLdc(string? privilegios, string? designaciones) =>
+        (privilegios ?? "").Contains(PrivilegioLdc, StringComparison.OrdinalIgnoreCase)
+        || (!string.IsNullOrWhiteSpace(designaciones)
+            && DesignacionesLdc.Any(d => designaciones.Contains(d, StringComparison.OrdinalIgnoreCase)));
+
+    /// <summary>Si una persona cuenta en «Instructores».</summary>
+    public static bool EsInstructor(string? privilegios) =>
+        !string.IsNullOrWhiteSpace(privilegios)
+        && PrivilegiosInstructores.Any(p => privilegios.Contains(p, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Cuántas solicitudes tiene activas una persona («A-2, A-19» → 2).</summary>
+    public static int NumeroSolicitudes(string? solicitudes) =>
+        (solicitudes ?? "").Split(new[] { ',', '\n' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Length;
+
+
+    /// <summary>«LDC» de Inicio: las fichas actuales (ni históricos ni bajas) que cuentan en él.</summary>
+    public static int ContarLdc(SqliteConnection conexion)
+    {
+        foreach (string designaciones in new[] { "COALESCE(Designaciones, '')", "''" })
+        {
+            try
+            {
+                using SqliteCommand cmd = conexion.CreateCommand();
+                cmd.CommandText = $"""
+                    SELECT COALESCE(Privilegios, ''), {designaciones} FROM Personas
+                    WHERE MesHistorico IS NULL
+                      AND (FechaEliminacion IS NULL OR trim(FechaEliminacion) = '');
+                    """;
+
+                int ldc = 0;
+                using SqliteDataReader lector = cmd.ExecuteReader();
+
+                while (lector.Read())
+                {
+                    if (EsDeLdc(lector.GetString(0), lector.GetString(1)))
+                    {
+                        ldc++;
+                    }
+                }
+
+                return ldc;
+            }
+            catch (SqliteException)
+            {
+                // Una base que aún no ha arrancado con la v2.1.128 no tiene Designaciones:
+                // entonces, solo por el privilegio.
+            }
+        }
+
+        return 0;
+    }
+
+
     /// <summary>«Betel» de Inicio: las fichas actuales (ni históricos ni bajas) con alguna designación de Betel.</summary>
     public static int ContarBetel(SqliteConnection conexion)
     {

@@ -153,11 +153,8 @@ namespace SCCosmos
                         //FIN DEL MODO DE PRUEBAS
 
 
-                        string[] privilegiosPermitidos = {
-                            "Instructor de la Escuela del Servicio de Precursor", "Superintendente de circuito sustituto",
-                            "Miembro del CEH", "Superintendente de asamblea", "Coordinador", "Secretario",
-                            "Miembro del GVP", "Persona que pertenece a una entidad del LDC", "Superintendente auxiliar de asamblea"
-                        };
+                        // Los que se toman de JW Hub (la misma lista en el PC y el móvil).
+                        string[] privilegiosPermitidos = PrivilegiosJwHub.Permitidos;
 
                         int reintentosFallidos = 0;
                         int i = 0;
@@ -1171,7 +1168,7 @@ namespace SCCosmos
             if (!MismoTexto(hubServ, dbServ)) return true;
 
             // Validar de forma cruzada la lista de privilegios para detectar altas O bajas
-            string[] privilegiosPermitidos = { "Instructor de la Escuela del Servicio de Precursor", "Superintendente de circuito sustituto", "Miembro del CEH", "Superintendente de asamblea", "Coordinador", "Secretario", "Miembro del GVP", "Persona que pertenece a una entidad del LDC", "Superintendente auxiliar de asamblea" };
+            string[] privilegiosPermitidos = PrivilegiosJwHub.Permitidos;
 
             var hubPrivs = (hub.Privilegios ?? "").Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries).Select(p => p.Trim()).ToList();
             var dbPrivs = (db.Privilegios ?? "").Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries).Select(p => p.Trim()).ToList();

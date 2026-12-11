@@ -644,7 +644,7 @@
             <Grid
                 x:Name="GridEstadisticas"
                 ColumnDefinitions="*,*"
-                RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto"
+                RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto"
                 ColumnSpacing="12"
                 RowSpacing="12">
 
@@ -788,7 +788,7 @@
                 <!-- A2 -->
 
                 <Border
-                    Grid.Row="2"
+                    Grid.Row="4"
                     Grid.Column="0"
                     BackgroundColor="{StaticResource Superficie}"
                     Stroke="{StaticResource Borde}"
@@ -822,7 +822,7 @@
                 <!-- A19 -->
 
                 <Border
-                    Grid.Row="2"
+                    Grid.Row="4"
                     Grid.Column="1"
                     BackgroundColor="{StaticResource Superficie}"
                     Stroke="{StaticResource Borde}"
@@ -856,7 +856,7 @@
                 <!-- A8 -->
 
                 <Border
-                    Grid.Row="3"
+                    Grid.Row="5"
                     Grid.Column="0"
                     BackgroundColor="{StaticResource Superficie}"
                     Stroke="{StaticResource Borde}"
@@ -890,7 +890,7 @@
                 <!-- G8 -->
 
                 <Border
-                    Grid.Row="3"
+                    Grid.Row="5"
                     Grid.Column="1"
                     BackgroundColor="{StaticResource Superficie}"
                     Stroke="{StaticResource Borde}"
@@ -922,7 +922,7 @@
                 </Border>
 
                 <!-- PUBLICADORES -->
-                <Border Grid.Row="4" Grid.Column="0"
+                <Border Grid.Row="6" Grid.Column="0"
                         BackgroundColor="{StaticResource Superficie}" Stroke="{StaticResource Borde}" Padding="16">
                     <Border.StrokeShape>
                         <RoundRectangle CornerRadius="16"/>
@@ -934,7 +934,7 @@
                 </Border>
 
                 <!-- HOMBRES -->
-                <Border Grid.Row="4" Grid.Column="1"
+                <Border Grid.Row="6" Grid.Column="1"
                         BackgroundColor="{StaticResource Superficie}" Stroke="{StaticResource Borde}" Padding="16">
                     <Border.StrokeShape>
                         <RoundRectangle CornerRadius="16"/>
@@ -946,7 +946,7 @@
                 </Border>
 
                 <!-- MUJERES -->
-                <Border Grid.Row="5" Grid.Column="0"
+                <Border Grid.Row="7" Grid.Column="0"
                         BackgroundColor="{StaticResource Superficie}" Stroke="{StaticResource Borde}" Padding="16">
                     <Border.StrokeShape>
                         <RoundRectangle CornerRadius="16"/>
@@ -958,7 +958,7 @@
                 </Border>
 
                 <!-- NO BAUTIZADOS -->
-                <Border Grid.Row="5" Grid.Column="1"
+                <Border Grid.Row="7" Grid.Column="1"
                         BackgroundColor="{StaticResource Superficie}" Stroke="{StaticResource Borde}" Padding="16">
                     <Border.StrokeShape>
                         <RoundRectangle CornerRadius="16"/>
@@ -970,7 +970,7 @@
                 </Border>
 
                 <!-- CURSOS -->
-                <Border Grid.Row="6" Grid.Column="0"
+                <Border Grid.Row="8" Grid.Column="0"
                         BackgroundColor="{StaticResource Superficie}" Stroke="{StaticResource Borde}" Padding="16">
                     <Border.StrokeShape>
                         <RoundRectangle CornerRadius="16"/>
@@ -982,7 +982,7 @@
                 </Border>
 
                 <!-- MEDIA EDAD -->
-                <Border Grid.Row="6" Grid.Column="1"
+                <Border Grid.Row="8" Grid.Column="1"
                         BackgroundColor="{StaticResource Superficie}" Stroke="{StaticResource Borde}" Padding="16">
                     <Border.StrokeShape>
                         <RoundRectangle CornerRadius="16"/>
@@ -994,7 +994,7 @@
                 </Border>
 
                 <!-- MEDIA PREC AUX -->
-                <Border Grid.Row="7" Grid.Column="0"
+                <Border Grid.Row="9" Grid.Column="0"
                         BackgroundColor="{StaticResource Superficie}" Stroke="{StaticResource Borde}" Padding="16">
                     <Border.StrokeShape>
                         <RoundRectangle CornerRadius="16"/>
@@ -1006,7 +1006,7 @@
                 </Border>
 
                 <!-- BETEL -->
-                <Border Grid.Row="7" Grid.Column="1"
+                <Border Grid.Row="2" Grid.Column="0"
                         BackgroundColor="{StaticResource Superficie}" Stroke="{StaticResource Borde}" Padding="16">
                     <Border.StrokeShape>
                         <RoundRectangle CornerRadius="16"/>
@@ -1017,8 +1017,44 @@
                     </VerticalStackLayout>
                 </Border>
 
+                <!-- LDC (su privilegio o una designación de Diseño y construcción: ResumenActividadInicio) -->
+                <Border Grid.Row="2" Grid.Column="1"
+                        BackgroundColor="{StaticResource Superficie}" Stroke="{StaticResource Borde}" Padding="16">
+                    <Border.StrokeShape>
+                        <RoundRectangle CornerRadius="16"/>
+                    </Border.StrokeShape>
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="LDC" TextColor="{StaticResource TextoSecundario}" FontSize="13"/>
+                        <Label x:Name="TxtTotalLdc" Text="—" TextColor="{StaticResource TextoPrincipal}" FontSize="27" FontAttributes="Bold"/>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- INSTRUCTORES (de idioma, de la EER, de la ESP o de la Escuela para Ancianos) -->
+                <Border Grid.Row="3" Grid.Column="0"
+                        BackgroundColor="{StaticResource Superficie}" Stroke="{StaticResource Borde}" Padding="16">
+                    <Border.StrokeShape>
+                        <RoundRectangle CornerRadius="16"/>
+                    </Border.StrokeShape>
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="Instructores" TextColor="{StaticResource TextoSecundario}" FontSize="13"/>
+                        <Label x:Name="TxtTotalInstructores" Text="—" TextColor="{StaticResource TextoPrincipal}" FontSize="27" FontAttributes="Bold"/>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- SOLICITUDES: TODAS LAS ACTIVAS (antes que las de cada tipo) -->
+                <Border Grid.Row="3" Grid.Column="1"
+                        BackgroundColor="{StaticResource Superficie}" Stroke="{StaticResource Borde}" Padding="16">
+                    <Border.StrokeShape>
+                        <RoundRectangle CornerRadius="16"/>
+                    </Border.StrokeShape>
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="Sol. total" TextColor="{StaticResource TextoSecundario}" FontSize="13"/>
+                        <Label x:Name="TxtTotalSolicitudes" Text="—" TextColor="{StaticResource TextoPrincipal}" FontSize="27" FontAttributes="Bold"/>
+                    </VerticalStackLayout>
+                </Border>
+
                 <!-- PUBLICADORES SEGÚN JW HUB (EstadisticasJwHub: los activos del circuito en su último mes) -->
-                <Border Grid.Row="8" Grid.Column="0"
+                <Border Grid.Row="9" Grid.Column="1"
                         BackgroundColor="{StaticResource Superficie}" Stroke="{StaticResource Borde}" Padding="16">
                     <Border.StrokeShape>
                         <RoundRectangle CornerRadius="16"/>

@@ -349,10 +349,28 @@
                         <TextBlock x:Name="TxtTotalBetel" Text="-" Style="{StaticResource CifraDato}"/>
                     </StackPanel>
                 </Border>
+                <Border Style="{StaticResource TarjetaInicio}" ToolTip="Personas con el privilegio «Persona que pertenece a una entidad del LDC» o alguna designación de Diseño y construcción o Labores de socorro en JW Hub (siervos y voluntarios de construcción, de Salón de Asambleas, de centro de educación bíblica…)">
+                    <StackPanel>
+                        <TextBlock Text="LDC" Style="{StaticResource EtiquetaDato}"/>
+                        <TextBlock x:Name="TxtTotalLdc" Text="-" Style="{StaticResource CifraDato}"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource TarjetaInicio}" ToolTip="Personas con privilegio de instructor: de idioma, de la EER, de la Escuela del Servicio de Precursor o de la Escuela para Ancianos de Congregación">
+                    <StackPanel>
+                        <TextBlock Text="Instructores" Style="{StaticResource EtiquetaDato}"/>
+                        <TextBlock x:Name="TxtTotalInstructores" Text="-" Style="{StaticResource CifraDato}"/>
+                    </StackPanel>
+                </Border>
             </WrapPanel>
 
             <TextBlock Text="Solicitudes" Style="{StaticResource TituloGrupo}"/>
             <WrapPanel>
+                <Border Style="{StaticResource TarjetaInicio}" ToolTip="Todas las solicitudes activas de las personas (quien tiene dos cuenta dos)">
+                    <StackPanel>
+                        <TextBlock Text="Total" Style="{StaticResource EtiquetaDato}"/>
+                        <TextBlock x:Name="TxtTotalSolicitudes" Text="-" Style="{StaticResource CifraDato}"/>
+                    </StackPanel>
+                </Border>
                 <Border Style="{StaticResource TarjetaInicioAccion}" MouseLeftButtonUp="CardA2_Click">
                     <StackPanel>
                         <TextBlock Text="A-2" Style="{StaticResource EtiquetaDato}"/>

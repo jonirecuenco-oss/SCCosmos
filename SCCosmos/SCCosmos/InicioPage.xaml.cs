@@ -985,6 +985,12 @@ namespace SCCosmos
                     CultureInfo.GetCultureInfo("es-ES"));
             TxtTotalBetel.Text =
                 stats.Betel.ToString();
+            TxtTotalLdc.Text =
+                stats.Ldc.ToString();
+            TxtTotalInstructores.Text =
+                stats.Instructores.ToString();
+            TxtTotalSolicitudes.Text =
+                stats.SolTotal.ToString();
 
             TxtMesCBs.Text =
                 string.IsNullOrWhiteSpace(stats.MesActividadReferencia)
@@ -1110,6 +1116,17 @@ namespace SCCosmos
                             p.Nombramiento,
                             "Siervo ministerial"));
 
+                // Instructores (por sus privilegios); LDC, con las designaciones, en CargarResumenActividadActual.
+                res.Instructores =
+                    personasActuales.Count(p =>
+                        ResumenActividadInicio.EsInstructor(
+                            p.Privilegios));
+
+                res.SolTotal =
+                    personasActuales.Sum(p =>
+                        ResumenActividadInicio.NumeroSolicitudes(
+                            p.Solicitudes));
+
                 res.SolA2 =
                     personasActuales.Count(p =>
                         Contiene(
@@ -1158,6 +1175,10 @@ namespace SCCosmos
             // Quien tiene alguna designación de Betel en JW Hub (Personas.Designaciones).
             res.Betel =
                 ResumenActividadInicio.ContarBetel(connection);
+
+            // Con el privilegio del LDC o alguna designación de Diseño y construcción.
+            res.Ldc =
+                ResumenActividadInicio.ContarLdc(connection);
 
             ResumenActividadInicio.Resultado resumen =
                 ResumenActividadInicio.Calcular(
@@ -1305,6 +1326,10 @@ namespace SCCosmos
             public int? PublicadoresJw { get; set; }
             public bool DeJwHub { get; set; }
             public int Betel { get; set; }
+            public int Ldc { get; set; }
+            public int Instructores { get; set; }
+            // Todas las solicitudes activas (una persona con dos cuenta dos).
+            public int SolTotal { get; set; }
 
             public int PrecRegulares { get; set; }
             public int PrecEspeciales { get; set; }

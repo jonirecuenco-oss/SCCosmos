@@ -232,19 +232,10 @@ public static partial class JwHubExtractorAndroid
     private const int LimitePersonasPrueba = 0;
 
 
+    // Los que se toman de JW Hub: la misma lista en el PC y el móvil.
     private static readonly string[]
         PrivilegiosPermitidos =
-        [
-            "Instructor de la Escuela del Servicio de Precursor",
-            "Superintendente de circuito sustituto",
-            "Miembro del CEH",
-            "Superintendente de asamblea",
-            "Coordinador",
-            "Secretario",
-            "Miembro del GVP",
-            "Persona que pertenece a una entidad del LDC",
-            "Superintendente auxiliar de asamblea"
-        ];
+            SCCosmos.Sincro.PrivilegiosJwHub.Permitidos;
 
 
     private static readonly

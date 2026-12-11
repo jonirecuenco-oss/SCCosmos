@@ -1839,6 +1839,20 @@ public partial class InicioPage : ContentPage, IActualizableMobile
                         // Igual que en Windows: por las designaciones de JW Hub.
                         SCCosmos.Sincro.ResumenActividadInicio.EsDeBetel(p.Designaciones));
 
+                // Como en Windows (ResumenActividadInicio): LDC por su privilegio o sus
+                // designaciones; instructores por sus privilegios; todas las solicitudes activas.
+                int ldc =
+                    personasActivas.Count(p =>
+                        SCCosmos.Sincro.ResumenActividadInicio.EsDeLdc(p.Privilegios, p.Designaciones));
+
+                int instructores =
+                    personasActivas.Count(p =>
+                        SCCosmos.Sincro.ResumenActividadInicio.EsInstructor(p.Privilegios));
+
+                int solTotal =
+                    personasActivas.Sum(p =>
+                        SCCosmos.Sincro.ResumenActividadInicio.NumeroSolicitudes(p.Solicitudes));
+
                 List<int> edades =
                     personasActivas
                         .Select(p =>
@@ -1875,7 +1889,10 @@ public partial class InicioPage : ContentPage, IActualizableMobile
                     noBautizados,
                     betel,
                     mediaEdad,
-                    extra);
+                    extra,
+                    ldc,
+                    instructores,
+                    solTotal);
             });
 
         TxtTotalPrecReg.Text =
@@ -1916,6 +1933,15 @@ public partial class InicioPage : ContentPage, IActualizableMobile
 
         TxtTotalBetel.Text =
             stats.betel.ToString();
+
+        TxtTotalLdc.Text =
+            stats.ldc.ToString();
+
+        TxtTotalInstructores.Text =
+            stats.instructores.ToString();
+
+        TxtTotalSolicitudes.Text =
+            stats.solTotal.ToString();
 
         TxtMediaEdad.Text =
             stats.mediaEdad;
