@@ -63,7 +63,7 @@ internal static class Programa
             BajasDesdeJwHub();
             NavegadoresParaJwOrg();
             EsquemaDeUnPcNuevo();
-            DescargasEnValenciano();
+            ResumenDeDescargas();
             ContactosDeFichaNws();
             RegistroS13ConTipo();
             TerritorioSinAsignar();
@@ -2065,26 +2065,12 @@ internal static class Programa
         File.Delete(ruta);
     }
 
-    // Descargas de JW.ORG en valenciano: de la lista pública de la web, el título y el vídeo más ligero. Inventado.
-    private static void DescargasEnValenciano()
-    {
-        const string json = """
-            {"category":{"key":"X","media":[
-              {"title":" Adoració: la prova ","files":[{"label":"720p","progressiveDownloadURL":"https://ejemplo.invalid/a_720.mp4"},{"label":"240p","progressiveDownloadURL":"https://ejemplo.invalid/a_240.mp4"}]},
-              {"title":"JW Broadcasting: gener","files":[{"label":"240p","progressiveDownloadURL":"https://ejemplo.invalid/b.mp4"}]},
-              {"title":"Sense fitxers","files":[]},
-              {"title":"Sense resolució","files":[{"label":"","progressiveDownloadURL":"https://ejemplo.invalid/c.mp4"}]}
-            ]}}
-            """;
-        Ver("Descargas en valenciano: cada vídeo, en su resolución más baja; sin los programas completos",
-            string.Join(" / ", DescargadorStreamJW.VideosDeCategoria(json).Select(v => $"{v.Titulo}|{v.Url}")),
-            "Adoració: la prova|https://ejemplo.invalid/a_240.mp4 / Sense resolució|https://ejemplo.invalid/c.mp4");
+    // El aviso del final de las descargas.
+    private static void ResumenDeDescargas() =>
         Ver("Descargas: al terminar, lo nuevo por idioma y lo que no se ha podido",
-            DescargadorStreamJW.TextoResumen(new Dictionary<string, int> { ["es"] = 3, ["val"] = 62 }, new[] { "JW Stream no se ha abierto." })
+            DescargadorStreamJW.TextoResumen(new Dictionary<string, int> { ["es"] = 3, ["val"] = 5 }, new[] { "JW Stream no se ha abierto." })
             + " / " + DescargadorStreamJW.TextoResumen(new Dictionary<string, int>(), Array.Empty<string>()),
-            "65 archivos nuevos: 62 en «val», 3 en «es».\n\n⚠ JW Stream no se ha abierto. / No había archivos nuevos.");
-        Ver("Descargas en valenciano: una categoría sin vídeos no falla", DescargadorStreamJW.VideosDeCategoria("{\"category\":{\"key\":\"X\"}}").Count.ToString(), "0");
-    }
+            "8 archivos nuevos: 5 en «val», 3 en «es».\n\n⚠ JW Stream no se ha abierto. / No había archivos nuevos.");
 
     // Programa de la visita: en pantalla, los nombres de Configuración; en la base, «SC», «Esposa» o «Ambos».
     private static void NombresDelPrograma()

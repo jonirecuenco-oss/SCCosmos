@@ -60,23 +60,6 @@ namespace SCCosmos
 
                 LimpiarCarpetaTemporal(carpetaTemp);
 
-                var categoriasJw = new Dictionary<string, string>();
-                if (opciones.JwOrg_AdoracionMatutina) categoriasJw.Add("Adoración matutina", "https://www.jw.org/es/biblioteca/videos/#es/categories/VODPgmEvtMorningWorship");
-                if (opciones.JwOrg_DiscursosBroadcasting) categoriasJw.Add("Discursos JW Broadcasting", "https://www.jw.org/es/biblioteca/videos/#es/categories/StudioTalks");
-                if (opciones.JwOrg_GraduacionGalaad) categoriasJw.Add("Graduación de Galaad", "https://www.jw.org/es/biblioteca/videos/#es/categories/VODPgmEvtGilead");
-                if (opciones.JwOrg_ReunionAnual) categoriasJw.Add("Reunión anual", "https://www.jw.org/es/biblioteca/videos/#es/categories/VODPgmEvtAnnMtg");
-
-                // JW.ORG en valenciano, lo primero: no necesita el navegador ni que se abra JW Stream.
-                Directory.CreateDirectory(Path.Combine(carpetaBaseDescargas, "val"));
-
-                foreach (var cat in categoriasJw)
-                {
-                    totalDescargados += DescargarJwOrgValencianoAsync(
-                        cat.Value.Substring(cat.Value.LastIndexOf('/') + 1),
-                        cat.Key,
-                        Path.Combine(carpetaBaseDescargas, "val", SanitizarParaCarpeta("JW " + cat.Key))).GetAwaiter().GetResult();
-                }
-
                 // Oculto, sin sonido, con el clon del perfil del navegador elegido; lo descargado, a la carpeta temporal.
                 var opcionesNavegador = new OpcionesNavegador
                 {
@@ -97,7 +80,7 @@ namespace SCCosmos
                     }
                     catch (Exception ex)
                     {
-                        Anotar($"JW Stream no se ha abierto: no se ha descargado nada más ({ex.Message.Split('\n')[0].Trim()}).", aviso: true);
+                        Anotar($"JW Stream no se ha abierto: no se ha descargado nada ({ex.Message.Split('\n')[0].Trim()}).", aviso: true);
                         return totalDescargados;
                     }
 
@@ -181,11 +164,9 @@ namespace SCCosmos
                                             }
 
                                             var itemIdioma = EsperaDinamicaElementoClicable(driver, By.XPath($"//li[contains(., '{nombreIdioma}')] | //div[contains(@role, 'button') and contains(., '{nombreIdioma}')]"), 5);
-                                            if (codigoIdioma == "val")
+                                            if (itemIdioma == null)
                                             {
-                                                Anotar(itemIdioma == null
-                                                    ? $"JW Stream no ofrece el valenciano en «{categoria}»."
-                                                    : $"JW Stream, «{categoria}»: valenciano encontrado («{(itemIdioma.Text ?? "").Trim()}»).");
+                                                Anotar($"«{categoria}», {nombreIdioma} ({codigoIdioma}): no está en JW Stream.");
                                             }
 
                                             if (itemIdioma != null)
@@ -206,6 +187,8 @@ namespace SCCosmos
 
                                         var contenedorActualizado = tituloActualizado.FindElement(By.XPath("./ancestor::div[@data-testid='subcategory-row']"));
                                         var listaVideos = contenedorActualizado.FindElements(By.XPath(".//div[@data-testid='vod-program-card']"));
+
+                                        Anotar($"«{categoria}», {nombreIdioma} ({codigoIdioma}): {listaVideos.Count} vídeos.");
 
                                         // Traducimos el nombre largo de la web a nombre corto para tu disco duro
                                         string nombreCarpeta = categoria;
@@ -429,6 +412,12 @@ namespace SCCosmos
                     // =========================================================================
                     // FASE 3: JW.ORG (Página Principal)
                     // =========================================================================
+                    var categoriasJw = new Dictionary<string, string>();
+                    if (opciones.JwOrg_AdoracionMatutina) categoriasJw.Add("Adoración matutina", "https://www.jw.org/es/biblioteca/videos/#es/categories/VODPgmEvtMorningWorship");
+                    if (opciones.JwOrg_DiscursosBroadcasting) categoriasJw.Add("Discursos JW Broadcasting", "https://www.jw.org/es/biblioteca/videos/#es/categories/StudioTalks");
+                    if (opciones.JwOrg_GraduacionGalaad) categoriasJw.Add("Graduación de Galaad", "https://www.jw.org/es/biblioteca/videos/#es/categories/VODPgmEvtGilead");
+                    if (opciones.JwOrg_ReunionAnual) categoriasJw.Add("Reunión anual", "https://www.jw.org/es/biblioteca/videos/#es/categories/VODPgmEvtAnnMtg");
+
                     if (categoriasJw.Count > 0)
                     {
                         try
@@ -560,103 +549,6 @@ namespace SCCosmos
                 DescargaCambiada?.Invoke(false);
                 EliminarPerfilClonado(perfilClonado);
             }
-        }
-
-        // ==========================================
-        // JW.ORG EN VALENCIANO (la lista pública de vídeos de la web, sin navegador)
-        // ==========================================
-        private static async Task<int> DescargarJwOrgValencianoAsync(string categoria, string nombre, string carpetaDestino)
-        {
-            int descargados = 0;
-
-            try
-            {
-                string json;
-
-                using (var client = new HttpClient { Timeout = TimeSpan.FromSeconds(60) })
-                {
-                    json = await client.GetStringAsync($"https://b.jw-cdn.org/apis/mediator/v1/categories/VLC/{categoria}?detailed=1&clientType=www").ConfigureAwait(false);
-                }
-
-                var videos = VideosDeCategoria(json);
-                int fallidos = 0;
-
-                foreach (var (titulo, url) in videos)
-                {
-                    string tituloLimpio = SanitizarParaCarpeta(titulo);
-                    Directory.CreateDirectory(carpetaDestino);
-
-                    // Por el nombre entero: un título puede empezar igual que otro.
-                    if (Directory.EnumerateFiles(carpetaDestino).Any(f => Path.GetFileNameWithoutExtension(f).Equals(tituloLimpio, StringComparison.OrdinalIgnoreCase))) continue;
-
-                    Console.WriteLine($"[FASE 3] Descargando: {tituloLimpio} (val)");
-
-                    if (await DescargarArchivoDirecto(url, carpetaDestino, tituloLimpio).ConfigureAwait(false))
-                    {
-                        descargados++;
-                        Contar("val");
-                    }
-                    else
-                    {
-                        fallidos++;
-                    }
-                }
-
-                Anotar($"JW.ORG en valenciano, «{nombre}»: {videos.Count} vídeos, {descargados} nuevos"
-                    + (fallidos > 0 ? $"; {fallidos} no se han podido descargar (se intentará la próxima vez)." : "."), aviso: fallidos > 0);
-            }
-            catch (Exception ex)
-            {
-                Anotar($"JW.ORG en valenciano, «{nombre}»: no se ha podido leer la lista ({ex.Message.Split('\n')[0].Trim()}).", aviso: true);
-            }
-
-            return descargados;
-        }
-
-        /// <summary>
-        /// Los vídeos de una categoría de jw.org: el título y el enlace de la resolución más baja (como
-        /// en español), sin los programas completos de JW Broadcasting.
-        /// </summary>
-        public static List<(string Titulo, string Url)> VideosDeCategoria(string json)
-        {
-            var videos = new List<(string Titulo, string Url)>();
-            using var documento = System.Text.Json.JsonDocument.Parse(json);
-
-            if (!documento.RootElement.TryGetProperty("category", out var categoria)
-                || !categoria.TryGetProperty("media", out var lista)
-                || lista.ValueKind != System.Text.Json.JsonValueKind.Array)
-            {
-                return videos;
-            }
-
-            foreach (var video in lista.EnumerateArray())
-            {
-                string titulo = video.TryGetProperty("title", out var t) ? (t.GetString() ?? "").Trim() : "";
-
-                if (titulo.Length == 0
-                    || titulo.IndexOf("JW Broadcasting", StringComparison.OrdinalIgnoreCase) >= 0
-                    || !video.TryGetProperty("files", out var archivos)
-                    || archivos.ValueKind != System.Text.Json.JsonValueKind.Array)
-                {
-                    continue;
-                }
-
-                string url = archivos.EnumerateArray()
-                    .Select(a => (
-                        Url: a.TryGetProperty("progressiveDownloadURL", out var u) ? u.GetString() : null,
-                        Alto: a.TryGetProperty("label", out var l) && int.TryParse((l.GetString() ?? "").TrimEnd('p'), out int alto) ? alto : int.MaxValue))
-                    .Where(a => !string.IsNullOrEmpty(a.Url))
-                    .OrderBy(a => a.Alto)
-                    .Select(a => a.Url)
-                    .FirstOrDefault();
-
-                if (url != null)
-                {
-                    videos.Add((titulo, url));
-                }
-            }
-
-            return videos;
         }
 
         // ==========================================
@@ -1109,9 +1001,7 @@ namespace SCCosmos
             return new Dictionary<string, string>
             {
                 { "Español (España)", "es" }, { "Español (Argentina)", "es" }, { "Español (México)", "es" },
-                { "Inglés (Estados Unidos)", "en" }, { "Catalán (España)", "ca" },
-                // Con su carpeta («val»), aparte del catalán. Solo el principio: vale «Valenciano (España)» y «Valencià».
-                { "Valenci", "val" },
+                { "Inglés (Estados Unidos)", "en" }, { "Catalán (España)", "ca" }, { "Valenciano", "val" },
                 { "Gallego (España)", "gl" }, { "Euskera (España)", "eu" }, { "Alemán (Alemania)", "de" },
                 { "Francés (Francia)", "fr" }, { "Francés (Bélgica)", "fr" }, { "Italiano (Italia)", "it" },
                 { "Portugués de Portugal", "pt" }, { "Portugués (Brasil)", "pt" }, { "Ruso", "ru" },
