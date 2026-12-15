@@ -63,6 +63,7 @@ internal static class Programa
             BajasDesdeJwHub();
             NavegadoresParaJwOrg();
             EsquemaDeUnPcNuevo();
+            ContactosDeFichaNws();
             RegistroS13ConTipo();
             TerritorioSinAsignar();
             NombresDelPrograma();
@@ -2003,13 +2004,64 @@ internal static class Programa
 
         var filas = Abrir();
         Ver("Territorios: la persona que más se parece se propone sola; la campaña, sin asignar", Personas(filas), "Sin asignar | Prueba Sol, Ana — 100% | Prueba Sol, Ana — 100%");
-        Ver("Territorios: al pasar el ratón por la información, el nombre del registro", filas[0].RegistrosAnioServicio[1].AyudaNombreS13, "En el registro S-13: Ana Prueba Sol");
+        Ver("Territorios: debajo del selector, el nombre del registro", filas[0].RegistrosAnioServicio[1].TextoNombreS13, "Ana Prueba Sol");
 
         DatabaseHelper.ActualizarVinculacionTerritorio(filas[0].RegistrosAnioServicio[1].RegistroId, VinculoTerritorio.SinAsignar);
         Ver("Territorios: «Sin asignar» se queda al volver a abrir (solo en ese registro)", Personas(Abrir()), "Sin asignar | Sin asignar | Prueba Sol, Ana — 100%");
         Importar();
         Ver("Territorios: y al volver a importar el mismo S-13", Personas(Abrir()), "Sin asignar | Sin asignar | Prueba Sol, Ana — 100%");
         Ver("Territorios: el de la RSC, el que sigue siendo suyo", DatabaseHelper.ObtenerTerritoriosPorPersona("T1").GetValueOrDefault((int)ana, "-"), "2 Centro");
+    }
+
+    // Datos de contacto en la ficha «Información de Persona detallada» de NWS: una página por persona, sin tabla. Inventado.
+    private static void ContactosDeFichaNws()
+    {
+        string ruta = Path.Combine(Path.GetTempPath(), "sccosmos_nws_" + Guid.NewGuid().ToString("N") + ".pdf");
+
+        using (var escritor = new iText.Kernel.Pdf.PdfWriter(ruta))
+        using (var documento = new iText.Kernel.Pdf.PdfDocument(escritor))
+        {
+            var letra = iText.Kernel.Font.PdfFontFactory.CreateFont(iText.IO.Font.Constants.StandardFonts.HELVETICA, "Cp1252");
+
+            // Cada texto, en su sitio: los de la ficha y los de esa persona.
+            void Ficha(params (float X, float Y, string Texto)[] datos)
+            {
+                var lienzo = new iText.Kernel.Pdf.Canvas.PdfCanvas(documento.AddNewPage(iText.Kernel.Geom.PageSize.A4));
+                void Texto(float x, float y, string texto, float tamano = 8) => lienzo.BeginText().SetFontAndSize(letra, tamano).MoveText(x, y).ShowText(texto).EndText();
+                void Rotulo(float hasta, float y, string texto) => Texto(hasta - letra.GetWidth(texto, 8), y, texto);
+
+                Texto(17, 816, "Información de Persona detallada", 12); Texto(519, 816, "Inventada", 12); Texto(21, 788, "Información", 10);
+                Rotulo(105, 768, "Nombre"); Rotulo(391, 768, "Familia"); Rotulo(105, 748, "Dirección"); Rotulo(391, 748, "Teléfono");
+                Rotulo(105, 718, "Correo"); Rotulo(105, 705, "electrónico"); Rotulo(391, 718, "Fecha de nacimiento"); Texto(395, 718, "1.2.1980");
+                Rotulo(105, 688, "Género"); Texto(109, 688, "Mujer"); Rotulo(391, 688, "Otro"); Rotulo(105, 669, "Notas"); Texto(109, 669, "Tiene firmado el S290");
+                Texto(21, 637, "Miembros de la familia que son testigos", 10); Texto(27, 620, "Ajeno, Familiar"); Texto(27, 606, "(cel) 699000000");
+                Texto(21, 590, "Contactos de emergencia", 10); Texto(21, 506, "Datos Espirituales", 10);
+                Rotulo(127, 486, "Grupo"); Texto(130, 486, "GRUPO 1 (Centro)"); Rotulo(400, 486, "Activo"); Texto(403, 486, "Activo - Regular");
+                Texto(436, 11, "Impreso por NWS Desktop 14.12.2026", 6);
+
+                foreach (var (x, y, texto) in datos)
+                {
+                    Texto(x, y, texto);
+                }
+            }
+
+            Ficha((109, 768, "ANA PRUEBA"), (395, 768, "PRUEBA (Juan) (Cabeza de"), (395, 756, "Familia)"), (109, 748, "Calle Mayor 3, 2ºA"), (109, 734, "Cantavieja"), (395, 748, "Inicio: 978000111"), (395, 734, "Móvil: 600 000 111"),
+                (109, 718, "ana.prueba@example.com"), (25, 570, "*Juan Prueba Sol (marido)"), (25, 556, "(cel) 600000222"), (212, 570, "*Eva Ejemplo"), (212, 556, "(casa) +34 978 000 333"), (212, 543, "eva@example.com"),
+                (25, 528, "Última comprobación o actualización"), (25, 516, "3.4.2026"));
+            Ficha((109, 768, "LUIS EJEMPLO"), (395, 768, "EJEMPLO (Luis)"), (109, 748, "Avenida de la Constitución"), (109, 734, "12"), (395, 748, "Móvil: 600000444"));
+            Ficha((109, 768, "EVA INVENTADA"), (395, 768, "INVENTADA (Eva)"), (109, 748, "Plaza del Sol 5"), (109, 734, "44140 Mora de Rubielos"), (25, 570, "* Rosa Inventada"), (25, 558, "de la Sierra"), (25, 545, "(cel) 600000555"));
+            Ficha((109, 768, "PEDRO SINDATOS"), (395, 768, "SINDATOS (Pedro)"));
+        }
+
+        var tablas = ConvertidorContactos.Leer(ruta);
+        Ver("Contactos (ficha de NWS): una fila por persona, cada dato en su sitio",
+            string.Join(" / ", ConvertidorContactos.SinRepetir(tablas.Select(t => ConvertidorContactos.Analizar(t)).SelectMany(ConvertidorContactos.Contactos))
+                .Select(c => $"{c.Nombre}|{c.Telefono}|{c.Email}|{c.Direccion}|{c.ContactoEmergencia}|{c.TelefonoEmergencia}")),
+            "ANA PRUEBA|600 000 111 / 978000111|ana.prueba@example.com|Calle Mayor 3, 2ºA, Cantavieja|Juan Prueba Sol (marido) · Eva Ejemplo|600000222 / +34 978 000 333"
+            + " / LUIS EJEMPLO|600000444||Avenida de la Constitución 12||"
+            + " / EVA INVENTADA|||Plaza del Sol 5, 44140 Mora de Rubielos|Rosa Inventada de la Sierra|600000555");
+        Ver("Contactos (ficha de NWS): todas las personas, aunque alguna no tenga datos", $"{tablas.Count} tabla, {tablas[0].Filas.Count - 1} personas", "1 tabla, 4 personas");
+        File.Delete(ruta);
     }
 
     // Programa de la visita: en pantalla, los nombres de Configuración; en la base, «SC», «Esposa» o «Ambos».

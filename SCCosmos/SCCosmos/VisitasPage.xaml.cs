@@ -7351,9 +7351,11 @@ namespace SCCosmos
             public string NombreS21 { get; set; }
             public string Fechas { get; set; }
 
-            /// <summary>Al pasar el ratón por el botón de información: el nombre tal como viene en el S-13.</summary>
-            public string AyudaNombreS13 =>
-                string.IsNullOrWhiteSpace(NombreS13) ? "Sin nombre en el registro S-13" : "En el registro S-13: " + NombreS13.Trim();
+            /// <summary>Debajo del selector de personas: el nombre tal como viene en el S-13.</summary>
+            public string TextoNombreS13 =>
+                string.IsNullOrWhiteSpace(NombreS13) ? "(sin nombre en el S-13)" : NombreS13.Trim();
+
+            public string AyudaNombreS13 => "En el registro S-13: " + TextoNombreS13;
 
             public List<OpcionPersonaTerritorio> ListaPersonasS21 { get; set; } =
                 new List<OpcionPersonaTerritorio>();

@@ -1234,79 +1234,22 @@
                                                                     <ColumnDefinition Width="184"/>
                                                                 </Grid.ColumnDefinitions>
 
-                                                                <!--
-                                                                    Botón de información. Al pasar el ratón por encima se ve el
-                                                                    nombre original del registro S-13; al pulsarlo, se queda abierto.
-                                                                -->
-                                                                <Grid Grid.Column="0"
-                                                                      VerticalAlignment="Center"
-                                                                      HorizontalAlignment="Left">
-                                                                    <Grid.RowDefinitions>
-                                                                        <RowDefinition Height="Auto"/>
-                                                                        <RowDefinition Height="Auto"/>
-                                                                    </Grid.RowDefinitions>
-
-                                                                    <ToggleButton x:Name="BtnInfoRegistroS13"
-                                                                                  Grid.Row="0"
-                                                                                  Width="15"
-                                                                                  Height="15"
-                                                                                  Padding="0"
-                                                                                  Margin="0"
-                                                                                  Background="Transparent"
-                                                                                  BorderThickness="0"
-                                                                                  Foreground="#8AB4F8"
-                                                                                  FontSize="11"
-                                                                                  Cursor="Hand"
-                                                                                  ToolTip="{Binding AyudaNombreS13}"
-                                                                                  ToolTipService.InitialShowDelay="0"
-                                                                                  ToolTipService.BetweenShowDelay="0"
-                                                                                  ToolTipService.ShowDuration="60000"
-                                                                                  ToolTipService.Placement="Bottom"
-                                                                                  Content="ⓘ"/>
-
-                                                                    <Button Grid.Row="1"
-                                                                            Width="15"
-                                                                            Height="15"
-                                                                            Padding="0"
-                                                                            Margin="0"
-                                                                            Background="Transparent"
-                                                                            BorderThickness="0"
-                                                                            Foreground="#E34F4F"
-                                                                            FontSize="13"
-                                                                            FontWeight="Bold"
-                                                                            Cursor="Hand"
-                                                                            ToolTip="Borrar este registro"
-                                                                            Content="×"
-                                                                            Click="BtnEliminarRegistroTerritorio_Click"/>
-
-                                                                    <Popup PlacementTarget="{Binding ElementName=BtnInfoRegistroS13}"
-                                                                           Placement="Bottom"
-                                                                           HorizontalOffset="0"
-                                                                           VerticalOffset="4"
-                                                                           AllowsTransparency="True"
-                                                                           StaysOpen="False"
-                                                                           IsOpen="{Binding IsChecked, ElementName=BtnInfoRegistroS13, Mode=TwoWay}">
-                                                                        <Border Background="#2B2B2F"
-                                                                                BorderBrush="#55555B"
-                                                                                BorderThickness="1"
-                                                                                CornerRadius="6"
-                                                                                Padding="10,8"
-                                                                                MaxWidth="360">
-                                                                            <StackPanel>
-                                                                                <TextBlock Text="Nombre original del registro S-13"
-                                                                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                                                                           FontSize="11"
-                                                                                           FontWeight="SemiBold"
-                                                                                           Margin="0,0,0,4"/>
-                                                                                <TextBlock Text="{Binding NombreS13}"
-                                                                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}"
-                                                                                           FontSize="13"
-                                                                                           FontWeight="SemiBold"
-                                                                                           TextWrapping="Wrap"/>
-                                                                            </StackPanel>
-                                                                        </Border>
-                                                                    </Popup>
-                                                                </Grid>
+                                                                <Button Grid.Column="0"
+                                                                        Width="15"
+                                                                        Height="27"
+                                                                        Padding="0"
+                                                                        Margin="0"
+                                                                        VerticalAlignment="Top"
+                                                                        HorizontalAlignment="Left"
+                                                                        Background="Transparent"
+                                                                        BorderThickness="0"
+                                                                        Foreground="#E34F4F"
+                                                                        FontSize="14"
+                                                                        FontWeight="Bold"
+                                                                        Cursor="Hand"
+                                                                        ToolTip="Borrar este registro"
+                                                                        Content="×"
+                                                                        Click="BtnEliminarRegistroTerritorio_Click"/>
 
                                                                 <!--
                                                                     El borde de aviso va FUERA del ComboBox para no sustituir
@@ -1314,52 +1257,61 @@
                                                                     exactamente su aspecto normal y solo se resalta cuando falta
                                                                     una equivalencia.
                                                                 -->
-                                                                <Border Grid.Column="1"
-                                                                        CornerRadius="4"
-                                                                        VerticalAlignment="Center">
-                                                                    <Border.Style>
-                                                                        <Style TargetType="Border">
-                                                                            <Setter Property="BorderBrush" Value="Transparent"/>
-                                                                            <Setter Property="BorderThickness" Value="0"/>
-                                                                            <Style.Triggers>
-                                                                                <DataTrigger Binding="{Binding NombreS21}" Value="">
-                                                                                    <Setter Property="BorderBrush" Value="#FFB900"/>
-                                                                                    <Setter Property="BorderThickness" Value="2"/>
-                                                                                    <Setter Property="ToolTip" Value="Este registro todavía no tiene una equivalencia seleccionada."/>
-                                                                                </DataTrigger>
-                                                                                <DataTrigger Binding="{Binding NombreS21}" Value="{x:Null}">
-                                                                                    <Setter Property="BorderBrush" Value="#FFB900"/>
-                                                                                    <Setter Property="BorderThickness" Value="2"/>
-                                                                                    <Setter Property="ToolTip" Value="Este registro todavía no tiene una equivalencia seleccionada."/>
-                                                                                </DataTrigger>
-                                                                            </Style.Triggers>
-                                                                        </Style>
-                                                                    </Border.Style>
+                                                                <StackPanel Grid.Column="1"
+                                                                            VerticalAlignment="Center">
+                                                                    <Border CornerRadius="4">
+                                                                        <Border.Style>
+                                                                            <Style TargetType="Border">
+                                                                                <Setter Property="BorderBrush" Value="Transparent"/>
+                                                                                <Setter Property="BorderThickness" Value="0"/>
+                                                                                <Style.Triggers>
+                                                                                    <DataTrigger Binding="{Binding NombreS21}" Value="">
+                                                                                        <Setter Property="BorderBrush" Value="#FFB900"/>
+                                                                                        <Setter Property="BorderThickness" Value="2"/>
+                                                                                        <Setter Property="ToolTip" Value="Este registro todavía no tiene una equivalencia seleccionada."/>
+                                                                                    </DataTrigger>
+                                                                                    <DataTrigger Binding="{Binding NombreS21}" Value="{x:Null}">
+                                                                                        <Setter Property="BorderBrush" Value="#FFB900"/>
+                                                                                        <Setter Property="BorderThickness" Value="2"/>
+                                                                                        <Setter Property="ToolTip" Value="Este registro todavía no tiene una equivalencia seleccionada."/>
+                                                                                    </DataTrigger>
+                                                                                </Style.Triggers>
+                                                                            </Style>
+                                                                        </Border.Style>
 
-                                                                    <ComboBox ItemsSource="{Binding ListaPersonasS21}"
-                                                                              DisplayMemberPath="TextoMostrar"
-                                                                              SelectedValuePath="NombreS21"
-                                                                              SelectedValue="{Binding NombreS21, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                                                              SelectionChanged="CmbVinculacion_SelectionChanged"
-                                                                              KeyUp="CmbVinculacion_KeyUp"
-                                                                              StaysOpenOnEdit="True"
-                                                                              Padding="5,0"
-                                                                              FontSize="13"
-                                                                              MinHeight="27"
-                                                                              Cursor="Hand"
-                                                                              IsEditable="True"
-                                                                              IsSynchronizedWithCurrentItem="False"
-                                                                              IsTextSearchEnabled="False"
-                                                                              Width="198"
-                                                                              VerticalAlignment="Center"/>
-                                                                </Border>
+                                                                        <ComboBox ItemsSource="{Binding ListaPersonasS21}"
+                                                                                  DisplayMemberPath="TextoMostrar"
+                                                                                  SelectedValuePath="NombreS21"
+                                                                                  SelectedValue="{Binding NombreS21, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                                                  SelectionChanged="CmbVinculacion_SelectionChanged"
+                                                                                  KeyUp="CmbVinculacion_KeyUp"
+                                                                                  StaysOpenOnEdit="True"
+                                                                                  Padding="5,0"
+                                                                                  FontSize="13"
+                                                                                  MinHeight="27"
+                                                                                  Cursor="Hand"
+                                                                                  IsEditable="True"
+                                                                                  IsSynchronizedWithCurrentItem="False"
+                                                                                  IsTextSearchEnabled="False"
+                                                                                  Width="198"
+                                                                                  VerticalAlignment="Center"/>
+                                                                    </Border>
+
+                                                                    <!-- El nombre tal como viene en el S-13. -->
+                                                                    <TextBlock Text="{Binding TextoNombreS13}"
+                                                                               ToolTip="{Binding AyudaNombreS13}"
+                                                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                                               FontSize="10.5"
+                                                                               Margin="6,0,2,1"
+                                                                               TextTrimming="CharacterEllipsis"/>
+                                                                </StackPanel>
 
                                                                 <TextBlock Grid.Column="2"
                                                                            Text="{Binding Fechas}"
                                                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                                            FontSize="12"
-                                                                           Margin="4,0,0,0"
-                                                                           VerticalAlignment="Center"
+                                                                           Margin="4,6,0,0"
+                                                                           VerticalAlignment="Top"
                                                                            TextWrapping="NoWrap"
                                                                            Width="180"
                                                                            ToolTip="{Binding Fechas}"/>

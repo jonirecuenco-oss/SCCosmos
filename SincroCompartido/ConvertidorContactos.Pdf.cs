@@ -166,6 +166,7 @@ public static partial class ConvertidorContactos
     {
         var paginas = new List<List<List<Trozo>>>();
         var rayasPorPagina = new List<List<float>>();
+        var enteras = new List<List<List<Trozo>>>();
         int letras = 0;
 
         using (var lector = new PdfReader(ruta))
@@ -178,7 +179,8 @@ public static partial class ConvertidorContactos
                 var escucha = new EscuchaPdf();
                 new PdfCanvasProcessor(escucha).ProcessPageContent(documento.GetPage(p));
                 letras += escucha.Letras.Count(l => l.Texto.Trim().Length > 0);
-                List<List<Trozo>> lineasPagina = LineasPdf(escucha.Letras).Where(l => !EsPie(l)).ToList();
+                enteras.Add(LineasPdf(escucha.Letras));
+                List<List<Trozo>> lineasPagina = enteras[^1].Where(l => !EsPie(l)).ToList();
 
                 if (lineasPagina.Count > 1 && EsPieConTexto(lineasPagina[^2], lineasPagina[^1], Mediana(escucha.Letras.Select(l => l.Alto))))
                 {
@@ -193,6 +195,12 @@ public static partial class ConvertidorContactos
         if (letras < 30)
         {
             throw new NotSupportedException("Es un PDF escaneado (una imagen, sin texto): todavía no se puede leer. Si la lista está también en Excel o Word, elige esa.");
+        }
+
+        // Las fichas de NWS: una página por persona, con cada dato en su sitio.
+        if (FichasNws(enteras) is { } fichasNws)
+        {
+            return new List<Tabla> { fichasNws };
         }
 
         QuitarTitulosDePagina(paginas);
