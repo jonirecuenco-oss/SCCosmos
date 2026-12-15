@@ -31,7 +31,9 @@ public partial class TerritorioEdicionPage : ContentPage
             CrearEstado(territorio);
 
         TxtVinculado.Text =
-            territorio.NombreVinculado;
+            SCCosmos.Sincro.VinculoTerritorio.EsSinAsignar(territorio.NombreVinculado)
+                ? SCCosmos.Sincro.VinculoTerritorio.TextoSinAsignar
+                : territorio.NombreVinculado;
 
         _ = CargarPersonasAsync(
             congregacionCodigo);
@@ -69,8 +71,9 @@ public partial class TerritorioEdicionPage : ContentPage
                 new Persona
                 {
                     Id = 0,
-                    Nombre = "(Sin vincular)",
-                    NombreComun = "(Sin vincular)"
+                    // Se mudó, fue una campaña…: no es de nadie de la congregación.
+                    Nombre = SCCosmos.Sincro.VinculoTerritorio.TextoSinAsignar,
+                    NombreComun = SCCosmos.Sincro.VinculoTerritorio.TextoSinAsignar
                 });
 
             PickerPersona.ItemsSource =
@@ -92,7 +95,7 @@ public partial class TerritorioEdicionPage : ContentPage
         {
             TxtVinculado.Text =
                 persona.Id == 0
-                    ? ""
+                    ? SCCosmos.Sincro.VinculoTerritorio.TextoSinAsignar
                     : persona.NombreMostrarTabla;
         }
     }
@@ -112,9 +115,11 @@ public partial class TerritorioEdicionPage : ContentPage
             !string.IsNullOrWhiteSpace(
                 t.NombreVinculado))
         {
+            // «Sin asignar»: el nombre que pone el registro.
             string persona =
                 !string.IsNullOrWhiteSpace(
                     t.NombreVinculado)
+                && !SCCosmos.Sincro.VinculoTerritorio.EsSinAsignar(t.NombreVinculado)
                     ? t.NombreVinculado
                     : t.AsignadoA;
 
@@ -138,6 +143,11 @@ public partial class TerritorioEdicionPage : ContentPage
             string valor =
                 TxtVinculado.Text?.Trim()
                 ?? "";
+
+            if (SCCosmos.Sincro.VinculoTerritorio.EsSinAsignar(valor))
+            {
+                valor = SCCosmos.Sincro.VinculoTerritorio.SinAsignar;
+            }
 
             await Task.Run(
                 () =>

@@ -194,6 +194,7 @@ namespace SCCosmos
         private void Page_SizeChanged(object sender, SizeChangedEventArgs e)
         {
             AjustarVisibilidadColumnas(e.NewSize.Width);
+            AjustarAltoTablaTerritorios();
 
             if (TabsVisita != null && ReferenceEquals(TabsVisita.SelectedItem, TabMapa))
             {
@@ -262,6 +263,65 @@ namespace SCCosmos
                 if (MainScrollViewer != null) MainScrollViewer.RaiseEvent(eventArg);
             }
         }
+
+        // La rueda mueve la tabla de Territorios y, al llegar a su final (o si cabe entera), la página.
+        // Nunca cambia la persona del desplegable que tiene el foco.
+        private void TablaTerritorios_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+        {
+            // Con una lista de personas abierta, la rueda es suya.
+            for (DependencyObject d = Keyboard.FocusedElement as DependencyObject; d != null; d = d is Visual ? VisualTreeHelper.GetParent(d) ?? LogicalTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
+            {
+                if (d is ComboBox { IsDropDownOpen: true }) return;
+            }
+
+            ScrollViewer tabla = ScrollDe(TablaTerritorios);
+
+            if (tabla != null && tabla.ScrollableHeight > 0
+                && (e.Delta > 0 ? tabla.VerticalOffset > 0 : tabla.VerticalOffset < tabla.ScrollableHeight - 0.5))
+            {
+                tabla.ScrollToVerticalOffset(tabla.VerticalOffset - e.Delta);
+                e.Handled = true;
+                return;
+            }
+
+            UIElement_PreviewMouseWheel(sender, e);
+        }
+
+        private static ScrollViewer ScrollDe(DependencyObject raiz)
+        {
+            for (int i = 0; raiz != null && i < VisualTreeHelper.GetChildrenCount(raiz); i++)
+            {
+                DependencyObject hijo = VisualTreeHelper.GetChild(raiz, i);
+
+                if ((hijo as ScrollViewer ?? ScrollDe(hijo)) is ScrollViewer encontrado) return encontrado;
+            }
+
+            return null;
+        }
+
+        // La tabla de Territorios ocupa todo lo que queda de la pantalla, sin pasarse: se ven a la vez sus
+        // títulos, las páginas de debajo y las tarjetas de encima. Cuando ya está todo colocado.
+        private void AjustarAltoTablaTerritorios()
+        {
+            if (TabsVisita == null || !ReferenceEquals(TabsVisita.SelectedItem, TabTerritorios)) return;
+
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (!TablaTerritorios.IsVisible || MainScrollViewer.ViewportHeight <= 0) return;
+
+                double encima = TablaTerritorios.TranslatePoint(new Point(0, 0), MainScrollViewer).Y + MainScrollViewer.VerticalOffset;
+                double debajo = Math.Max(0, MainScrollViewer.ExtentHeight - encima - TablaTerritorios.ActualHeight);
+                double alto = Math.Floor(Math.Max(AltoMinimoTablaTerritorios, MainScrollViewer.ViewportHeight - encima - debajo));
+
+                if (double.IsNaN(TablaTerritorios.Height) || Math.Abs(TablaTerritorios.Height - alto) > 1)
+                {
+                    TablaTerritorios.Height = alto;
+                }
+            }), DispatcherPriority.Loaded);
+        }
+
+        // En una ventana muy baja, lo justo para unas filas (y la página se desplaza).
+        private const double AltoMinimoTablaTerritorios = 180;
 
         /// <summary>
         /// Último mes que se considera «informado» por la congregación.
@@ -776,6 +836,10 @@ namespace SCCosmos
         }
 
 
+        // Cuántos son: de cada uno puede haber varios registros (uno por asignación).
+        private static int TerritoriosDe(List<TerritorioJSON> lista) =>
+            lista.Select(t => t.Nombre).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+
         private void ImportarTerritoriosDesdeLista(List<TerritorioJSON> lista)
         {
             try
@@ -791,7 +855,7 @@ namespace SCCosmos
                     var respuesta = MessageBox.Show(
                         "Esta congregación ya tiene " + existentes +
                         " territorios. Se sustituirán por los " +
-                        lista.Count + " del archivo.\n\n¿Continuar?",
+                        TerritoriosDe(lista) + " del archivo.\n\n¿Continuar?",
                         "Importar S-13",
                         MessageBoxButton.YesNo,
                         MessageBoxImage.Question);
@@ -809,8 +873,9 @@ namespace SCCosmos
                 ActualizarUI_MesTerritorios();
 
                 MessageBox.Show(
-                    "Se importaron " + lista.Count +
-                    " territorios del S-13.",
+                    "Se importaron " + TerritoriosDe(lista) +
+                    " territorios del S-13" +
+                    (lista.Count > TerritoriosDe(lista) ? $", con {lista.Count} registros." : "."),
                     "Territorios",
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);
@@ -3388,7 +3453,7 @@ namespace SCCosmos
                 0,
                 new OpcionPersonaTerritorio
                 {
-                    NombreS21 = "-- Sin Asignar --",
+                    NombreS21 = VinculoTerritorio.SinAsignar,
                     NombreComun = ""
                 });
 
@@ -4068,6 +4133,7 @@ namespace SCCosmos
                 _paginaActual = 1;
                 if (TablaTerritorios != null) TablaTerritorios.ItemsSource = null;
                 if (PanelPaginacion != null) PanelPaginacion.Children.Clear();
+                AjustarAltoTablaTerritorios();
                 return;
             }
 
@@ -4106,6 +4172,8 @@ namespace SCCosmos
                 btn.Click += BtnPaginaTerritorio_Click;
                 PanelPaginacion.Children.Add(btn);
             }
+
+            AjustarAltoTablaTerritorios();
         }
 
         private void BtnPaginaTerritorio_Click(object sender, RoutedEventArgs e)
@@ -4190,6 +4258,8 @@ namespace SCCosmos
             {
                 ActualizarUI_MesTerritorios();
             }
+
+            AjustarAltoTablaTerritorios();
 
             if (ReferenceEquals(TabsVisita.SelectedItem, TabNotas))
             {
@@ -5031,8 +5101,8 @@ namespace SCCosmos
             AbrirFormularioPersona(0);
         }
 
-        // La lista de contactos de la congregación (se abre donde la dejaron los ancianos para
-        // esta visita, si la subieron): se revisa y se guarda en «Datos de contacto».
+        // La lista de contactos de la congregación, en uno o varios archivos (se abre donde los dejaron
+        // los ancianos para esta visita, si los subieron): se revisan y se guardan en «Datos de contacto».
         private void BtnDatosContacto_Click(object sender, RoutedEventArgs e)
         {
             if (string.IsNullOrWhiteSpace(_congreCodigo))
@@ -5046,8 +5116,9 @@ namespace SCCosmos
 
             var dialogo = new Microsoft.Win32.OpenFileDialog
             {
-                Title = "Datos de contacto de la congregación",
-                Filter = ContactosWindow.FiltroArchivos
+                Title = "Datos de contacto de la congregación (uno o varios archivos)",
+                Filter = ContactosWindow.FiltroArchivos,
+                Multiselect = true
             };
 
             if (Directory.Exists(carpeta))
@@ -5060,7 +5131,7 @@ namespace SCCosmos
                 return;
             }
 
-            var ventana = new ContactosWindow(_congreCodigo, _congreNombre, dialogo.FileName, false)
+            var ventana = new ContactosWindow(_congreCodigo, _congreNombre, dialogo.FileNames, false)
             {
                 Owner = Window.GetWindow(this)
             };
@@ -5215,10 +5286,9 @@ namespace SCCosmos
                 if (string.IsNullOrWhiteSpace(nombreSeleccionado))
                     return;
 
-                string nombreGuardar =
-                    nombreSeleccionado == "-- Sin Asignar --"
-                        ? ""
-                        : nombreSeleccionado;
+                // «Sin asignar» se guarda como tal: vacío, al recargar se volvería a poner sola la
+                // persona que más se parece.
+                string nombreGuardar = nombreSeleccionado;
 
                 DatabaseHelper.ActualizarVinculacionTerritorio(
                     celda.RegistroId,
@@ -5287,7 +5357,7 @@ namespace SCCosmos
                     // Dejamos siempre disponible la opción de quitar la
                     // asignación y buscamos por cualquiera de los nombres.
                     return
-                        p.NombreS21 == "-- Sin Asignar --"
+                        p.NombreS21 == VinculoTerritorio.SinAsignar
                         || ContieneTextoTerritorio(p.NombreComun, busqueda)
                         || ContieneTextoTerritorio(p.NombreJWHub, busqueda)
                         || ContieneTextoTerritorio(p.NombreS21, busqueda)
@@ -5310,7 +5380,7 @@ namespace SCCosmos
             var resultado = new List<OpcionPersonaTerritorio>();
 
             var sinAsignar = personas
-                .FirstOrDefault(p => p.NombreS21 == "-- Sin Asignar --");
+                .FirstOrDefault(p => p.NombreS21 == VinculoTerritorio.SinAsignar);
 
             if (sinAsignar != null)
             {
@@ -5324,7 +5394,7 @@ namespace SCCosmos
             }
 
             var ordenadas = personas
-                .Where(p => p.NombreS21 != "-- Sin Asignar --")
+                .Where(p => p.NombreS21 != VinculoTerritorio.SinAsignar)
                 .Select(p =>
                 {
                     int similitudNombreCompleto =
@@ -6090,7 +6160,18 @@ namespace SCCosmos
                 $"{(string.IsNullOrWhiteSpace(asig.FechaAsignado) ? "--" : asig.FechaAsignado)} " +
                 $"al {(string.IsNullOrWhiteSpace(asig.FechaCompletado) ? "--" : asig.FechaCompletado)}";
 
-            if (!string.IsNullOrWhiteSpace(asig.NombreVinculado)
+            if (VinculoTerritorio.EsSinAsignar(asig.NombreVinculado))
+            {
+                celda.NombreS21 = VinculoTerritorio.SinAsignar;
+            }
+            else if (string.IsNullOrWhiteSpace(asig.NombreVinculado)
+                && VinculoTerritorio.EsCampana(asig.AsignadoA))
+            {
+                // Una campaña no es de nadie: no se busca a quién se parece.
+                celda.NombreS21 = VinculoTerritorio.SinAsignar;
+                GuardarVinculoAutomatico(asig, celda.NombreS21);
+            }
+            else if (!string.IsNullOrWhiteSpace(asig.NombreVinculado)
                 && personasS21.Any(
                     p =>
                         string.Equals(
@@ -7269,6 +7350,11 @@ namespace SCCosmos
             public string NombreS13 { get; set; }
             public string NombreS21 { get; set; }
             public string Fechas { get; set; }
+
+            /// <summary>Al pasar el ratón por el botón de información: el nombre tal como viene en el S-13.</summary>
+            public string AyudaNombreS13 =>
+                string.IsNullOrWhiteSpace(NombreS13) ? "Sin nombre en el registro S-13" : "En el registro S-13: " + NombreS13.Trim();
+
             public List<OpcionPersonaTerritorio> ListaPersonasS21 { get; set; } =
                 new List<OpcionPersonaTerritorio>();
             public Visibility EsVisible { get; set; } = Visibility.Collapsed;
@@ -7302,8 +7388,8 @@ namespace SCCosmos
             {
                 get
                 {
-                    if (NombreS21 == "-- Sin Asignar --")
-                        return NombreS21;
+                    if (NombreS21 == VinculoTerritorio.SinAsignar)
+                        return VinculoTerritorio.TextoSinAsignar;
 
                     string nombre = NombreVisible;
 

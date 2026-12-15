@@ -1815,6 +1815,12 @@ public static partial class DatabaseHelper
 
             foreach (var territorio in territorios)
             {
+                // «Sin asignar», elegido a propósito: no es de nadie de la congregación.
+                if (SCCosmos.Sincro.VinculoTerritorio.EsSinAsignar(territorio.Vinculado))
+                {
+                    continue;
+                }
+
                 var candidatos =
                     new List<string>
                     {

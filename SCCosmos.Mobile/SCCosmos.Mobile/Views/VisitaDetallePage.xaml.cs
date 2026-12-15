@@ -2906,6 +2906,7 @@ public partial class VisitaDetallePage
         {
             string persona =
                 !string.IsNullOrWhiteSpace(t.NombreVinculado)
+                && !SCCosmos.Sincro.VinculoTerritorio.EsSinAsignar(t.NombreVinculado)
                     ? t.NombreVinculado
                     : t.AsignadoA;
 

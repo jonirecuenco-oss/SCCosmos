@@ -876,6 +876,12 @@ namespace SCCosmos
                         continue;
                     }
 
+                    // «Sin asignar», elegido a propósito: no es de nadie de la congregación.
+                    if (SCCosmos.Sincro.VinculoTerritorio.EsSinAsignar(territorio.NombreVinculado))
+                    {
+                        continue;
+                    }
+
                     var candidatos = new List<string>
                     {
                         territorio.NombreVinculado,

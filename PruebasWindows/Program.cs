@@ -1,4 +1,5 @@
-﻿using System.Globalization;
+﻿using System.Reflection;
+using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Text.Json;
@@ -50,6 +51,7 @@ internal static class Programa
             AsistenciaS88();
             CuentasS30S26();
             PasoDatosDeContacto();
+            VariosArchivosDeContacto();
             TiempoHorasPasadas();
             TiempoTercerDia();
             PueblosDelTerritorio();
@@ -61,6 +63,8 @@ internal static class Programa
             BajasDesdeJwHub();
             NavegadoresParaJwOrg();
             EsquemaDeUnPcNuevo();
+            RegistroS13ConTipo();
+            TerritorioSinAsignar();
             NombresDelPrograma();
             ConfiguracionSoloLoCambiado();
             FormularioMaximosYNumero();
@@ -1341,6 +1345,60 @@ internal static class Programa
         finally { try { File.Delete(csv); } catch (IOException) { } }
     }
 
+    // Varios archivos de datos de contacto a la vez: uno por grupo, los teléfonos en uno y las
+    // emergencias en otro… Quien sale en varios, una sola vez (datos inventados).
+    private static void VariosArchivosDeContacto()
+    {
+        long ana = Ficha("K8", "Ruiz Gil, Ana");
+        long luis = Ficha("K8", "Pérez Sanz, Luis");
+        Ficha("K8", "Gómez Toro, Eva");
+        string carpeta = Path.Combine(Path.GetTempPath(), $"contactos_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(carpeta);
+
+        string Archivo(string nombre, int dia, params string[] lineas)
+        {
+            string ruta = Path.Combine(carpeta, nombre);
+            File.WriteAllText(ruta, string.Join("\n", lineas));
+            File.SetLastWriteTimeUtc(ruta, new DateTime(2026, 12, dia, 10, 0, 0, DateTimeKind.Utc));
+            return ruta;
+        }
+
+        try
+        {
+            string[] rutas =
+            {
+                Archivo("grupo 1.csv", 1, "Nombre y apellidos;Teléfono;Email", "Ana Ruiz Gil;600 111 222;ana@correo.es", "Luis Pérez Sanz;600 222 333;"),
+                Archivo("emergencias.csv", 9, "Nombre y apellidos;Teléfono;Contacto de emergencia;Teléfono de emergencia", "Ruiz, Ana;600 999 888;María Gil;611 000 111", "Luis Pérez Sanz;+34 600222333;;"),
+                Archivo("grupo 2.csv", 2, "Nombre y apellidos;Teléfono;Email", "Eva Gómez Toro;600 333 444;"),
+                Archivo("roto.xlsx", 3, "esto no es un Excel")
+            };
+
+            var ventana = new ContactosWindow("K8", "Congregación inventada", rutas, false);
+            ventana.Cargar();
+            var filas = (List<ContactosWindow.FilaContacto>)((DataGrid)ventana.FindName("GridContactos")).ItemsSource;
+            Ver("Contactos, varios archivos: cada persona una sola vez, con lo del más reciente y lo que le falte de los demás",
+                string.Join(" / ", filas.Select(f => $"{f.Seleccion.Nombre}|{f.Contacto.Telefono}|{f.Contacto.Email}|{f.Contacto.ContactoEmergencia}|{f.Segura}")),
+                "Ruiz Gil, Ana|600 999 888|ana@correo.es|María Gil|True / Pérez Sanz, Luis|+34 600222333|||True / Gómez Toro, Eva|600 333 444|||True");
+            Ver("Contactos, varios archivos: si dicen cosas distintas, se avisa (el mismo teléfono escrito de otra forma, no)",
+                $"{filas[0].Telefono.Nota} | {filas[1].Telefono.Nota}", "nuevo (no tenía) · ⚠ en otra lista: 600 111 222 | nuevo (no tenía)");
+
+            string subtitulo = ((TextBlock)ventana.FindName("TxtSubtitulo")).Text;
+            Ver("Contactos, varios archivos: dice cuáles son, de cuál es cada fila y cuál no se ha podido leer",
+                $"{subtitulo.Contains("4 archivos: emergencias.csv, roto.xlsx, grupo 2.csv, grupo 1.csv")} {subtitulo.Contains("⚠ No se ha podido leer roto.xlsx:")} {filas[2].Origen}", "True True grupo 2.csv · fila 2");
+            Ver("Contactos, varios archivos: se guardan todos de una vez",
+                $"{ventana.GuardarMarcadas()} {Texto($"SELECT Telefono || '|' || Email || '|' || ContactoEmergencia FROM Personas WHERE Id = {ana}")} {Texto($"SELECT Telefono FROM Personas WHERE Id = {luis}")}",
+                "3 600 999 888|ana@correo.es|María Gil +34 600222333");
+
+            // En «Importar actividad»: cuántos archivos, cuántas personas y lo que no se puede leer.
+            var importar = new ImportarArchivosActividad("K8", "Congregación inventada", false, "2026-12");
+            typeof(ImportarArchivosActividad).GetMethod("ElegirContactos", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+                .Invoke(importar, new object?[] { rutas, true, new[] { "foto.jpg" } });
+            Ver("Importar actividad: varios archivos de contactos", ((TextBlock)importar.FindName("TxtContactos")).Text,
+                "3 archivos: grupo 1.csv, emergencias.csv, grupo 2.csv (las subieron los ancianos) · 4 personas con datos · no se puede leer: foto.jpg, roto.xlsx");
+        }
+        finally { try { Directory.Delete(carpeta, true); } catch (IOException) { } }
+    }
+
     // AEMET quita de hoy los tramos pasados: se conservan los de la previsión anterior.
     private static void TiempoHorasPasadas()
     {
@@ -1837,6 +1895,121 @@ internal static class Programa
         Exec("DROP TABLE Tareas; ALTER TABLE TareasGuardadas RENAME TO Tareas; DROP TABLE PruebaDeEsquema;");
         Ver("PC nuevo: todas las tablas antes de sincronizar (Donaciones, recomendaciones…) y, si falta algo, se completa sin perder nada",
             $"{disparadores} {otraVez} {completada} {fila}", "6 False True 1");
+    }
+
+    // S-13 con la columna «Tipo» (una hoja de cálculo impresa): dos renglones por territorio, varias
+    // asignaciones a lo ancho y las que no caben, en otras páginas. Inventado, de dos hojas de alto por dos de ancho.
+    private static void RegistroS13ConTipo()
+    {
+        string carpeta = Path.Combine(Path.GetTempPath(), "sccosmos_s13_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(carpeta);
+        string ruta = Path.Combine(carpeta, "S-13 inventado.pdf");
+
+        using (var escritor = new iText.Kernel.Pdf.PdfWriter(ruta))
+        using (var documento = new iText.Kernel.Pdf.PdfDocument(escritor))
+        {
+            var letra = iText.Kernel.Font.PdfFontFactory.CreateFont(iText.IO.Font.Constants.StandardFonts.HELVETICA);
+            float[] anchos = { 149, 296, 439 };
+
+            void Hoja(bool conCodigos, params (string Codigo, string Zona, (string Nombre, string Asignado, string Completado, string Tipo)[] Asignaciones)[] territorios)
+            {
+                var pagina = documento.AddNewPage(iText.Kernel.Geom.PageSize.A4);
+                float alto = pagina.GetPageSize().GetHeight();
+                var lienzo = new iText.Kernel.Pdf.Canvas.PdfCanvas(pagina);
+                void Texto(float x, float y, string texto, float tamano = 6) => lienzo.BeginText().SetFontAndSize(letra, tamano).MoveText(x, alto - y).ShowText(texto).EndText();
+                void Centrado(float x0, float x1, float y, string texto) => Texto((x0 + x1 - letra.GetWidth(texto, 7)) / 2, y, texto, 7);
+
+                float[] columnas = conCodigos ? anchos : new float[] { 28 };
+
+                if (conCodigos)
+                {
+                    Texto(239, 42, "REGISTRO DE ASIGNACIÓN DE TERRITORIO", 9);
+                    Texto(66, 60, "Año de servicio: 2025/6"); Texto(477, 60, "CONGREGACIÓN: INVENTADA");
+                    Texto(96, 78, "Última fecha"); Texto(101, 87, "en que se"); Texto(58, 93, "Territorio"); Texto(101, 99, "completo*");
+                }
+
+                foreach (float c in columnas)
+                {
+                    Texto(c + 51, 78, "Asignado a"); Texto(c, 93, "Fecha en que"); Texto(c + 50, 93, "Fecha en que"); Texto(c + 113, 96, "Tipo");
+                    Texto(c + 6, 102, "se asignó"); Texto(c + 52, 102, "se completó");
+                }
+
+                for (int i = 0; i < territorios.Length; i++)
+                {
+                    float y = 129 + i * 33;
+                    if (conCodigos) { Texto(56, y - 14, territorios[i].Zona, 7); Texto(59, y, territorios[i].Codigo, 7); }
+
+                    for (int a = 0; a < territorios[i].Asignaciones.Length; a++)
+                    {
+                        var (nombre, asignado, completado, tipo) = territorios[i].Asignaciones[a];
+                        Centrado(columnas[a], columnas[a] + 143, y - 13, nombre);
+                        // Las fechas y el tipo, algo más arriba o más abajo que el código.
+                        Texto(columnas[a] + 4, y + (a == 1 ? 3 : 0), asignado, 7); Texto(columnas[a] + 53, y + (a == 1 ? 3 : 0), completado, 7); Texto(columnas[a] + 106, y - 1, tipo, 7);
+                    }
+                }
+
+                if (conCodigos) { Texto(58, 738, "* Cuando comience una nueva página, anote en esta columna la última fecha en que los territorios se completaron"); Texto(58, 756, "S-13-1 1/22"); }
+            }
+
+            Hoja(true, ("INV01", "CANTAVIEJA", new[] { ("CAMPAÑA", "9/3/2026", "4/4/2026", "Mañana"), ("Ana de Prueba", "28/4/2026", "8/5/2926", "Finde"), ("Luis Ejemplo Sol", "14/11/2026", "", "") }),
+                       ("INV02", "CANTAVIEJA", new[] { ("Ana de Prueba", "13/12/2025", "17/4/2026", "Tarde") }));
+            Hoja(true, ("MOR01", "MORA DE RUBIELOS", Array.Empty<(string, string, string, string)>()));
+            Hoja(false, ("", "", new[] { ("Eva Inventada", "1/12/2026", "", "General") }), ("", "", Array.Empty<(string, string, string, string)>()));
+            Hoja(false);
+        }
+
+        string Todos(IEnumerable<TerritorioS13> lista) => string.Join(" / ", lista.Select(t => $"{t.Nombre}|{t.AsignadoA}|{t.FechaAsignado}|{t.FechaCompletado}"));
+        const string esperado = "INV01 Cantavieja|CAMPAÑA|09/03/2026|04/04/2026 / INV01 Cantavieja|Ana de Prueba|28/04/2026|08/05/2026 / INV01 Cantavieja|Luis Ejemplo Sol|14/11/2026| / INV01 Cantavieja|Eva Inventada|01/12/2026|"
+            + " / INV02 Cantavieja|Ana de Prueba|13/12/2025|17/04/2026 / MOR01 Mora de Rubielos|||";
+        Ver("S-13 con «Tipo»: cada territorio con todas sus asignaciones (también las de las páginas que siguen a lo ancho), sin el tipo pegado al nombre",
+            Todos(ConvertidorS13.ConvertirArchivo(ruta)), esperado);
+        Ver("S-13 con «Tipo»: igual por la carpeta", Todos(ConvertidorS13.ConvertirCarpeta(carpeta).Territorios), esperado);
+        try { Directory.Delete(carpeta, true); } catch (IOException) { }
+    }
+
+    // «Sin asignar» en un registro de territorio: se queda, aunque haya alguien con un nombre parecido.
+    private static void TerritorioSinAsignar()
+    {
+        Ver("Territorios: qué es una campaña (y quien se apellida así, no)",
+            string.Join(" ", new[] { "CAMPAÑA", "campaña de la Conmemoración", "Campaña 2", "Campaña, José", "Ana Campaña", "Campaña Ruiz, Ana", "", null }.Select(VinculoTerritorio.EsCampana)),
+            "True True True False False False False False");
+
+        Exec("INSERT INTO Congregaciones (Codigo, Nombre) VALUES ('T1', 'Territorios Inventados')");
+        long ana = Ficha("T1", "Prueba Sol, Ana");
+        Ficha("T1", "Campana Luna, Eva");
+        void Importar() => DatabaseHelper.GuardarTerritoriosImportados("T1", new List<TerritorioJSON>
+        {
+            new() { Nombre = "1 Centro", AsignadoA = "CAMPAÑA", FechaAsignado = "09/10/2026", FechaCompletado = "04/11/2026" },
+            new() { Nombre = "1 Centro", AsignadoA = "Ana Prueba Sol", FechaAsignado = "05/11/2026" },
+            new() { Nombre = "2 Centro", AsignadoA = "Ana Prueba Sol", FechaAsignado = "06/11/2026" }
+        });
+        string Vinculos() => Texto("SELECT group_concat(CASE COALESCE(NombreVinculado, '') WHEN '' THEN '(nada)' ELSE NombreVinculado END, ' | ') FROM (SELECT NombreVinculado FROM TerritoriosVisitaV3 WHERE CongregacionCodigo = 'T1' ORDER BY Id)");
+        Importar();
+        Ver("Territorios: al importar, una campaña queda sin asignar", Vinculos(), "-- Sin Asignar -- | (nada) | (nada)");
+
+        List<VisitasPage.FilaTablaTerritorio> Abrir()
+        {
+            VisitasPage.CodigoPendiente = "T1"; VisitasPage.NombrePendiente = "Territorios Inventados"; VisitasPage.MesPendiente = "2026-12";
+            var pagina = new VisitasPage();
+            const BindingFlags privado = BindingFlags.NonPublic | BindingFlags.Instance;
+            typeof(VisitasPage).GetField("_congreCodigo", privado)!.SetValue(pagina, "T1");
+            typeof(VisitasPage).GetField("_mesTerritorios", privado)!.SetValue(pagina, new DateTime(2026, 12, 1));
+            ((TabControl)pagina.FindName("TabsVisita")).SelectedItem = pagina.FindName("TabTerritorios");
+            typeof(VisitasPage).GetMethod("ActualizarUI_MesTerritorios", privado)!.Invoke(pagina, null);
+            return (List<VisitasPage.FilaTablaTerritorio>)typeof(VisitasPage).GetField("_territoriosGlobal", privado)!.GetValue(pagina)!;
+        }
+        string Personas(List<VisitasPage.FilaTablaTerritorio> filas) => string.Join(" | ", filas.SelectMany(f => f.RegistrosAnioServicio)
+            .Select(c => c.ListaPersonasS21.FirstOrDefault(p => p.NombreS21 == c.NombreS21)?.TextoMostrar ?? "(nada)"));
+
+        var filas = Abrir();
+        Ver("Territorios: la persona que más se parece se propone sola; la campaña, sin asignar", Personas(filas), "Sin asignar | Prueba Sol, Ana — 100% | Prueba Sol, Ana — 100%");
+        Ver("Territorios: al pasar el ratón por la información, el nombre del registro", filas[0].RegistrosAnioServicio[1].AyudaNombreS13, "En el registro S-13: Ana Prueba Sol");
+
+        DatabaseHelper.ActualizarVinculacionTerritorio(filas[0].RegistrosAnioServicio[1].RegistroId, VinculoTerritorio.SinAsignar);
+        Ver("Territorios: «Sin asignar» se queda al volver a abrir (solo en ese registro)", Personas(Abrir()), "Sin asignar | Sin asignar | Prueba Sol, Ana — 100%");
+        Importar();
+        Ver("Territorios: y al volver a importar el mismo S-13", Personas(Abrir()), "Sin asignar | Sin asignar | Prueba Sol, Ana — 100%");
+        Ver("Territorios: el de la RSC, el que sigue siendo suyo", DatabaseHelper.ObtenerTerritoriosPorPersona("T1").GetValueOrDefault((int)ana, "-"), "2 Centro");
     }
 
     // Programa de la visita: en pantalla, los nombres de Configuración; en la base, «SC», «Esposa» o «Ambos».

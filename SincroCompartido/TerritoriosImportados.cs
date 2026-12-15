@@ -18,8 +18,9 @@ namespace SCCosmos.Sincro;
 // El S-13 no trae el vínculo con la persona del S-21: se conserva el
 // de la misma asignación y, si es nueva, el de esa persona si no hay
 // duda (el mismo nombre puede corresponder a varias personas). Lo demás
-// queda en blanco. No se conserva por nombre de territorio: cada
-// asignación de un territorio puede ser de una persona distinta.
+// queda en blanco, salvo las campañas («CAMPAÑA» en vez de un nombre), que
+// no son de nadie: «Sin asignar». No se conserva por nombre de territorio:
+// cada asignación de un territorio puede ser de una persona distinta.
 // =============================================================
 
 public sealed class TerritorioImportado
@@ -262,7 +263,9 @@ public static class TerritoriosImportados
                    out HashSet<string>? deEsaPersona)
                && deEsaPersona.Count == 1
             ? deEsaPersona.First()
-            : "";
+            : VinculoTerritorio.EsCampana(asignado)
+                ? VinculoTerritorio.SinAsignar
+                : "";
     }
 
 

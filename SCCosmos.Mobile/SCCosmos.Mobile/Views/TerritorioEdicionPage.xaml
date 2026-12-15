@@ -50,7 +50,7 @@
                                FontSize="12" />
 
                         <Entry x:Name="TxtVinculado"
-                               Placeholder="Nombre a vincular (o vacío para quitar)"
+                               Placeholder="Nombre a vincular, o «Sin asignar»"
                                TextColor="{StaticResource TextoPrincipal}" />
 
                     </VerticalStackLayout>

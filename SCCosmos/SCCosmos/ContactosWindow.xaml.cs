@@ -22,8 +22,11 @@ namespace SCCosmos
             "Listas de contactos (*.xlsx;*.xls;*.docx;*.doc;*.pdf;*.csv)|*.xlsx;*.xls;*.docx;*.doc;*.pdf;*.csv;*.txt|Todos los archivos (*.*)|*.*";
 
         private readonly string _congreCodigo;
-        private readonly string _ruta;
+        private readonly List<string> _rutas;
+        private readonly string _subtitulo;
         private List<ConvertidorContactos.Analisis> _analisis = new();
+        // De qué archivo es cada tabla.
+        private readonly Dictionary<ConvertidorContactos.Analisis, string> _archivoDe = new();
         private List<ColumnaContacto> _columnas = new();
         private List<FilaContacto> _filas = new();
         private List<Persona> _personas = new();
@@ -32,34 +35,64 @@ namespace SCCosmos
         private bool _propagando;
 
         public ContactosWindow(string congreCodigo, string congreNombre, string ruta, bool trasPersonas)
+            : this(congreCodigo, congreNombre, new[] { ruta }, trasPersonas)
+        {
+        }
+
+        /// <summary>Una o varias listas: si una persona sale en varias, vale lo de la más reciente.</summary>
+        public ContactosWindow(string congreCodigo, string congreNombre, IReadOnlyList<string> rutas, bool trasPersonas)
         {
             InitializeComponent();
             _congreCodigo = congreCodigo;
-            _ruta = ruta;
+            _rutas = DeLaMasReciente(rutas);
             TxtTitulo.Text = trasPersonas ? "Paso 2 · Datos de contacto" : "Datos de contacto";
-            TxtSubtitulo.Text = $"{congreNombre} · {System.IO.Path.GetFileName(ruta)}";
+            _subtitulo = _rutas.Count == 1
+                ? $"{congreNombre} · {System.IO.Path.GetFileName(_rutas[0])}"
+                : $"{congreNombre} · {_rutas.Count} archivos: {string.Join(", ", _rutas.Select(System.IO.Path.GetFileName))}. Quien sale en varios, una sola vez: manda el más reciente y los demás completan lo que le falte.";
+            TxtSubtitulo.Text = _subtitulo;
             Loaded += (_, _) => Cargar();
         }
 
-        /// <summary>Lee la lista y la cruza con las personas de la congregación (al abrirse).</summary>
+        private static List<string> DeLaMasReciente(IEnumerable<string> rutas) =>
+            rutas.Distinct(StringComparer.OrdinalIgnoreCase).OrderByDescending(System.IO.File.GetLastWriteTimeUtc).ToList();
+
+        /// <summary>Lee las listas y las cruza con las personas de la congregación (al abrirse).</summary>
         public void Cargar()
         {
-            try
-            {
-                var recordado = ConvertidorContactos.ColumnasDe(
-                    DatabaseHelper.ObtenerConfiguracion(ConvertidorContactos.ClaveColumnas(_congreCodigo), ""));
+            var recordado = ConvertidorContactos.ColumnasDe(
+                DatabaseHelper.ObtenerConfiguracion(ConvertidorContactos.ClaveColumnas(_congreCodigo), ""));
+            var sinLeer = new List<string>();
 
-                _analisis = ConvertidorContactos.Leer(_ruta)
-                    .Where(t => t.Filas.Count > 0)
-                    .Select(t => ConvertidorContactos.Analizar(t, recordado))
-                    .ToList();
-            }
-            catch (Exception ex)
+            _analisis = new List<ConvertidorContactos.Analisis>();
+            _archivoDe.Clear();
+
+            foreach (string ruta in _rutas)
             {
-                MessageBox.Show(this, $"No se pudo leer la lista de contactos:\n{ex.Message}", "Datos de contacto", MessageBoxButton.OK, MessageBoxImage.Warning);
+                try
+                {
+                    foreach (ConvertidorContactos.Tabla tabla in ConvertidorContactos.Leer(ruta).Where(t => t.Filas.Count > 0))
+                    {
+                        ConvertidorContactos.Analisis analisis = ConvertidorContactos.Analizar(tabla, recordado);
+                        _analisis.Add(analisis);
+                        _archivoDe[analisis] = ruta;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    sinLeer.Add(_rutas.Count == 1 ? ex.Message : $"{System.IO.Path.GetFileName(ruta)}: {ex.Message}");
+                }
+            }
+
+            // Si ninguna se puede leer, no hay nada que revisar; si es alguna, se dice arriba.
+            if (sinLeer.Count == _rutas.Count)
+            {
+                MessageBox.Show(this, $"No se {(_rutas.Count == 1 ? "pudo leer la lista" : "pudieron leer las listas")} de contactos:\n{string.Join("\n", sinLeer)}",
+                    "Datos de contacto", MessageBoxButton.OK, MessageBoxImage.Warning);
                 Close();
                 return;
             }
+
+            TxtSubtitulo.Text = _subtitulo + (sinLeer.Count == 0 ? "" : $"\n⚠ No se ha podido leer {string.Join("; ", sinLeer)}");
 
             // Las personas que siguen en la congregación (sin bajas ni trasladadas).
             _personas = DatabaseHelper.ObtenerPersonasPorCongregacion(_congreCodigo)
@@ -105,7 +138,10 @@ namespace SCCosmos
                 if (columnas.Count > 0)
                 {
                     int filas = Math.Max(0, analisis.Tabla.Filas.Count - analisis.FilaTitulos - 1);
-                    tablas.Add(new TablaContacto($"{analisis.Tabla.Nombre} · {filas} {(filas == 1 ? "fila" : "filas")}", columnas));
+                    string nombre = _rutas.Count == 1
+                        ? analisis.Tabla.Nombre
+                        : ConvertidorContactos.NombreDeTabla(System.IO.Path.GetFileName(_archivoDe[analisis]), analisis.Tabla.Nombre);
+                    tablas.Add(new TablaContacto($"{nombre} · {filas} {(filas == 1 ? "fila" : "filas")}", columnas));
                     _columnas.AddRange(columnas);
                 }
             }
@@ -159,7 +195,11 @@ namespace SCCosmos
         // Las filas de la lista con la persona que más se parece a cada una.
         private void Recalcular()
         {
-            List<ConvertidorContactos.Contacto> contactos = ConvertidorContactos.SinRepetir(_analisis.SelectMany(ConvertidorContactos.Contactos));
+            List<ConvertidorContactos.Contacto> contactos = ConvertidorContactos.Reunir(
+                _analisis.GroupBy(a => _archivoDe[a])
+                    .Select(g => (System.IO.Path.GetFileName(g.Key), (IReadOnlyList<ConvertidorContactos.Contacto>)g.SelectMany(ConvertidorContactos.Contactos).ToList()))
+                    .ToList(),
+                _nombresPersonas);
             int[,] parecidos = ConvertidorContactos.Parecidos(contactos.Select(c => c.Nombre).ToList(), _nombresPersonas);
             var vinculos = ConvertidorContactos.Vincular(parecidos);
 
@@ -590,11 +630,11 @@ namespace SCCosmos
                 bool hayPersona = persona is not null;
 
                 Telefono = Dato(Contacto.Telefono, persona?.Telefono, hayPersona, _ventana.Guarda(Campo.Telefono), MismoTelefono,
-                    _guardarTelefono, v => { _guardarTelefono = v; AlElegirDato(v); });
+                    _guardarTelefono, v => { _guardarTelefono = v; AlElegirDato(v); }, EnOtraLista((Campo.Telefono, Contacto.Telefono, MismoTelefono)));
                 Email = Dato(Contacto.Email, persona?.Email, hayPersona, _ventana.Guarda(Campo.Email), MismoEmail,
-                    _guardarEmail, v => { _guardarEmail = v; AlElegirDato(v); });
+                    _guardarEmail, v => { _guardarEmail = v; AlElegirDato(v); }, EnOtraLista((Campo.Email, Contacto.Email, MismoEmail)));
                 Direccion = Dato(Contacto.Direccion, persona?.Direccion, hayPersona, _ventana.Guarda(Campo.Direccion), MismaDireccion,
-                    _guardarDireccion, v => { _guardarDireccion = v; AlElegirDato(v); });
+                    _guardarDireccion, v => { _guardarDireccion = v; AlElegirDato(v); }, EnOtraLista((Campo.Direccion, Contacto.Direccion, MismaDireccion)));
                 Emergencia = DatoEmergencia(persona);
                 HayCambios = Telefono.Cambia || Email.Cambia || Direccion.Cambia || Emergencia.Cambia;
 
@@ -632,8 +672,22 @@ namespace SCCosmos
                  Emergencia.CambiaContacto && Emergencia.Guardar ? Contacto.ContactoEmergencia : null,
                  Emergencia.CambiaTelefono && Emergencia.Guardar ? Contacto.TelefonoEmergencia : null);
 
+            // Lo que otra de las listas dice distinto, para verlo antes de guardar («» si nada).
+            private string EnOtraLista(params (Campo Campo, string Elegido, Func<string, string, bool> Mismo)[] datos)
+            {
+                string[] otros = datos
+                    .SelectMany(d => Contacto.Distintos.Where(o => o.Campo == d.Campo && !d.Mismo(d.Elegido, o.Texto)).Select(o => o.Texto))
+                    .Distinct()
+                    .ToArray();
+
+                return otros.Length == 0 ? "" : "⚠ en otra lista: " + string.Join(" / ", otros);
+            }
+
+            private static string ConNota(string nota, string otraLista) =>
+                string.Join(" · ", new[] { nota, otraLista }.Where(t => t.Length > 0));
+
             private static DatoContacto Dato(string nuevo, string antes, bool hayPersona, bool guarda, Func<string, string, bool> mismo,
-                bool guardar, Action<bool> alElegir)
+                bool guardar, Action<bool> alElegir, string otraLista)
             {
                 nuevo = (nuevo ?? "").Trim();
                 antes = (antes ?? "").Trim();
@@ -645,20 +699,20 @@ namespace SCCosmos
 
                 if (!hayPersona)
                 {
-                    return new DatoContacto(nuevo, "", false);
+                    return new DatoContacto(nuevo, otraLista, false);
                 }
 
                 if (mismo(antes, nuevo))
                 {
-                    return new DatoContacto(nuevo, "sin cambios", false);
+                    return new DatoContacto(nuevo, ConNota("sin cambios", otraLista), false);
                 }
 
                 if (!guarda)
                 {
-                    return new DatoContacto(nuevo, antes.Length == 0 ? "no se guarda" : "no se guarda · ahora: " + antes, false);
+                    return new DatoContacto(nuevo, ConNota(antes.Length == 0 ? "no se guarda" : "no se guarda · ahora: " + antes, otraLista), false);
                 }
 
-                return new DatoContacto(nuevo, antes.Length == 0 ? "nuevo (no tenía)" : "antes: " + antes, true, guardar: guardar, alElegir: alElegir);
+                return new DatoContacto(nuevo, ConNota(antes.Length == 0 ? "nuevo (no tenía)" : "antes: " + antes, otraLista), true, guardar: guardar, alElegir: alElegir);
             }
 
             private DatoContacto DatoEmergencia(Persona persona)
@@ -668,6 +722,7 @@ namespace SCCosmos
                 string telefono = Contacto.TelefonoEmergencia.Trim();
                 string nuevo = string.Join(" · ", new[] { contacto, telefono }.Where(t => t.Length > 0));
                 string antes = string.Join(" · ", new[] { contactoAntes, telefonoAntes }.Where(t => t.Length > 0));
+                string otraLista = EnOtraLista((Campo.ContactoEmergencia, contacto, MismoTexto), (Campo.TelefonoEmergencia, telefono, MismoTelefono));
 
                 if (nuevo.Length == 0)
                 {
@@ -676,7 +731,7 @@ namespace SCCosmos
 
                 if (persona is null)
                 {
-                    return new DatoContacto(nuevo, "", false);
+                    return new DatoContacto(nuevo, otraLista, false);
                 }
 
                 bool cambiaContacto = contacto.Length > 0 && !MismoTexto(contactoAntes, contacto);
@@ -684,15 +739,15 @@ namespace SCCosmos
 
                 if (!cambiaContacto && !cambiaTelefono)
                 {
-                    return new DatoContacto(nuevo, "sin cambios", false);
+                    return new DatoContacto(nuevo, ConNota("sin cambios", otraLista), false);
                 }
 
                 if (!_ventana.Guarda(Campo.ContactoEmergencia))
                 {
-                    return new DatoContacto(nuevo, antes.Length == 0 ? "no se guarda" : "no se guarda · ahora: " + antes, false);
+                    return new DatoContacto(nuevo, ConNota(antes.Length == 0 ? "no se guarda" : "no se guarda · ahora: " + antes, otraLista), false);
                 }
 
-                return new DatoContacto(nuevo, antes.Length == 0 ? "nuevo (no tenía)" : "antes: " + antes, true, cambiaContacto, cambiaTelefono,
+                return new DatoContacto(nuevo, ConNota(antes.Length == 0 ? "nuevo (no tenía)" : "antes: " + antes, otraLista), true, cambiaContacto, cambiaTelefono,
                     _guardarEmergencia, v => { _guardarEmergencia = v; AlElegirDato(v); });
             }
 

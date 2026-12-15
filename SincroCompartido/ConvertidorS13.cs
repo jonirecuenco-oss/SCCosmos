@@ -28,8 +28,9 @@ namespace SCCosmos.Sincro;
 // un territorio por página y los tableros de control en Excel.
 //
 // De cada territorio se queda la ÚLTIMA asignación, salvo en el Excel del
-// formulario oficial, que da todas (una fila por asignación). Al convertir una
-// carpeta (Fusionar) siempre queda una por territorio.
+// formulario oficial y en el PDF con la columna «Tipo», que dan todas (un registro
+// por asignación). Al convertir una carpeta con varios registros (Fusionar) queda
+// una por territorio; con uno solo, lo que dé ese.
 // ============================================================
 
 public sealed class TerritorioS13
@@ -111,8 +112,8 @@ public static partial class ConvertidorS13
             return anio <= 40 ? 2000 + anio : 1900 + anio;
         }
 
-        // Erratas habituales: 3025 en lugar de 2025.
-        return anio > 2100 ? anio - 1000 : anio;
+        // Erratas habituales: 3025 en lugar de 2025, 2926 en lugar de 2026.
+        return anio > 2100 ? 2000 + anio % 100 : anio;
     }
 
 
@@ -301,6 +302,7 @@ public static partial class ConvertidorS13
             StringComparer.OrdinalIgnoreCase);
 
         var orden = new List<string>();
+        var leidos = new List<List<TerritorioS13>>();
 
         foreach (string ruta in archivos)
         {
@@ -332,10 +334,19 @@ public static partial class ConvertidorS13
                 continue;
             }
 
-            foreach (var territorio in lista)
-            {
-                Fusionar(territorios, orden, territorio);
-            }
+            leidos.Add(lista);
+        }
+
+        // Un solo registro, con todas sus asignaciones: igual que al elegir el archivo.
+        if (leidos.Count == 1)
+        {
+            resultado.Territorios = ComponerNombres(leidos[0]);
+            return resultado;
+        }
+
+        foreach (var territorio in leidos.SelectMany(lista => lista))
+        {
+            Fusionar(territorios, orden, territorio);
         }
 
         // Los nombres se componen una vez, al final («1 Cedrillas»): si cada archivo ya los

@@ -88,7 +88,11 @@ public static partial class ConvertidorContactos
         string ContactoEmergencia,
         string TelefonoEmergencia,
         string Tabla,
-        int Fila);
+        int Fila)
+    {
+        /// <summary>Lo que otra lista (u otra hoja) dice distinto de la misma persona: no se guarda, pero se enseña.</summary>
+        public IReadOnlyList<(Campo Campo, string Texto)> Distintos { get; init; } = Array.Empty<(Campo, string)>();
+    }
 
 
     // ================================================================
@@ -1030,11 +1034,9 @@ public static partial class ConvertidorContactos
         var lista = new List<Contacto>();
         var porNombre = new Dictionary<string, int>();
 
-        static string Uno(string a, string b) => a.Length > 0 ? a : b;
-
         foreach (Contacto contacto in contactos)
         {
-            string clave = string.Join(" ", Palabras(contacto.Nombre).OrderBy(p => p, StringComparer.Ordinal));
+            string clave = ClaveDeNombre(contacto.Nombre);
 
             if (clave.Length == 0 || !porNombre.TryGetValue(clave, out int igual))
             {
@@ -1047,20 +1049,117 @@ public static partial class ConvertidorContactos
                 continue;
             }
 
-            Contacto antes = lista[igual];
-
-            lista[igual] = antes with
-            {
-                Telefono = Uno(antes.Telefono, contacto.Telefono),
-                Email = Uno(antes.Email, contacto.Email),
-                Direccion = Uno(antes.Direccion, contacto.Direccion),
-                ContactoEmergencia = Uno(antes.ContactoEmergencia, contacto.ContactoEmergencia),
-                TelefonoEmergencia = Uno(antes.TelefonoEmergencia, contacto.TelefonoEmergencia)
-            };
+            lista[igual] = Juntar(lista[igual], contacto);
         }
 
         return lista;
     }
+
+    private static string ClaveDeNombre(string nombre) =>
+        string.Join(" ", Palabras(nombre).OrderBy(p => p, StringComparer.Ordinal));
+
+    // Manda la primera; de la segunda, lo que a esa le falte. Lo que digan distinto se apunta.
+    private static Contacto Juntar(Contacto primera, Contacto segunda)
+    {
+        var distintos = new List<(Campo Campo, string Texto)>(primera.Distintos);
+
+        string Uno(Campo campo, string a, string b)
+        {
+            if (a.Length > 0 && b.Length > 0 && Normalizar(a) != Normalizar(b) && !distintos.Contains((campo, b)))
+            {
+                distintos.Add((campo, b));
+            }
+
+            return a.Length > 0 ? a : b;
+        }
+
+        return primera with
+        {
+            Telefono = Uno(Campo.Telefono, primera.Telefono, segunda.Telefono),
+            Email = Uno(Campo.Email, primera.Email, segunda.Email),
+            Direccion = Uno(Campo.Direccion, primera.Direccion, segunda.Direccion),
+            ContactoEmergencia = Uno(Campo.ContactoEmergencia, primera.ContactoEmergencia, segunda.ContactoEmergencia),
+            TelefonoEmergencia = Uno(Campo.TelefonoEmergencia, primera.TelefonoEmergencia, segunda.TelefonoEmergencia),
+            Distintos = distintos
+        };
+    }
+
+    /// <summary>
+    /// Varios archivos (una lista por grupo; los teléfonos en uno y los contactos de emergencia en
+    /// otro…), del que manda al que menos. Quien sale en varios queda una sola vez, aunque en cada
+    /// uno esté escrito de una forma («Ana Ruiz» y «Ruiz Gil, Ana»): si es seguro que es la misma
+    /// persona de la congregación. Con un solo archivo, como <see cref="SinRepetir"/>.
+    /// </summary>
+    public static List<Contacto> Reunir(
+        IReadOnlyList<(string Archivo, IReadOnlyList<Contacto> Contactos)> archivos,
+        IReadOnlyList<IReadOnlyList<string>> personas)
+    {
+        if (archivos.Count <= 1)
+        {
+            return SinRepetir(archivos.SelectMany(a => a.Contactos));
+        }
+
+        var lista = new List<(Contacto Contacto, int Porcentaje)>();
+        var porPersona = new Dictionary<int, int>();
+        var porNombre = new Dictionary<string, int>();
+
+        foreach ((string archivo, IReadOnlyList<Contacto> suyos) in archivos)
+        {
+            List<Contacto> contactos = SinRepetir(suyos);
+            var vinculos = Vincular(Parecidos(contactos.Select(c => c.Nombre).ToList(), personas));
+            // Las de este archivo se juntan con las de los anteriores, no entre ellas.
+            var nuevas = new List<(int Persona, string Nombre, int Puesto)>();
+
+            for (int i = 0; i < contactos.Count; i++)
+            {
+                Contacto contacto = contactos[i] with { Tabla = NombreDeTabla(archivo, contactos[i].Tabla) };
+                (int persona, int porcentaje, bool dudoso) = vinculos[i];
+
+                if (porcentaje < MinimoSeguro || dudoso)
+                {
+                    persona = -1;
+                }
+
+                string nombre = ClaveDeNombre(contacto.Nombre);
+
+                if ((persona >= 0 && porPersona.TryGetValue(persona, out int igual))
+                    || (nombre.Length > 0 && porNombre.TryGetValue(nombre, out igual)))
+                {
+                    (Contacto antes, int suyo) = lista[igual];
+                    Contacto junta = Juntar(antes, contacto);
+
+                    // El nombre, el que más se parece al de la persona.
+                    lista[igual] = (porcentaje > suyo ? junta with { Nombre = contacto.Nombre } : junta, Math.Max(porcentaje, suyo));
+                    nuevas.Add((persona, nombre, igual));
+                    continue;
+                }
+
+                nuevas.Add((persona, nombre, lista.Count));
+                lista.Add((contacto, porcentaje));
+            }
+
+            foreach ((int persona, string nombre, int puesto) in nuevas)
+            {
+                if (persona >= 0)
+                {
+                    porPersona.TryAdd(persona, puesto);
+                }
+
+                if (nombre.Length > 0)
+                {
+                    porNombre.TryAdd(nombre, puesto);
+                }
+            }
+        }
+
+        return lista.Select(l => l.Contacto).ToList();
+    }
+
+    /// <summary>De varios archivos, la tabla con el suyo delante (si no lo lleva ya).</summary>
+    public static string NombreDeTabla(string archivo, string tabla) =>
+        tabla.Length == 0 || tabla.Contains(Path.GetFileNameWithoutExtension(archivo), StringComparison.OrdinalIgnoreCase)
+            ? archivo
+            : $"{archivo} · {tabla}";
 
 
     // ================================================================

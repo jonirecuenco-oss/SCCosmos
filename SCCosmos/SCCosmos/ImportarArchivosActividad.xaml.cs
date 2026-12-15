@@ -14,7 +14,7 @@ namespace SCCosmos
         private string _rutaS21;
         private string _rutaTerritorios;
         private string _rutaJsonConvertido;
-        private string _rutaContactos;
+        private List<string> _rutasContactos = new();
         private List<string> _rutasS88 = new();
         private List<string> _rutasCuentas = new();
         private readonly string _mesReferencia;
@@ -163,7 +163,8 @@ namespace SCCosmos
             return ventana.ShowDialog() == true;
         }
 
-        // La lista de contactos que subieron los ancianos para esta visita, si la hay.
+        // Las listas de contactos que subieron los ancianos para esta visita, si las hay: todas las que
+        // se puedan leer (en la revisión, quien sale en varias queda una vez y manda la más reciente).
         private void BuscarContactosSubidos()
         {
             try
@@ -180,11 +181,12 @@ namespace SCCosmos
                 var archivos = new System.IO.DirectoryInfo(carpeta).GetFiles()
                     .OrderByDescending(f => f.LastWriteTimeUtc)
                     .ToList();
-                var legible = archivos.FirstOrDefault(f => SCCosmos.Sincro.ConvertidorContactos.Extensiones.Contains(f.Extension.ToLowerInvariant()));
+                bool Legible(System.IO.FileInfo f) => SCCosmos.Sincro.ConvertidorContactos.Extensiones.Contains(f.Extension.ToLowerInvariant());
 
-                if (legible is not null)
+                if (archivos.Any(Legible))
                 {
-                    ElegirContactos(legible.FullName, "la subieron los ancianos");
+                    ElegirContactos(archivos.Where(Legible).Select(f => f.FullName).ToList(), true,
+                        archivos.Where(f => !Legible(f)).Select(f => f.Name).ToList());
                 }
                 else if (archivos.Count > 0)
                 {
@@ -193,7 +195,7 @@ namespace SCCosmos
             }
             catch (Exception)
             {
-                // Sin la carpeta de los ancianos se elige a mano.
+                // Sin la carpeta de los ancianos se eligen a mano.
             }
         }
 
@@ -202,47 +204,68 @@ namespace SCCosmos
             OpenFileDialog ofd = new OpenFileDialog
             {
                 Filter = ContactosWindow.FiltroArchivos,
-                Title = "Seleccionar la lista de contactos"
+                Title = "Seleccionar la lista de contactos (una o varias)",
+                Multiselect = true
             };
 
             if (ofd.ShowDialog() == true)
             {
-                ElegirContactos(ofd.FileName, null);
+                ElegirContactos(ofd.FileNames, false);
             }
         }
 
-        // Se lee ya, para decir cuántas personas trae (o por qué no se puede leer).
-        private void ElegirContactos(string ruta, string origen)
+        // Se leen ya, para decir cuántas personas traen (o por qué no se pueden leer): se quedan las
+        // que se pueden leer. ilegibles: los que ya se sabe que no (fotos…), para decirlo.
+        private void ElegirContactos(IReadOnlyList<string> rutas, bool deLosAncianos, IReadOnlyList<string> ilegibles = null)
         {
-            try
+            var validas = new List<string>();
+            var contactos = new List<SCCosmos.Sincro.ConvertidorContactos.Contacto>();
+            var sinLeer = new List<string>(ilegibles ?? Array.Empty<string>());
+            string motivo = "";
+
+            foreach (string ruta in rutas)
             {
-                var lista = SCCosmos.Sincro.ConvertidorContactos.SinRepetir(
-                    SCCosmos.Sincro.ConvertidorContactos.Leer(ruta)
+                try
+                {
+                    contactos.AddRange(SCCosmos.Sincro.ConvertidorContactos.Leer(ruta)
                         .Select(t => SCCosmos.Sincro.ConvertidorContactos.Analizar(t))
                         .SelectMany(SCCosmos.Sincro.ConvertidorContactos.Contactos));
-
-                _rutaContactos = ruta;
-                TxtContactos.Text = System.IO.Path.GetFileName(ruta)
-                    + (origen is null ? "" : $" ({origen})")
-                    + (lista.Count == 0
-                        ? " · no se ve ninguna persona con datos: en el paso siguiente elige qué es cada columna."
-                        : $" · {lista.Count} {(lista.Count == 1 ? "persona" : "personas")} con datos");
-                TxtContactos.Foreground = System.Windows.Media.Brushes.LightGreen;
-                TxtContactos.FontStyle = FontStyles.Normal;
+                    validas.Add(ruta);
+                }
+                catch (Exception ex)
+                {
+                    sinLeer.Add(System.IO.Path.GetFileName(ruta));
+                    motivo = ex.Message;
+                }
             }
-            catch (Exception ex)
+
+            _rutasContactos = validas;
+
+            if (validas.Count == 0)
             {
-                _rutaContactos = null;
-                TxtContactos.Text = $"{System.IO.Path.GetFileName(ruta)}: {ex.Message}";
+                TxtContactos.Text = sinLeer.Count == 1
+                    ? $"{sinLeer[0]}: {motivo}"
+                    : $"Ninguna se puede leer ({string.Join(", ", sinLeer)}): {motivo}";
                 TxtContactos.Foreground = (System.Windows.Media.Brush)FindResource("TextFillColorTertiaryBrush");
                 TxtContactos.FontStyle = FontStyles.Italic;
+                return;
             }
-        }
 
+            int personas = SCCosmos.Sincro.ConvertidorContactos.SinRepetir(contactos).Count;
+
+            TxtContactos.Text = (validas.Count == 1 ? System.IO.Path.GetFileName(validas[0]) : $"{validas.Count} archivos: {string.Join(", ", validas.Select(System.IO.Path.GetFileName))}")
+                + (deLosAncianos ? (validas.Count == 1 ? " (la subieron los ancianos)" : " (las subieron los ancianos)") : "")
+                + (personas == 0
+                    ? " · no se ve ninguna persona con datos: en el paso siguiente elige qué es cada columna."
+                    : $" · {personas} {(personas == 1 ? "persona" : "personas")} con datos")
+                + (sinLeer.Count > 0 ? $" · no se puede leer: {string.Join(", ", sinLeer)}" : "");
+            TxtContactos.Foreground = System.Windows.Media.Brushes.LightGreen;
+            TxtContactos.FontStyle = FontStyles.Normal;
+        }
         // Paso 2: los datos de contacto, con las personas ya al día.
         private bool AbrirContactos(bool trasPersonas)
         {
-            var ventana = new ContactosWindow(_congreCodigo, _congreNombre, _rutaContactos, trasPersonas)
+            var ventana = new ContactosWindow(_congreCodigo, _congreNombre, _rutasContactos, trasPersonas)
             {
                 Owner = Window.GetWindow(this)
             };
@@ -565,14 +588,17 @@ namespace SCCosmos
             _rutaJsonTerritorios = rutaJson;
             _rutaTerritorios = rutaJson;
 
+            int territorios = resultado.Territorios.Select(t => t.Nombre).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+
             TxtTerritorios.Text = System.IO.Path.GetFileName(rutaJson)
-                + " (" + resultado.Territorios.Count
+                + " (" + territorios
                 + " territorios, generado)";
             TxtTerritorios.Foreground = System.Windows.Media.Brushes.LightBlue;
             TxtTerritorios.FontStyle = FontStyles.Normal;
 
-            string detalle = resultado.Territorios.Count + " territorios de "
-                + resultado.Archivos.Count + " archivo(s).";
+            string detalle = territorios + " territorios de "
+                + resultado.Archivos.Count + " archivo(s)"
+                + (resultado.Territorios.Count > territorios ? $", con {resultado.Territorios.Count} registros." : ".");
 
             if (resultado.Omitidos.Count > 0)
             {
@@ -607,9 +633,9 @@ namespace SCCosmos
             {
                 // Solo los datos de contacto, la S-88 o las cuentas: no es una importación de
                 // actividad (la semana no se marca como importada).
-                if (!string.IsNullOrEmpty(_rutaContactos) || _rutasS88.Count > 0 || _rutasCuentas.Count > 0)
+                if (_rutasContactos.Count > 0 || _rutasS88.Count > 0 || _rutasCuentas.Count > 0)
                 {
-                    bool guardado = !string.IsNullOrEmpty(_rutaContactos) && AbrirContactos(false);
+                    bool guardado = _rutasContactos.Count > 0 && AbrirContactos(false);
 
                     if (_rutasS88.Count > 0)
                     {
@@ -661,7 +687,7 @@ namespace SCCosmos
                         // Tras las personas (paso 1), cada uno de los demás con su número.
                         int paso = 1;
 
-                        if (!string.IsNullOrEmpty(_rutaContactos))
+                        if (_rutasContactos.Count > 0)
                         {
                             paso++;
                             AbrirContactos(true);

@@ -145,7 +145,7 @@
                                 <!-- ACCIONES DE MINISTERIO -->
                                 <ui:Button Icon="{ui:SymbolIcon PersonAdd24}" ToolTip="Añadir publicador" Appearance="Secondary" Width="46" Height="38" Padding="0" Cursor="Hand" Click="BtnNuevaPersona_Click" VerticalAlignment="Top" Margin="4,0,0,6"/>
                                 <ui:Button x:Name="BtnGenerarS21" Icon="{ui:SymbolIcon ArrowDownload24}" ToolTip="Generar todas las tarjetas S-21" Appearance="Secondary" Width="46" Height="38" Padding="0" Cursor="Hand" Click="BtnGenerarTarjetasS21_Click" VerticalAlignment="Top" Margin="4,0,0,6"/>
-                                <ui:Button x:Name="BtnDatosContacto" Icon="{ui:SymbolIcon PersonCall24}" ToolTip="Datos de contacto: subir la lista de la congregación (teléfonos, emails, direcciones y contactos de emergencia)" Appearance="Secondary" Width="46" Height="38" Padding="0" Cursor="Hand" Click="BtnDatosContacto_Click" VerticalAlignment="Top" Margin="4,0,0,6"/>
+                                <ui:Button x:Name="BtnDatosContacto" Icon="{ui:SymbolIcon PersonCall24}" ToolTip="Datos de contacto: subir la lista de la congregación, en uno o varios archivos (teléfonos, emails, direcciones y contactos de emergencia)" Appearance="Secondary" Width="46" Height="38" Padding="0" Cursor="Hand" Click="BtnDatosContacto_Click" VerticalAlignment="Top" Margin="4,0,0,6"/>
 
                                 <ui:TextBox x:Name="TxtBuscarMinisterio" PlaceholderText="Buscar..." Icon="{ui:SymbolIcon Search24}" Width="320" Height="38" Margin="12,0,0,6"
                                             VerticalAlignment="Top" VerticalContentAlignment="Center" TextChanged="TxtBuscarMinisterio_TextChanged"
@@ -1140,10 +1140,11 @@
                             Una fila por territorio y, dentro de ella,
                             TODOS los registros que intersectan el año de
                             servicio seleccionado. Ya no existe el límite
-                            visual V1..V4.
+                            visual V1..V4. Su alto, todo lo que queda de la
+                            pantalla (AjustarAltoTablaTerritorios).
                         -->
                         <DataGrid x:Name="TablaTerritorios"
-                                  PreviewMouseWheel="UIElement_PreviewMouseWheel"
+                                  PreviewMouseWheel="TablaTerritorios_PreviewMouseWheel"
                                   FontWeight="Normal"
                                   HorizontalAlignment="Stretch"
                                   AutoGenerateColumns="False"
@@ -1151,7 +1152,8 @@
                                   HeadersVisibility="Column"
                                   SelectionMode="Single"
                                   IsReadOnly="False"
-                                  MaxHeight="650"
+                                  VirtualizingPanel.ScrollUnit="Pixel"
+                                  ScrollViewer.VerticalScrollBarVisibility="Auto"
                                   ScrollViewer.HorizontalScrollBarVisibility="Auto"
                                   GridLinesVisibility="Horizontal"
                                   HorizontalGridLinesBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
@@ -1233,8 +1235,8 @@
                                                                 </Grid.ColumnDefinitions>
 
                                                                 <!--
-                                                                    Botón de información. Al pulsarlo se abre un Popup real
-                                                                    con el nombre original procedente del registro S-13.
+                                                                    Botón de información. Al pasar el ratón por encima se ve el
+                                                                    nombre original del registro S-13; al pulsarlo, se queda abierto.
                                                                 -->
                                                                 <Grid Grid.Column="0"
                                                                       VerticalAlignment="Center"
@@ -1255,7 +1257,11 @@
                                                                                   Foreground="#8AB4F8"
                                                                                   FontSize="11"
                                                                                   Cursor="Hand"
-                                                                                  ToolTip="Ver nombre original del registro"
+                                                                                  ToolTip="{Binding AyudaNombreS13}"
+                                                                                  ToolTipService.InitialShowDelay="0"
+                                                                                  ToolTipService.BetweenShowDelay="0"
+                                                                                  ToolTipService.ShowDuration="60000"
+                                                                                  ToolTipService.Placement="Bottom"
                                                                                   Content="ⓘ"/>
 
                                                                     <Button Grid.Row="1"

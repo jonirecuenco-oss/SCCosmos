@@ -276,6 +276,7 @@ public static partial class ConvertidorS13
         using var documento = new PdfDocument(lector);
 
         List<float> centros = null;
+        var paginas = new List<(int Numero, float Ancho, List<PalabraPdf> Palabras)>();
 
         for (int i = 1; i <= documento.GetNumberOfPages(); i++)
         {
@@ -311,11 +312,20 @@ public static partial class ConvertidorS13
             // un territorio: se descarta antes de analizar la página.
             palabras = QuitarPieDePagina(palabras);
 
-            if (palabras.Count == 0)
+            if (palabras.Count > 0)
             {
-                continue;
+                paginas.Add((i, pagina.GetPageSize().GetWidth(), palabras));
             }
+        }
 
+        // El de la columna «Tipo», con dos renglones por territorio: todas sus asignaciones.
+        if (LeerRegistroConTipo(paginas, documento.GetNumberOfPages()) is { } registroConTipo)
+        {
+            return registroConTipo;
+        }
+
+        foreach (var (_, ancho, palabras) in paginas)
+        {
             // Una página puede traer varios formularios, uno debajo de otro
             // (un PDF hecho juntando hojas): cada uno, desde su título.
             foreach (var formulario in Formularios(palabras))
@@ -337,7 +347,7 @@ public static partial class ConvertidorS13
                 {
                     dePagina = LeerPagina(
                         formulario,
-                        pagina.GetPageSize().GetWidth(),
+                        ancho,
                         ref centros);
 
                     if (dePagina.Count == 0)
