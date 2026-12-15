@@ -41,7 +41,7 @@
             <CollectionView x:Name="Lista"
                             SelectionMode="None">
                 <CollectionView.EmptyView>
-                    <Label Text="No hay secciones o no se encuentra la carpeta sincronizada. Configura la carpeta y la subcarpeta en Configuración."
+                    <Label Text="No hay secciones."
                            TextColor="{StaticResource TextoSecundario}"
                            Padding="20,50"
                            HorizontalTextAlignment="Center" />

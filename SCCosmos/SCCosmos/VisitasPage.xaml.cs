@@ -6467,36 +6467,24 @@ namespace SCCosmos
                         rutaCopia);
 
                     ArchivoDocumento documentoCreado =
-                        DatabaseHelper
-                            .ObtenerDocumentos("S-303")
-                            .Where(d =>
-                                string.Equals(
-                                    d.NombreArchivo,
-                                    nombreCopia,
-                                    StringComparison.OrdinalIgnoreCase))
-                            .OrderByDescending(d => d.Id)
-                            .FirstOrDefault();
+                        DatabaseHelper.ObtenerS303(
+                            _congreCodigo,
+                            mesRef);
 
                     if (documentoCreado != null)
                     {
-                        string rutaEditable =
-                            DatabaseHelper.ExtraerDocumentoDesdeBD(
-                                documentoCreado.Id,
-                                documentoCreado.NombreArchivo)
-                            ?? rutaCopia;
-
-                        AbrirS303YGuardarAlVolver(
-                            documentoCreado,
-                            rutaEditable);
+                        DocumentosAbiertos.Abrir(
+                            documentoCreado.Id,
+                            documentoCreado.NombreArchivo);
                     }
 
                     ActualizarUI_MesS303();
                 }
                 else
                 {
-                    AbrirS303YGuardarAlVolver(
-                        docUI.DocumentoOriginal,
-                        rutaOrigen);
+                    DocumentosAbiertos.Abrir(
+                        docUI.DocumentoOriginal.Id,
+                        docUI.DocumentoOriginal.NombreArchivo);
                 }
             }
             catch (Exception ex)
@@ -6507,65 +6495,6 @@ namespace SCCosmos
                     "S-303",
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
-            }
-        }
-
-        private void AbrirS303YGuardarAlVolver(
-            ArchivoDocumento documento,
-            string rutaArchivo)
-        {
-            if (documento == null
-                || documento.Id <= 0
-                || string.IsNullOrWhiteSpace(rutaArchivo)
-                || !File.Exists(rutaArchivo))
-            {
-                return;
-            }
-
-            Window ventana =
-                Window.GetWindow(this);
-
-            EventHandler guardarAlVolver = null;
-
-            if (ventana != null)
-            {
-                guardarAlVolver =
-                    (s, args) =>
-                    {
-                        ventana.Activated -= guardarAlVolver;
-
-                        Dispatcher.BeginInvoke(
-                            new Action(() =>
-                            {
-                                GuardarS303EnBaseDeDatos(
-                                    documento,
-                                    rutaArchivo,
-                                    mostrarConfirmacion: false);
-                            }),
-                            DispatcherPriority.Background);
-                    };
-
-                ventana.Activated += guardarAlVolver;
-            }
-
-            try
-            {
-                System.Diagnostics.Process.Start(
-                    new System.Diagnostics.ProcessStartInfo(
-                        rutaArchivo)
-                    {
-                        UseShellExecute = true
-                    });
-            }
-            catch
-            {
-                if (ventana != null
-                    && guardarAlVolver != null)
-                {
-                    ventana.Activated -= guardarAlVolver;
-                }
-
-                throw;
             }
         }
 
@@ -6658,13 +6587,8 @@ namespace SCCosmos
 
                         // 2. Buscamos TODOS los registros en la base de datos asociados a este S-303 y los aniquilamos
                         string mesRef = _mesS303.ToString("yyyy-MM");
-                        string identificadorVisita = $"S-303_{_congreCodigo}_{mesRef}";
 
-                        var todosLosRegistros = DatabaseHelper.ObtenerDocumentos("S-303")
-                            .Where(d => d.NombreArchivo.Contains(identificadorVisita))
-                            .ToList();
-
-                        foreach (var doc in todosLosRegistros)
+                        while (DatabaseHelper.ObtenerS303(_congreCodigo, mesRef) is { } doc)
                         {
                             DatabaseHelper.EliminarDocumento(doc.Id);
                         }
@@ -6682,10 +6606,9 @@ namespace SCCosmos
             // 1. Cargar S-303 inteligente (Busca copia o pide plantilla)
             var listaUI = new List<DocumentoS303UI>();
             string mesRef = _mesS303.ToString("yyyy-MM");
-            string identificadorVisita = $"S-303_{_congreCodigo}_{mesRef}";
 
-            var docEspecifico = DatabaseHelper.ObtenerDocumentos("S-303")
-                .FirstOrDefault(d => d.NombreArchivo.Contains(identificadorVisita));
+            // El mismo del Archivo del circuito › S-303 y S-2 › {congregación} › {esta visita}.
+            var docEspecifico = DatabaseHelper.ObtenerS303(_congreCodigo, mesRef);
 
             if (docEspecifico != null)
             {
@@ -6969,10 +6892,10 @@ namespace SCCosmos
         private async void BtnEnviarS2_Click(object sender, RoutedEventArgs e)
         {
             string mesRef = _mesS303.ToString("yyyy-MM");
-            string identificadorVisita = $"S-303_{_congreCodigo}_{mesRef}";
 
-            // Verificamos que el S-303 se haya generado
-            var docEspecifico = DatabaseHelper.ObtenerDocumentos("S-303").FirstOrDefault(d => d.NombreArchivo.Contains(identificadorVisita));
+            // Verificamos que el S-303 se haya generado (con lo último que se haya escrito en él)
+            DocumentosAbiertos.GuardarCambios(ya: true);
+            var docEspecifico = DatabaseHelper.ObtenerS303(_congreCodigo, mesRef);
 
             if (docEspecifico == null || !File.Exists(docEspecifico.RutaLocal))
             {

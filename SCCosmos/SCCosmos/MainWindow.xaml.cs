@@ -55,6 +55,9 @@ namespace SCCosmos
                 return;
             }
 
+            // Lo último escrito en un S-303 o una carta abiertos, antes de enviar los cambios.
+            DocumentosAbiertos.GuardarCambios(ya: true);
+
             var servicio =
                 SincronizacionRed.Servicio;
 

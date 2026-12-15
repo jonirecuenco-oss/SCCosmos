@@ -945,9 +945,6 @@ public partial class ConfiguracionPage : ContentPage
             TxtNumCircuito.Text =
                 _campos.Leer("NumeroCircuito");
 
-            TxtRutaArchivoCircuito.Text =
-                _campos.Leer("RutaArchivoCircuito");
-
             _autoguardando =
                 false;
         }
@@ -985,7 +982,6 @@ public partial class ConfiguracionPage : ContentPage
                 SCCosmos.Sincro.RequisitoHoras.ClaveNacimientoEsposa,
                 SCCosmos.Sincro.RequisitoHoras.EscribirNacimiento(FechaNacimientoEsposa.Date));
             _campos.Guardar("NumeroCircuito", TxtNumCircuito.Text);
-            _campos.Guardar("RutaArchivoCircuito", TxtRutaArchivoCircuito.Text);
 
             LblResultadoGlobal.TextColor =
                 Colors.LightGreen;
@@ -1312,8 +1308,7 @@ public partial class ConfiguracionPage : ContentPage
                      TxtApellidoSC,
                      TxtNombreEsposaSC,
                      TxtApellidoEsposaSC,
-                     TxtNumCircuito,
-                     TxtRutaArchivoCircuito
+                     TxtNumCircuito
                  })
         {
             campo.Unfocused +=

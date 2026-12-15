@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
-using System.Text.Json;
 
 using Microsoft.Maui.ApplicationModel;
 using Microsoft.Maui.Storage;
@@ -8,45 +7,23 @@ using Microsoft.Maui.Storage;
 using SCCosmos.Mobile.Data;
 using SCCosmos.Mobile.Models;
 using SCCosmos.Mobile.Services;
+using SCCosmos.Sincro;
 
 namespace SCCosmos.Mobile.Views;
 
 /// <summary>
 /// Archivo del circuito en Android. Muestra, igual que Windows, el árbol de
-/// carpetas y archivos de cada sección (mismos JSON: Archivo_SeccionesVFS,
-/// Archivo_CarpetasVFS y Archivo_FicherosVFS, y la carpeta ArchivosGuardados).
-/// Las carpetas de primer nivel se guardan con ParentId/CarpetaId nulos, tal
-/// y como las escribe Windows, para que ambos programas vean lo mismo.
+/// carpetas y archivos de cada sección. Todo está en la base (ArchivoCircuitoDatos).
 /// </summary>
 public partial class ArchivoCircuitoPage : ContentPage
 {
-    private const string JsonSecciones =
-        "Archivo_SeccionesVFS.json";
-
-    private const string JsonCarpetas =
-        "Archivo_CarpetasVFS.json";
-
-    private const string JsonArchivos =
-        "Archivo_FicherosVFS.json";
-
-    private const string JsonPotencial =
-        "Archivo_HermanosPotencial.json";
-
-    private const string JsonProblemas =
-        "Archivo_ProblemasPendientes.json";
-
-    private const string CarpetaFisica =
-        "ArchivosGuardados";
-
-    private string _raiz = "";
-
-    private List<SeccionVfsMobile> _secciones =
+    private List<SeccionVfs> _secciones =
         new();
 
-    private List<CarpetaVfsMobile> _carpetas =
+    private List<CarpetaVfs> _carpetas =
         new();
 
-    private List<ArchivoVfsMobile> _archivos =
+    private List<ArchivoVfs> _archivos =
         new();
 
     /// <summary>Carpetas expandidas (por Id) para no cerrar el árbol al recargar.</summary>
@@ -86,61 +63,17 @@ public partial class ArchivoCircuitoPage : ContentPage
 
         try
         {
-            if (!SyncFolderService.EstaConfigurada)
+            try
             {
-                LblCarpeta.Text =
-                    "No hay carpeta sincronizada configurada.";
-
-                Lista.ItemsSource =
-                    new List<SeccionVfsUi>();
-
-                return;
+                await DatabaseHelper.PasarArchivoAntiguoAsync();
+            }
+            catch (Exception ex)
+            {
+                // Lo de antes se vuelve a intentar al entrar otra vez; lo de la base se ve igual.
+                System.Diagnostics.Debug.WriteLine(ex);
             }
 
-            _raiz =
-                DatabaseHelper
-                    .ObtenerConfiguracion(
-                        "RutaArchivoCircuito",
-                        "")
-                    .Trim();
-
-            // Los tres archivos se leen a la vez: antes se esperaba uno
-            // tras otro y la lectura de la carpeta era lo más lento.
-            Task<List<SeccionVfsMobile>> tareaSecciones =
-                LeerJsonAsync<SeccionVfsMobile>(
-                    JsonSecciones);
-
-            Task<List<CarpetaVfsMobile>> tareaCarpetas =
-                LeerJsonAsync<CarpetaVfsMobile>(
-                    JsonCarpetas);
-
-            Task<List<ArchivoVfsMobile>> tareaArchivos =
-                LeerJsonAsync<ArchivoVfsMobile>(
-                    JsonArchivos);
-
-            await Task.WhenAll(
-                tareaSecciones,
-                tareaCarpetas,
-                tareaArchivos);
-
-            _secciones =
-                tareaSecciones.Result;
-
-            _carpetas =
-                tareaCarpetas.Result;
-
-            _archivos =
-                tareaArchivos.Result;
-
-            // Igual que WPF: si no hay secciones, crear las de por defecto.
-            if (_secciones.Count == 0)
-            {
-                InicializarSeccionesPorDefecto();
-
-                await GuardarSeccionesJsonAsync();
-                await GuardarCarpetasJsonAsync();
-                await GuardarArchivosJsonAsync();
-            }
+            await Task.Run(Releer);
 
             ConstruirLista();
         }
@@ -158,133 +91,56 @@ public partial class ArchivoCircuitoPage : ContentPage
         }
     }
 
-    private async Task<List<T>> LeerJsonAsync<T>(
-        string nombre)
+    private void Releer()
     {
-        string texto =
-            await SyncFolderService
-                .LeerTextoAsync(
-                    _raiz,
-                    nombre);
+        ContenidoArchivo contenido =
+            DatabaseHelper.EnArchivo(
+                ArchivoCircuitoDatos.Leer);
 
-        if (string.IsNullOrWhiteSpace(texto))
-        {
-            return new List<T>();
-        }
+        _secciones =
+            contenido.Secciones;
 
-        try
-        {
-            return JsonSerializer
-                       .Deserialize<List<T>>(texto)
-                   ?? new List<T>();
-        }
-        catch
-        {
-            return new List<T>();
-        }
+        _carpetas =
+            contenido.Carpetas;
+
+        _archivos =
+            contenido.Archivos;
     }
 
-    private void InicializarSeccionesPorDefecto()
+    /// <summary>Un cambio en el Archivo y la lista al día. Si no se puede, dice por qué.</summary>
+    private async Task<bool> HacerAsync(
+        Action<Microsoft.Data.Sqlite.SqliteConnection> cambio,
+        SeccionVfsUi? seccion = null)
     {
-        string[] nombres =
-        {
-            "1 - 2 - S-303 y S-2",
-            "3 - Archivos judiciales",
-            "4 - 5 - Oradores asambleas",
-            "6 - Asuntos complejos",
-            "7 - Instructores ESP",
-            "8 - Organización asambleas",
-            "9 - SC que comparten salón",
-            "10 - SCS",
-            "11 - Correspondencia EER (SKE)",
-            "12 - Hermanos con potencial",
-            "13 - Histórico congregaciones visitadas",
-            "14 - Problemas pendientes",
-            "15 - CEH",
-            "16 - Último informe S-318",
-            "17 - Formularios CO-14"
-        };
-
-        string[] visitas =
-        {
-            "Entre visitas",
-            "Visita 1",
-            "Visita 2",
-            "Visita 3",
-            "Visita 4",
-            "Visita 5",
-            "Visita 6"
-        };
-
-        List<string> congregaciones =
-            new();
-
         try
         {
-            congregaciones =
-                DatabaseHelper
-                    .ObtenerCongregacionesCompletasMobile()
-                    .Select(c => c.Nombre)
-                    .Where(n => !string.IsNullOrWhiteSpace(n))
-                    .ToList();
-        }
-        catch
-        {
-        }
-
-        foreach (string nombre in nombres)
-        {
-            System.Text.RegularExpressions.Match match =
-                System.Text.RegularExpressions.Regex.Match(
-                    nombre,
-                    @"^\d+");
-
-            int idEspecial =
-                match.Success
-                    ? int.Parse(match.Value)
-                    : 0;
-
-            string nombreLimpio =
-                System.Text.RegularExpressions.Regex
-                    .Replace(nombre, @"^[\d\s\-]+", "")
-                    .ToUpper();
-
-            var seccion =
-                new SeccionVfsMobile
-                {
-                    NombreLimpio = nombreLimpio,
-                    IdEspecial = idEspecial
-                };
-
-            _secciones.Add(seccion);
-
-            if (idEspecial == 1)
+            await Task.Run(() =>
             {
-                foreach (string cong in congregaciones)
-                {
-                    var carpetaCongregacion =
-                        new CarpetaVfsMobile
-                        {
-                            SeccionId = seccion.Id,
-                            ParentId = null,
-                            Nombre = cong
-                        };
-
-                    _carpetas.Add(carpetaCongregacion);
-
-                    foreach (string visita in visitas)
-                    {
-                        _carpetas.Add(
-                            new CarpetaVfsMobile
-                            {
-                                SeccionId = seccion.Id,
-                                ParentId = carpetaCongregacion.Id,
-                                Nombre = visita
-                            });
-                    }
-                }
-            }
+                DatabaseHelper.EnArchivo(cambio);
+                Releer();
+            });
         }
+        catch (Exception ex)
+        {
+            await DisplayAlert(
+                "Archivo del circuito",
+                ex.Message,
+                "Aceptar");
+
+            return false;
+        }
+
+        if (seccion is null)
+        {
+            ConstruirLista();
+        }
+        else
+        {
+            RefrescarSeccion(
+                seccion);
+        }
+
+        return true;
     }
 
     // ==================================================================
@@ -293,7 +149,6 @@ public partial class ArchivoCircuitoPage : ContentPage
 
     private void ConstruirLista()
     {
-        // Igual que Windows: se respeta el orden del JSON de secciones.
         List<SeccionVfsUi> lista =
             _secciones
                 .Select(CrearSeccionUi)
@@ -302,20 +157,14 @@ public partial class ArchivoCircuitoPage : ContentPage
         Lista.ItemsSource =
             lista;
 
-        string carpeta =
-            string.IsNullOrWhiteSpace(_raiz)
-                ? SyncFolderService.NombreCarpeta
-                : $"{SyncFolderService.NombreCarpeta}/{_raiz}";
-
         LblCarpeta.Text =
-            $"{carpeta} · {_secciones.Count} secciones · " +
-            $"{_carpetas.Count} carpetas · {_archivos.Count} archivos";
+            $"{_secciones.Count} secciones · {_archivos.Count} archivos";
     }
 
     private SeccionVfsUi CrearSeccionUi(
-        SeccionVfsMobile seccion)
+        SeccionVfs seccion)
     {
-        List<CarpetaVfsMobile> carpetas =
+        List<CarpetaVfs> carpetas =
             _carpetas
                 .Where(c => string.Equals(
                     c.SeccionId,
@@ -323,7 +172,7 @@ public partial class ArchivoCircuitoPage : ContentPage
                     StringComparison.OrdinalIgnoreCase))
                 .ToList();
 
-        List<ArchivoVfsMobile> archivos =
+        List<ArchivoVfs> archivos =
             _archivos
                 .Where(a => string.Equals(
                     a.SeccionId,
@@ -370,11 +219,11 @@ public partial class ArchivoCircuitoPage : ContentPage
     }
 
     private List<NodoVfsUi> Aplanar(
-        SeccionVfsMobile seccion,
+        SeccionVfs seccion,
         string? parentId,
         int nivel,
-        List<CarpetaVfsMobile> carpetas,
-        List<ArchivoVfsMobile> archivos,
+        List<CarpetaVfs> carpetas,
+        List<ArchivoVfs> archivos,
         SeccionVfsUi seccionUi)
     {
         var nodos =
@@ -384,13 +233,17 @@ public partial class ArchivoCircuitoPage : ContentPage
             Normalizar(parentId);
 
         foreach (
-            CarpetaVfsMobile carpeta
+            CarpetaVfs carpeta
             in carpetas
                 .Where(c => Normalizar(c.ParentId) == padre)
-                .OrderBy(c => c.Nombre))
+                .OrderBy(c => c.Orden)
+                .ThenBy(c => c.Nombre, StringComparer.CurrentCultureIgnoreCase))
         {
             bool expandida =
                 _expandidas.Contains(carpeta.Id);
+
+            int dentro =
+                ArchivosDentro(carpeta.Id);
 
             nodos.Add(
                 new NodoVfsUi
@@ -398,7 +251,9 @@ public partial class ArchivoCircuitoPage : ContentPage
                     EsCarpeta = true,
                     Expandida = expandida,
                     Id = carpeta.Id,
-                    Nombre = carpeta.Nombre,
+                    Nombre = dentro > 0
+                        ? $"{carpeta.Nombre}  ({dentro})"
+                        : carpeta.Nombre,
                     Icono = expandida ? "📂" : "📁",
                     Color = Color.FromArgb("#B9DEFF"),
                     TamanoTexto = 13,
@@ -408,8 +263,9 @@ public partial class ArchivoCircuitoPage : ContentPage
                     Borde = Color.FromArgb("#2E3742"),
                     Accion1 = "＋",
                     Accion2 = "⬆️",
-                    Accion3 = "✏️",
-                    Accion4 = "🗑️",
+                    // Las congregaciones y las visitas salen del calendario.
+                    Accion3 = carpeta.Fija ? "" : "✏️",
+                    Accion4 = carpeta.Fija ? "" : "🗑️",
                     Carpeta = carpeta,
                     Seccion = seccionUi
                 });
@@ -428,7 +284,7 @@ public partial class ArchivoCircuitoPage : ContentPage
         }
 
         foreach (
-            ArchivoVfsMobile archivo
+            ArchivoVfs archivo
             in archivos
                 .Where(a => Normalizar(a.CarpetaId) == padre)
                 .OrderBy(a => a.NombreOriginal))
@@ -447,7 +303,8 @@ public partial class ArchivoCircuitoPage : ContentPage
                     Fondo = Color.FromArgb("#12151A"),
                     Borde = Color.FromArgb("#262D36"),
                     Accion1 = "↗",
-                    Accion2 = "✏️",
+                    // El S-303 de una visita se llama siempre como su congregación.
+                    Accion2 = archivo.EsS303 ? "" : "✏️",
                     Accion3 = "🗑️",
                     Archivo = archivo,
                     Seccion = seccionUi
@@ -456,6 +313,13 @@ public partial class ArchivoCircuitoPage : ContentPage
 
         return nodos;
     }
+
+    private int ArchivosDentro(
+        string carpetaId) =>
+        _archivos.Count(a => a.CarpetaId == carpetaId)
+        + _carpetas
+            .Where(c => c.ParentId == carpetaId)
+            .Sum(c => ArchivosDentro(c.Id));
 
     private static List<LineaScsUi> CrearListaScs()
     {
@@ -526,7 +390,7 @@ public partial class ArchivoCircuitoPage : ContentPage
     private void RefrescarSeccion(
         SeccionVfsUi seccion)
     {
-        List<CarpetaVfsMobile> carpetas =
+        List<CarpetaVfs> carpetas =
             _carpetas
                 .Where(c => string.Equals(
                     c.SeccionId,
@@ -534,7 +398,7 @@ public partial class ArchivoCircuitoPage : ContentPage
                     StringComparison.OrdinalIgnoreCase))
                 .ToList();
 
-        List<ArchivoVfsMobile> archivos =
+        List<ArchivoVfs> archivos =
             _archivos
                 .Where(a => string.Equals(
                     a.SeccionId,
@@ -553,37 +417,6 @@ public partial class ArchivoCircuitoPage : ContentPage
                 carpetas,
                 archivos,
                 seccion);
-    }
-
-    // ==================================================================
-    // GUARDADO
-    // ==================================================================
-
-    private Task GuardarSeccionesJsonAsync()
-    {
-        return SyncFolderService
-            .EscribirTextoAsync(
-                _raiz,
-                JsonSecciones,
-                JsonSerializer.Serialize(_secciones));
-    }
-
-    private Task GuardarCarpetasJsonAsync()
-    {
-        return SyncFolderService
-            .EscribirTextoAsync(
-                _raiz,
-                JsonCarpetas,
-                JsonSerializer.Serialize(_carpetas));
-    }
-
-    private Task GuardarArchivosJsonAsync()
-    {
-        return SyncFolderService
-            .EscribirTextoAsync(
-                _raiz,
-                JsonArchivos,
-                JsonSerializer.Serialize(_archivos));
     }
 
     // ==================================================================
@@ -628,16 +461,10 @@ public partial class ArchivoCircuitoPage : ContentPage
             return;
         }
 
-        _secciones.Add(
-            new SeccionVfsMobile
-            {
-                NombreLimpio = nombre.Trim().ToUpper(),
-                IdEspecial = 0
-            });
-
-        await GuardarSeccionesJsonAsync();
-
-        ConstruirLista();
+        await HacerAsync(
+            c => ArchivoCircuitoDatos.CrearSeccion(
+                c,
+                nombre.Trim().ToUpper()));
     }
 
     private async void BtnRenombrarSeccion_Clicked(
@@ -665,12 +492,11 @@ public partial class ArchivoCircuitoPage : ContentPage
             return;
         }
 
-        seccion.Original.NombreLimpio =
-            nuevo.Trim().ToUpper();
-
-        await GuardarSeccionesJsonAsync();
-
-        ConstruirLista();
+        await HacerAsync(
+            c => ArchivoCircuitoDatos.RenombrarSeccion(
+                c,
+                seccion.Original,
+                nuevo.Trim().ToUpper()));
     }
 
     private async void BtnEliminarSeccion_Clicked(
@@ -698,93 +524,10 @@ public partial class ArchivoCircuitoPage : ContentPage
             return;
         }
 
-        EliminarSeccionRecursivo(
-            seccion.Original.Id);
-
-        _secciones.Remove(
-            seccion.Original);
-
-        await GuardarSeccionesJsonAsync();
-        await GuardarCarpetasJsonAsync();
-        await GuardarArchivosJsonAsync();
-
-        ConstruirLista();
-    }
-
-    private void EliminarSeccionRecursivo(
-        string seccionId)
-    {
-        foreach (
-            CarpetaVfsMobile carpeta
-            in _carpetas
-                .Where(c => string.Equals(
-                    c.SeccionId,
-                    seccionId,
-                    StringComparison.OrdinalIgnoreCase))
-                .ToList())
-        {
-            EliminarCarpetaRecursivo(
-                carpeta.Id);
-        }
-
-        foreach (
-            ArchivoVfsMobile archivo
-            in _archivos
-                .Where(a => string.Equals(
-                    a.SeccionId,
-                    seccionId,
-                    StringComparison.OrdinalIgnoreCase))
-                .ToList())
-        {
-            EliminarArchivoFisicoYRegistro(
-                archivo);
-        }
-    }
-
-    private void EliminarCarpetaRecursivo(
-        string carpetaId)
-    {
-        foreach (
-            CarpetaVfsMobile subcarpeta
-            in _carpetas
-                .Where(c => Normalizar(c.ParentId) == carpetaId)
-                .ToList())
-        {
-            EliminarCarpetaRecursivo(
-                subcarpeta.Id);
-        }
-
-        foreach (
-            ArchivoVfsMobile archivo
-            in _archivos
-                .Where(a => Normalizar(a.CarpetaId) == carpetaId)
-                .ToList())
-        {
-            EliminarArchivoFisicoYRegistro(
-                archivo);
-        }
-
-        _carpetas.RemoveAll(
-            c => c.Id == carpetaId);
-
-        _expandidas.Remove(
-            carpetaId);
-    }
-
-    private void EliminarArchivoFisicoYRegistro(
-        ArchivoVfsMobile archivo)
-    {
-        try
-        {
-            VfsService.EliminarFisico(
-                archivo.NombreFisico);
-        }
-        catch
-        {
-        }
-
-        _archivos.Remove(
-            archivo);
+        await HacerAsync(
+            c => ArchivoCircuitoDatos.EliminarSeccion(
+                c,
+                seccion.Original));
     }
 
     private async void BtnNuevaCarpetaSeccion_Clicked(
@@ -943,12 +686,11 @@ public partial class ArchivoCircuitoPage : ContentPage
                 return;
             }
 
-            nodo.Carpeta.Nombre =
-                nuevo.Trim();
-
-            await GuardarCarpetasJsonAsync();
-
-            RefrescarSeccion(
+            await HacerAsync(
+                c => ArchivoCircuitoDatos.RenombrarCarpeta(
+                    c,
+                    nodo.Carpeta,
+                    nuevo.Trim()),
                 nodo.Seccion!);
         }
         else
@@ -986,13 +728,10 @@ public partial class ArchivoCircuitoPage : ContentPage
             return;
         }
 
-        EliminarCarpetaRecursivo(
-            nodo.Carpeta.Id);
-
-        await GuardarCarpetasJsonAsync();
-        await GuardarArchivosJsonAsync();
-
-        RefrescarSeccion(
+        await HacerAsync(
+            c => ArchivoCircuitoDatos.EliminarCarpeta(
+                c,
+                nodo.Carpeta),
             nodo.Seccion!);
     }
 
@@ -1002,7 +741,7 @@ public partial class ArchivoCircuitoPage : ContentPage
 
     private async Task CrearCarpetaAsync(
         SeccionVfsUi seccion,
-        CarpetaVfsMobile? padre)
+        CarpetaVfs? padre)
     {
         string nombre =
             await DisplayPromptAsync(
@@ -1018,29 +757,24 @@ public partial class ArchivoCircuitoPage : ContentPage
             return;
         }
 
-        _carpetas.Add(
-            new CarpetaVfsMobile
-            {
-                SeccionId = seccion.Original.Id,
-                ParentId = padre?.Id,
-                Nombre = nombre.Trim()
-            });
-
         if (padre is not null)
         {
             _expandidas.Add(
                 padre.Id);
         }
 
-        await GuardarCarpetasJsonAsync();
-
-        RefrescarSeccion(
+        await HacerAsync(
+            c => ArchivoCircuitoDatos.CrearCarpeta(
+                c,
+                seccion.Original.Id,
+                padre?.Id,
+                nombre.Trim()),
             seccion);
     }
 
     private async Task SubirArchivoAsync(
         SeccionVfsUi seccion,
-        CarpetaVfsMobile? destino)
+        CarpetaVfs? destino)
     {
         try
         {
@@ -1068,35 +802,20 @@ public partial class ArchivoCircuitoPage : ContentPage
             await stream.CopyToAsync(
                 memoria);
 
-            string extension =
-                Path.GetExtension(
-                    archivo.FileName);
+            string lugar =
+                destino?.Id
+                ?? seccion.Original.Id;
 
-            // Igual que Windows: GUID con guiones + extensión.
-            string nombreFisico =
-                Guid.NewGuid().ToString() +
-                extension;
-
-            bool guardado =
-                await VfsService.GuardarFisicoAsync(
-                    nombreFisico,
-                    memoria.ToArray());
-
-            if (!guardado)
+            if (ArchivoCircuitoDatos.EsS303DeVisita(lugar, archivo.FileName)
+                && DatabaseHelper.EnArchivo(c => ArchivoCircuitoDatos.HayS303(c, lugar))
+                && !await DisplayAlert(
+                    "S-303",
+                    $"Esta visita ya tiene su S-303. ¿Sustituirlo por «{archivo.FileName}»?",
+                    "Sustituir",
+                    "Cancelar"))
             {
-                throw new IOException(
-                    "Android no pudo guardar el archivo en la " +
-                    "carpeta sincronizada.");
+                return;
             }
-
-            _archivos.Add(
-                new ArchivoVfsMobile
-                {
-                    SeccionId = seccion.Original.Id,
-                    CarpetaId = destino?.Id,
-                    NombreOriginal = archivo.FileName,
-                    NombreFisico = nombreFisico
-                });
 
             if (destino is not null)
             {
@@ -1104,9 +823,12 @@ public partial class ArchivoCircuitoPage : ContentPage
                     destino.Id);
             }
 
-            await GuardarArchivosJsonAsync();
-
-            RefrescarSeccion(
+            await HacerAsync(
+                c => ArchivoCircuitoDatos.GuardarArchivo(
+                    c,
+                    lugar,
+                    archivo.FileName,
+                    memoria.ToArray()),
                 seccion);
         }
         catch (Exception ex)
@@ -1120,7 +842,7 @@ public partial class ArchivoCircuitoPage : ContentPage
     }
 
     private async Task RenombrarArchivoAsync(
-        ArchivoVfsMobile archivo,
+        ArchivoVfs archivo,
         SeccionVfsUi seccion)
     {
         string nuevo =
@@ -1136,23 +858,25 @@ public partial class ArchivoCircuitoPage : ContentPage
             return;
         }
 
-        archivo.NombreOriginal =
-            nuevo.Trim();
-
-        await GuardarArchivosJsonAsync();
-
-        RefrescarSeccion(
+        await HacerAsync(
+            c => ArchivoCircuitoDatos.RenombrarArchivo(
+                c,
+                archivo.DocumentoId,
+                nuevo.Trim()),
             seccion);
     }
 
     private async Task EliminarArchivoAsync(
-        ArchivoVfsMobile archivo,
+        ArchivoVfs archivo,
         SeccionVfsUi seccion)
     {
         bool eliminar =
             await DisplayAlert(
                 "Eliminar archivo",
-                $"¿Eliminar «{archivo.NombreOriginal}»?",
+                $"¿Eliminar «{archivo.NombreOriginal}»?" +
+                (archivo.EsS303
+                    ? " Es el mismo de la pestaña S-303 de la visita: se borrará también allí."
+                    : ""),
                 "Eliminar",
                 "Cancelar");
 
@@ -1161,30 +885,30 @@ public partial class ArchivoCircuitoPage : ContentPage
             return;
         }
 
-        EliminarArchivoFisicoYRegistro(
-            archivo);
-
-        await GuardarArchivosJsonAsync();
-
-        RefrescarSeccion(
+        await HacerAsync(
+            c => ArchivoCircuitoDatos.EliminarArchivo(
+                c,
+                archivo.DocumentoId),
             seccion);
     }
 
     private async Task AbrirArchivoAsync(
-        ArchivoVfsMobile archivo)
+        ArchivoVfs archivo)
     {
         try
         {
             byte[] contenido =
-                await VfsService.LeerFisicoAsync(
-                    archivo.NombreFisico);
+                await Task.Run(() =>
+                    DatabaseHelper.EnArchivo(c =>
+                        ArchivoCircuitoDatos.LeerArchivo(
+                            c,
+                            archivo.DocumentoId)));
 
             if (contenido.Length == 0)
             {
                 await DisplayAlert(
                     "Archivo",
-                    "No se pudo abrir el archivo (puede que solo " +
-                    "esté en el ordenador todavía).",
+                    "El archivo ya no está en la base de datos.",
                     "Aceptar");
 
                 return;
@@ -1233,8 +957,7 @@ public partial class ArchivoCircuitoPage : ContentPage
 
         await Navigation.PushAsync(
             new ArchivoEspecialPage(
-                seccion.Original.IdEspecial == 12,
-                _raiz));
+                seccion.Original.IdEspecial == 12));
 
         await CargarAsync();
     }
@@ -1257,8 +980,9 @@ public partial class ArchivoCircuitoPage : ContentPage
                 seccion.Original.IdEspecial == 12;
 
             List<ItemEspecialUi> filas =
-                await CrearFilasEspecialesAsync(
-                    esPotencial);
+                await Task.Run(() =>
+                    CrearFilasEspeciales(
+                        esPotencial));
 
             byte[] pdf =
                 ArchivoEspecialPdfService.Generar(
@@ -1269,35 +993,16 @@ public partial class ArchivoCircuitoPage : ContentPage
                 $"Reporte_{seccion.Original.NombreLimpio}_" +
                 $"{DateTime.Now:dd-MM-yyyy}.pdf";
 
-            string nombreFisico =
-                Guid.NewGuid().ToString() +
-                ".pdf";
-
-            bool guardado =
-                await VfsService.GuardarFisicoAsync(
-                    nombreFisico,
-                    pdf);
-
-            if (!guardado)
+            if (!await HacerAsync(
+                    c => ArchivoCircuitoDatos.GuardarArchivo(
+                        c,
+                        seccion.Original.Id,
+                        nombreOriginal,
+                        pdf),
+                    seccion))
             {
-                throw new IOException(
-                    "No se pudo guardar el PDF en la carpeta " +
-                    "sincronizada.");
+                return;
             }
-
-            _archivos.Add(
-                new ArchivoVfsMobile
-                {
-                    SeccionId = seccion.Original.Id,
-                    CarpetaId = null,
-                    NombreOriginal = nombreOriginal,
-                    NombreFisico = nombreFisico
-                });
-
-            await GuardarArchivosJsonAsync();
-
-            RefrescarSeccion(
-                seccion);
 
             await DisplayAlert(
                 "Archivo del circuito",
@@ -1315,8 +1020,8 @@ public partial class ArchivoCircuitoPage : ContentPage
         }
     }
 
-    private async Task<List<ItemEspecialUi>>
-        CrearFilasEspecialesAsync(
+    private static List<ItemEspecialUi>
+        CrearFilasEspeciales(
             bool esPotencial)
     {
         var filas =
@@ -1324,9 +1029,9 @@ public partial class ArchivoCircuitoPage : ContentPage
 
         if (esPotencial)
         {
-            List<HermanoPotencialMobile> potenciales =
-                await LeerJsonAsync<HermanoPotencialMobile>(
-                    JsonPotencial);
+            List<FilaPotencial> potenciales =
+                DatabaseHelper.EnArchivo(
+                    ArchivoCircuitoDatos.LeerPotencial);
 
             Dictionary<int, string> nombres =
                 DatabaseHelper
@@ -1337,7 +1042,7 @@ public partial class ArchivoCircuitoPage : ContentPage
                         g => g.First().NombreMostrarTabla);
 
             foreach (
-                HermanoPotencialMobile h in potenciales)
+                FilaPotencial h in potenciales)
             {
                 filas.Add(
                     new ItemEspecialUi
@@ -1355,12 +1060,12 @@ public partial class ArchivoCircuitoPage : ContentPage
         }
         else
         {
-            List<ProblemaPendienteMobile> problemas =
-                await LeerJsonAsync<ProblemaPendienteMobile>(
-                    JsonProblemas);
+            List<FilaProblema> problemas =
+                DatabaseHelper.EnArchivo(
+                    ArchivoCircuitoDatos.LeerProblemas);
 
             foreach (
-                ProblemaPendienteMobile p in problemas)
+                FilaProblema p in problemas)
             {
                 filas.Add(
                     new ItemEspecialUi
@@ -1384,7 +1089,7 @@ public partial class ArchivoCircuitoPage : ContentPage
 public sealed class SeccionVfsUi :
     INotifyPropertyChanged
 {
-    public SeccionVfsMobile Original { get; set; } = new();
+    public SeccionVfs Original { get; set; } = new();
 
     public string Nombre { get; set; } = "";
 
@@ -1532,9 +1237,9 @@ public sealed class NodoVfsUi
     public bool TieneAccion4 =>
         !string.IsNullOrEmpty(Accion4);
 
-    public CarpetaVfsMobile? Carpeta { get; set; }
+    public CarpetaVfs? Carpeta { get; set; }
 
-    public ArchivoVfsMobile? Archivo { get; set; }
+    public ArchivoVfs? Archivo { get; set; }
 
     public SeccionVfsUi? Seccion { get; set; }
 }

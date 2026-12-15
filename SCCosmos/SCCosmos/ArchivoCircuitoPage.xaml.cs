@@ -9,6 +9,8 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using Microsoft.Win32;
+using Microsoft.Data.Sqlite;
+using SCCosmos.Sincro;
 
 // Librerías PDF (iText7)
 using iText.Kernel.Pdf;
@@ -33,14 +35,8 @@ namespace SCCosmos
         public event PropertyChangedEventHandler PropertyChanged;
         protected void OnPropertyChanged(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 
-        private string _rutaArchivosInternos;
-        private string _rutaJsonSecciones;
-        private string _rutaJsonCarpetas;
-        private string _rutaJsonArchivos;
-
-        public ObservableCollection<SeccionVFS> ListaSecciones { get; set; }
-        private List<CarpetaVFS> _registroCarpetas;
-        private List<ArchivoVFS> _registroArchivos;
+        // Todo está en la base (ArchivoCircuitoDatos): se sincroniza, sin carpetas de este PC.
+        private ContenidoArchivo _contenido = new();
 
         public ObservableCollection<HermanoSCS> DatosSCS { get; set; }
         public ObservableCollection<HermanoPotencial> DatosPotencial { get; set; }
@@ -53,27 +49,25 @@ namespace SCCosmos
         private HashSet<string> _nodosExpandidos = new HashSet<string>();
         private string _nodoSeleccionadoId = null;
         private string _seccionActualId = null;
+        private string _expandirAlCargar = null;
 
         public ArchivoCircuitoPage()
         {
             InitializeComponent();
             this.DataContext = this;
 
-            _rutaArchivosInternos = Path.Combine(DatabaseHelper.RutaDirectorioDatos, "ArchivosGuardados");
-            _rutaJsonSecciones = Path.Combine(DatabaseHelper.RutaDirectorioDatos, "Archivo_SeccionesVFS.json");
-            _rutaJsonCarpetas = Path.Combine(DatabaseHelper.RutaDirectorioDatos, "Archivo_CarpetasVFS.json");
-            _rutaJsonArchivos = Path.Combine(DatabaseHelper.RutaDirectorioDatos, "Archivo_FicherosVFS.json");
-
-            if (!Directory.Exists(_rutaArchivosInternos)) Directory.CreateDirectory(_rutaArchivosInternos);
-
-            ListaSecciones = new ObservableCollection<SeccionVFS>();
-            _registroCarpetas = new List<CarpetaVFS>();
-            _registroArchivos = new List<ArchivoVFS>();
             DatosSCS = new ObservableCollection<HermanoSCS>();
             DatosPotencial = new ObservableCollection<HermanoPotencial>();
             DatosProblemas = new ObservableCollection<ProblemaPendiente>();
 
+            _guardarTablas.Tick += (_, _) => GuardarTablas();
+
             this.Loaded += ArchivoCircuitoPage_Loaded;
+            this.Unloaded += (_, _) =>
+            {
+                DocumentosAbiertos.Guardado -= DocumentoGuardado;
+                if (_guardarTablas.IsEnabled) GuardarTablas();
+            };
         }
 
         private async void ArchivoCircuitoPage_Loaded(object sender, RoutedEventArgs e)
@@ -81,69 +75,99 @@ namespace SCCosmos
             // Dejar que la página se pinte antes de cargar los datos.
             await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Background);
 
-            CargarVFS();
+            DocumentosAbiertos.Guardado -= DocumentoGuardado;
+            DocumentosAbiertos.Guardado += DocumentoGuardado;
+
+            PasarArchivoAntiguo();
             CargarDesplegables();
+            Recargar();
         }
 
         // =========================================================
         // NÚCLEO DEL SISTEMA DE ARCHIVOS VIRTUAL (VFS)
         // =========================================================
-        private void CargarVFS()
+        private static T EnBase<T>(Func<SqliteConnection, T> hacer)
         {
-            if (File.Exists(_rutaJsonSecciones))
-                ListaSecciones = new ObservableCollection<SeccionVFS>(JsonSerializer.Deserialize<List<SeccionVFS>>(File.ReadAllText(_rutaJsonSecciones)) ?? new List<SeccionVFS>());
-            if (File.Exists(_rutaJsonCarpetas))
-                _registroCarpetas = JsonSerializer.Deserialize<List<CarpetaVFS>>(File.ReadAllText(_rutaJsonCarpetas)) ?? new List<CarpetaVFS>();
-            if (File.Exists(_rutaJsonArchivos))
-                _registroArchivos = JsonSerializer.Deserialize<List<ArchivoVFS>>(File.ReadAllText(_rutaJsonArchivos)) ?? new List<ArchivoVFS>();
-
-            if (ListaSecciones.Count == 0) InicializarSeccionesPorDefecto();
-
-            ListaCategorias.ItemsSource = ListaSecciones;
-
-            // Abre por defecto la primera sección si existen elementos
-            if (ListaSecciones.Count > 0)
-            {
-                ListaCategorias.SelectedIndex = 0;
-            }
+            using var conexion = new SqliteConnection($"Data Source={DatabaseHelper.RutaBaseDatos};Pooling=True");
+            conexion.Open();
+            return hacer(conexion);
         }
 
-        private void GuardarVFS()
+        // Un cambio en el Archivo y, después, la página al día. Si no se puede, dice por qué.
+        private bool Hacer(Action<SqliteConnection> cambio, string expandir = null, string seccion = null)
         {
             try
             {
-                File.WriteAllText(_rutaJsonSecciones, JsonSerializer.Serialize(ListaSecciones.ToList()));
-                File.WriteAllText(_rutaJsonCarpetas, JsonSerializer.Serialize(_registroCarpetas));
-                File.WriteAllText(_rutaJsonArchivos, JsonSerializer.Serialize(_registroArchivos));
+                EnBase(c => { cambio(c); return true; });
             }
-            catch { }
+            catch (Exception error) when (error is InvalidOperationException or SqliteException or IOException or UnauthorizedAccessException)
+            {
+                MessageBox.Show(error.Message, "Archivo del circuito", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return false;
+            }
+
+            Recargar(expandir, seccion);
+            return true;
         }
 
-        private void InicializarSeccionesPorDefecto()
+        // Las secciones, con la elegida (o la primera) abierta.
+        private void Recargar(string expandir = null, string seccion = null)
         {
-            string[] nombres = { "1 - 2 - S-303 y S-2", "3 - Archivos judiciales", "4 - 5 - Oradores asambleas", "6 - Asuntos complejos", "7 - Instructores ESP", "8 - Organización asambleas", "9 - SC que comparten salón", "10 - SCS", "11 - Correspondencia EER (SKE)", "12 - Hermanos con potencial", "13 - Histórico congregaciones visitadas", "14 - Problemas pendientes", "15 - CEH", "16 - Último informe S-318", "17 - Formularios CO-14" };
+            if (_guardarTablas.IsEnabled) GuardarTablas();
 
-            foreach (var nombre in nombres)
+            seccion ??= (ListaCategorias.SelectedItem as SeccionVfs)?.Id ?? _seccionActualId;
+            _contenido = EnBase(ArchivoCircuitoDatos.Leer);
+            _expandirAlCargar = expandir;
+            ListaCategorias.ItemsSource = _contenido.Secciones;
+            ListaCategorias.SelectedItem = _contenido.Secciones.FirstOrDefault(s => s.Id == seccion) ?? _contenido.Secciones.FirstOrDefault();
+        }
+
+        // Hasta la v2.1.144, los archivos iban sueltos en una carpeta de cada PC: lo que haya, a la base (una vez).
+        private void PasarArchivoAntiguo()
+        {
+            if (DatabaseHelper.RutaParaPruebas != null) return;
+
+            try
             {
-                var match = System.Text.RegularExpressions.Regex.Match(nombre, @"^\d+");
-                int idEspecial = match.Success ? int.Parse(match.Value) : 0;
-                string nombreLimpio = System.Text.RegularExpressions.Regex.Replace(nombre, @"^[\d\s\-]+", "").ToUpper();
+                (int pasados, int noEncontrados) = PasarCarpetaAntigua(DatabaseHelper.RutaDirectorioDatos);
 
-                var seccion = new SeccionVFS { NombreLimpio = nombreLimpio, IdEspecial = idEspecial };
-                ListaSecciones.Add(seccion);
-
-                if (idEspecial == 1)
+                if (noEncontrados > 0)
                 {
-                    string[] visitas = { "Entre visitas", "Visita 1", "Visita 2", "Visita 3", "Visita 4", "Visita 5", "Visita 6" };
-                    foreach (var cong in DatabaseHelper.ObtenerListaCongregaciones())
-                    {
-                        var cCong = new CarpetaVFS { SeccionId = seccion.Id, ParentId = null, Nombre = cong };
-                        _registroCarpetas.Add(cCong);
-                        foreach (var v in visitas) _registroCarpetas.Add(new CarpetaVFS { SeccionId = seccion.Id, ParentId = cCong.Id, Nombre = v });
-                    }
+                    MessageBox.Show(
+                        $"El Archivo del circuito se guarda ahora dentro del programa. Se han pasado {pasados} archivos; {noEncontrados} no se han podido pasar (no están en «{Path.Combine(DatabaseHelper.RutaDirectorioDatos, "ArchivosGuardados")}» u ocupan más de {ArchivoCircuitoDatos.MaxBytes / 1048576} MB).",
+                        "Archivo del circuito", MessageBoxButton.OK, MessageBoxImage.Information);
                 }
             }
-            GuardarVFS();
+            catch (Exception error)
+            {
+                RegistroErrores.Anotar(error, "Archivo antiguo");
+            }
+        }
+
+        /// <summary>Pasa a la base lo de esa carpeta y aparta sus listas («.pasado»); los archivos no se tocan.</summary>
+        public static (int Pasados, int NoEncontrados) PasarCarpetaAntigua(string carpeta)
+        {
+            string[] listas = { "Archivo_SeccionesVFS.json", "Archivo_CarpetasVFS.json", "Archivo_FicherosVFS.json", "Archivo_HermanosPotencial.json", "Archivo_ProblemasPendientes.json" };
+            string[] rutas = listas.Select(l => Path.Combine(carpeta, l)).ToArray();
+
+            if (!rutas.Any(File.Exists)) return (0, 0);
+
+            string[] textos = rutas.Select(r => File.Exists(r) ? File.ReadAllText(r) : null).ToArray();
+
+            byte[] Leer(string nombre)
+            {
+                string ruta = Path.Combine(carpeta, "ArchivosGuardados", Path.GetFileName(nombre));
+                return File.Exists(ruta) ? File.ReadAllBytes(ruta) : null;
+            }
+
+            (int Archivos, int NoEncontrados) resultado = EnBase(c => ArchivoCircuitoDatos.Migrar(c, textos[0], textos[1], textos[2], textos[3], textos[4], Leer));
+
+            foreach (string ruta in rutas.Where(File.Exists))
+            {
+                File.Move(ruta, ruta + ".pasado", true);
+            }
+
+            return resultado;
         }
 
         // =========================================================
@@ -170,44 +194,35 @@ namespace SCCosmos
         private void BtnNuevaSeccion_Click(object sender, RoutedEventArgs e)
         {
             MostrarModal("Nombre de la nueva sección:", "", (nuevoNombre) => {
-                var sec = new SeccionVFS { NombreLimpio = nuevoNombre.ToUpper(), IdEspecial = 0 };
-                ListaSecciones.Add(sec);
-                GuardarVFS();
-                ListaCategorias.SelectedItem = sec;
+                string id = null;
+                if (Hacer(c => id = ArchivoCircuitoDatos.CrearSeccion(c, nuevoNombre.ToUpper()))) Recargar(seccion: id);
             });
         }
 
         private void MenuRenombrarSeccion_Click(object sender, RoutedEventArgs e)
         {
-            if (sender is MenuItem mi && mi.Tag is SeccionVFS sec)
+            if (sender is MenuItem mi && mi.Tag is SeccionVfs sec)
             {
                 MostrarModal("Renombrar sección:", sec.NombreLimpio, (nuevoNombre) => {
-                    sec.NombreLimpio = nuevoNombre.ToUpper();
-                    GuardarVFS();
-                    ListaCategorias.Items.Refresh();
-                    if (ListaCategorias.SelectedItem == sec) ConstruirArbolVirtual(sec);
+                    Hacer(c => ArchivoCircuitoDatos.RenombrarSeccion(c, sec, nuevoNombre.ToUpper()));
                 });
             }
         }
 
         private void MenuEliminarSeccion_Click(object sender, RoutedEventArgs e)
         {
-            if (sender is MenuItem mi && mi.Tag is SeccionVFS sec)
+            if (sender is MenuItem mi && mi.Tag is SeccionVfs sec)
             {
                 if (MessageBox.Show($"¿Eliminar completamente la sección '{sec.NombreLimpio}' y TODO su contenido?", "Confirmar", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes)
                 {
-                    EliminarSeccionRecursivo(sec.Id);
-                    ListaSecciones.Remove(sec);
-                    GuardarVFS();
-                    ArbolArchivos.Items.Clear();
-                    OcultarPreviews();
+                    Hacer(c => ArchivoCircuitoDatos.EliminarSeccion(c, sec));
                 }
             }
         }
 
         private void ListaCategorias_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (ListaCategorias.SelectedItem is SeccionVFS sec)
+            if (ListaCategorias.SelectedItem is SeccionVfs sec)
             {
                 PanelSCS.Visibility = Visibility.Collapsed; PanelPotencial.Visibility = Visibility.Collapsed; PanelProblemas.Visibility = Visibility.Collapsed; BtnGenerarPDF.Visibility = Visibility.Collapsed;
                 if (sec.IdEspecial == 4 || sec.IdEspecial == 8 || sec.IdEspecial == 10 || sec.IdEspecial == 12 || sec.IdEspecial == 13 || sec.IdEspecial == 14) BtnGenerarPDF.Visibility = Visibility.Visible;
@@ -215,7 +230,8 @@ namespace SCCosmos
                 if (sec.IdEspecial == 12) { PanelPotencial.Visibility = Visibility.Visible; CargarTablaPotencial(); }
                 if (sec.IdEspecial == 14) { PanelProblemas.Visibility = Visibility.Visible; CargarTablaProblemas(); }
 
-                ConstruirArbolVirtual(sec);
+                ConstruirArbolVirtual(sec, _expandirAlCargar);
+                _expandirAlCargar = null;
             }
         }
 
@@ -227,7 +243,7 @@ namespace SCCosmos
             _nodosExpandidos.Clear();
             _nodoSeleccionadoId = null;
 
-            if (ListaCategorias.SelectedItem is SeccionVFS sec)
+            if (ListaCategorias.SelectedItem is SeccionVfs sec)
             {
                 if (_seccionActualId != sec.Id)
                 {
@@ -258,7 +274,7 @@ namespace SCCosmos
         // =========================================================
         // CONSTRUCCIÓN DEL ÁRBOL VIRTUAL
         // =========================================================
-        private void ConstruirArbolVirtual(SeccionVFS sec, string forzarExpansionId = null)
+        private void ConstruirArbolVirtual(SeccionVfs sec, string forzarExpansionId = null)
         {
             GuardarEstadoArbol();
 
@@ -297,7 +313,7 @@ namespace SCCosmos
 
         private void PoblarNodoCarpeta(TreeViewItem parentNode, string seccionId, string parentFolderId)
         {
-            var subcarpetas = _registroCarpetas.Where(c => c.SeccionId == seccionId && c.ParentId == parentFolderId).OrderBy(c => c.Nombre).ToList();
+            var subcarpetas = _contenido.Carpetas.Where(c => c.SeccionId == seccionId && c.ParentId == parentFolderId).OrderBy(c => c.Orden).ThenBy(c => c.Nombre, StringComparer.CurrentCultureIgnoreCase).ToList();
             foreach (var c in subcarpetas)
             {
                 var infoCarpeta = new InfoNodo { EsCarpeta = true, CarpetaVFS = c, Nombre = c.Nombre };
@@ -305,6 +321,10 @@ namespace SCCosmos
                 var spFolder = new StackPanel { Orientation = Orientation.Horizontal, Background = Brushes.Transparent };
                 spFolder.Children.Add(new Wpf.Ui.Controls.SymbolIcon { Symbol = Wpf.Ui.Controls.SymbolRegular.Folder24, FontSize = 16, Margin = new Thickness(0, 0, 8, 0), Foreground = new SolidColorBrush((System.Windows.Media.Color)ColorConverter.ConvertFromString("#8FBCBB")) });
                 spFolder.Children.Add(new TextBlock { Text = c.Nombre, VerticalAlignment = System.Windows.VerticalAlignment.Center });
+
+                // Cuántos archivos tiene dentro, para no tener que abrir una a una.
+                int dentro = ArchivosDentro(c.Id);
+                if (dentro > 0) spFolder.Children.Add(new TextBlock { Text = $"  {dentro}", Opacity = 0.6, VerticalAlignment = System.Windows.VerticalAlignment.Center });
 
                 var nodoFolder = new TreeViewItem
                 {
@@ -326,7 +346,7 @@ namespace SCCosmos
                 parentNode.Items.Add(nodoFolder);
             }
 
-            var archivos = _registroArchivos.Where(a => a.SeccionId == seccionId && a.CarpetaId == parentFolderId).OrderBy(a => a.NombreOriginal).ToList();
+            var archivos = _contenido.Archivos.Where(a => a.SeccionId == seccionId && a.CarpetaId == parentFolderId).OrderBy(a => a.NombreOriginal, StringComparer.CurrentCultureIgnoreCase).ToList();
             foreach (var a in archivos)
             {
                 var infoArchivo = new InfoNodo { EsArchivo = true, ArchivoVFS = a, Nombre = a.NombreOriginal };
@@ -347,18 +367,32 @@ namespace SCCosmos
                 if (_nodoSeleccionadoId == a.Id) nodoArchivo.IsSelected = true;
 
                 var menuArch = new ContextMenu();
+                var mnuAbrir = new MenuItem { Header = "📄 Abrir / Editar" }; mnuAbrir.Click += (s, ev) => AbrirArchivo(a);
                 var mnuRen = new MenuItem { Header = "✏️ Renombrar archivo" }; mnuRen.Click += (s, ev) => RenombrarArchivo(a);
                 var mnuDel = new MenuItem { Header = "🗑️ Eliminar archivo", Foreground = Brushes.Red }; mnuDel.Click += (s, ev) => EliminarArchivo(a);
-                menuArch.Items.Add(mnuRen); menuArch.Items.Add(mnuDel);
+                menuArch.Items.Add(mnuAbrir);
+                // El S-303 de una visita se llama siempre como su congregación.
+                if (!a.EsS303) menuArch.Items.Add(mnuRen);
+                menuArch.Items.Add(mnuDel);
                 nodoArchivo.ContextMenu = menuArch;
 
                 nodoArchivo.MouseDoubleClick += (s, ev) => {
                     ev.Handled = true;
-                    string ruta = Path.Combine(_rutaArchivosInternos, a.NombreFisico);
-                    if (File.Exists(ruta)) { try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(ruta) { UseShellExecute = true }); } catch { } }
+                    AbrirArchivo(a);
                 };
                 parentNode.Items.Add(nodoArchivo);
             }
+        }
+
+        private int ArchivosDentro(string carpetaId) =>
+            _contenido.Archivos.Count(a => a.CarpetaId == carpetaId)
+            + _contenido.Carpetas.Where(c => c.ParentId == carpetaId).Sum(c => ArchivosDentro(c.Id));
+
+        // Con su programa; lo que se cambie allí se guarda solo.
+        private static void AbrirArchivo(ArchivoVfs archivo)
+        {
+            try { DocumentosAbiertos.Abrir(archivo.DocumentoId, archivo.NombreArchivo); }
+            catch (Exception error) { MessageBox.Show("No se ha podido abrir el archivo.\n\n" + error.Message, archivo.NombreOriginal, MessageBoxButton.OK, MessageBoxImage.Warning); }
         }
 
         private ContextMenu CrearMenuCarpeta(InfoNodo info)
@@ -372,7 +406,8 @@ namespace SCCosmos
             mnuCrear.Click += (s, e) => CrearSubcarpeta(info);
             menu.Items.Add(mnuCrear);
 
-            if (info.EsCarpeta)
+            // Las congregaciones y las visitas salen del calendario: no se renombran ni se borran.
+            if (info.EsCarpeta && !info.CarpetaVFS.Fija)
             {
                 menu.Items.Add(new Separator());
                 var mnuRen = new MenuItem { Header = "✏️ Renombrar carpeta" }; mnuRen.Click += (s, e) => RenombrarCarpeta(info.CarpetaVFS);
@@ -391,74 +426,41 @@ namespace SCCosmos
             string parentId = padreInfo.EsSeccionRaiz ? null : padreInfo.CarpetaVFS.Id;
 
             MostrarModal("Nombre de la nueva carpeta:", "", (nombre) => {
-                _registroCarpetas.Add(new CarpetaVFS { SeccionId = secId, ParentId = parentId, Nombre = nombre });
-                GuardarVFS();
-                string forzarAperturaId = padreInfo.EsSeccionRaiz ? secId : parentId;
-                if (ListaCategorias.SelectedItem is SeccionVFS sec) ConstruirArbolVirtual(sec, forzarAperturaId);
+                Hacer(c => ArchivoCircuitoDatos.CrearCarpeta(c, secId, parentId, nombre), parentId ?? secId);
             });
         }
 
-        private void RenombrarCarpeta(CarpetaVFS carpeta)
+        private void RenombrarCarpeta(CarpetaVfs carpeta)
         {
             MostrarModal("Renombrar carpeta:", carpeta.Nombre, (nuevoNombre) => {
-                carpeta.Nombre = nuevoNombre; GuardarVFS();
-                if (ListaCategorias.SelectedItem is SeccionVFS sec) ConstruirArbolVirtual(sec);
+                Hacer(c => ArchivoCircuitoDatos.RenombrarCarpeta(c, carpeta, nuevoNombre));
             });
         }
 
-        private void EliminarCarpeta(CarpetaVFS carpeta)
+        private void EliminarCarpeta(CarpetaVfs carpeta)
         {
             if (MessageBox.Show($"¿Eliminar '{carpeta.Nombre}' y todo su contenido?", "Confirmar", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes)
             {
-                EliminarCarpetaRecursivo(carpeta.Id); GuardarVFS();
-                if (ListaCategorias.SelectedItem is SeccionVFS sec) ConstruirArbolVirtual(sec);
+                Hacer(c => ArchivoCircuitoDatos.EliminarCarpeta(c, carpeta));
             }
         }
 
-        private void RenombrarArchivo(ArchivoVFS archivo)
+        private void RenombrarArchivo(ArchivoVfs archivo)
         {
             MostrarModal("Renombrar archivo (mantén la extensión):", archivo.NombreOriginal, (nuevoNombre) => {
-                archivo.NombreOriginal = nuevoNombre; GuardarVFS();
-                if (ListaCategorias.SelectedItem is SeccionVFS sec) ConstruirArbolVirtual(sec);
+                Hacer(c => ArchivoCircuitoDatos.RenombrarArchivo(c, archivo.DocumentoId, nuevoNombre));
             });
         }
 
-        private void EliminarArchivo(ArchivoVFS archivo)
+        private void EliminarArchivo(ArchivoVfs archivo)
         {
-            if (MessageBox.Show($"¿Eliminar archivo '{archivo.NombreOriginal}'?", "Confirmar", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes)
+            string aviso = archivo.EsS303 ? "\n\nEs el mismo de Visitas › S-303: se borrará también allí." : "";
+
+            if (MessageBox.Show($"¿Eliminar archivo '{archivo.NombreOriginal}'?{aviso}", "Confirmar", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes)
             {
-                _registroArchivos.Remove(archivo);
-                try { File.Delete(Path.Combine(_rutaArchivosInternos, archivo.NombreFisico)); } catch { }
-                GuardarVFS();
-                if (ListaCategorias.SelectedItem is SeccionVFS sec) ConstruirArbolVirtual(sec);
+                DatabaseHelper.EliminarDocumento(archivo.DocumentoId);
+                Recargar();
             }
-        }
-
-        private void EliminarSeccionRecursivo(string seccionId)
-        {
-            var carpetas = _registroCarpetas.Where(c => c.SeccionId == seccionId).ToList();
-            foreach (var c in carpetas) EliminarCarpetaRecursivo(c.Id);
-
-            var archivos = _registroArchivos.Where(a => a.SeccionId == seccionId && a.CarpetaId == null).ToList();
-            foreach (var a in archivos)
-            {
-                _registroArchivos.Remove(a);
-                try { File.Delete(Path.Combine(_rutaArchivosInternos, a.NombreFisico)); } catch { }
-            }
-        }
-
-        private void EliminarCarpetaRecursivo(string carpetaId)
-        {
-            var subcarpetas = _registroCarpetas.Where(c => c.ParentId == carpetaId).ToList();
-            foreach (var sc in subcarpetas) EliminarCarpetaRecursivo(sc.Id);
-
-            var archivos = _registroArchivos.Where(a => a.CarpetaId == carpetaId).ToList();
-            foreach (var a in archivos)
-            {
-                _registroArchivos.Remove(a);
-                try { File.Delete(Path.Combine(_rutaArchivosInternos, a.NombreFisico)); } catch { }
-            }
-            _registroCarpetas.RemoveAll(c => c.Id == carpetaId);
         }
 
         // =========================================================
@@ -472,26 +474,44 @@ namespace SCCosmos
             OpenFileDialog ofd = new OpenFileDialog { Title = $"Subir a {destinoInfo.Nombre}", Multiselect = true };
             if (ofd.ShowDialog() == true)
             {
-                foreach (string f in ofd.FileNames)
+                Subir(carpId ?? secId, ofd.FileNames);
+            }
+        }
+
+        private void Subir(string destino, IEnumerable<string> rutas)
+        {
+            var errores = new List<string>();
+
+            foreach (string ruta in rutas)
+            {
+                string nombre = Path.GetFileName(ruta);
+
+                try
                 {
-                    string nombreReal = Path.GetFileName(f);
-                    string nombreInterno = Guid.NewGuid().ToString() + Path.GetExtension(f);
-                    try
+                    if (ArchivoCircuitoDatos.EsS303DeVisita(destino, nombre)
+                        && EnBase(c => ArchivoCircuitoDatos.HayS303(c, destino))
+                        && MessageBox.Show($"Esta visita ya tiene su S-303.\n\n¿Sustituirlo por «{nombre}»?", "S-303", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
                     {
-                        File.Copy(f, Path.Combine(_rutaArchivosInternos, nombreInterno), true);
-                        _registroArchivos.Add(new ArchivoVFS { SeccionId = secId, CarpetaId = carpId, NombreOriginal = nombreReal, NombreFisico = nombreInterno });
+                        continue;
                     }
-                    catch { }
+
+                    EnBase(c => ArchivoCircuitoDatos.GuardarArchivo(c, destino, nombre, File.ReadAllBytes(ruta)));
                 }
-                GuardarVFS();
-                string forzarAperturaId = destinoInfo.EsSeccionRaiz ? secId : carpId;
-                if (ListaCategorias.SelectedItem is SeccionVFS sec) ConstruirArbolVirtual(sec, forzarAperturaId);
+                catch (InvalidOperationException error) { errores.Add(error.Message); }
+                catch (Exception error) { errores.Add($"«{nombre}»: {error.Message}"); }
+            }
+
+            Recargar(destino);
+
+            if (errores.Count > 0)
+            {
+                MessageBox.Show("No se han podido guardar:\n\n" + string.Join("\n", errores), "Archivo del circuito", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
 
         private void BtnSubirArchivoGeneral_Click(object sender, RoutedEventArgs e)
         {
-            if (ListaCategorias.SelectedItem is SeccionVFS sec)
+            if (ListaCategorias.SelectedItem is SeccionVfs sec)
             {
                 var info = new InfoNodo { EsSeccionRaiz = true, SeccionId = sec.Id, Nombre = sec.NombreLimpio };
                 LanzarDialogoSubida(info);
@@ -512,8 +532,9 @@ namespace SCCosmos
             {
                 if (info.EsArchivo)
                 {
-                    string rutaFisica = Path.Combine(_rutaArchivosInternos, info.ArchivoVFS.NombreFisico);
-                    if (File.Exists(rutaFisica)) MostrarPreview(rutaFisica, info.ArchivoVFS.NombreOriginal);
+                    string ruta = DatabaseHelper.ExtraerDocumentoDesdeBD(info.ArchivoVFS.DocumentoId, info.ArchivoVFS.NombreArchivo);
+                    BtnAbrirOffice.Tag = info.ArchivoVFS;
+                    if (ruta != null && File.Exists(ruta)) MostrarPreview(ruta, info.ArchivoVFS.NombreOriginal);
                 }
                 else
                 {
@@ -525,6 +546,15 @@ namespace SCCosmos
                 }
             }
             else PreviewDefault.Visibility = Visibility.Visible;
+        }
+
+        // Se ha cambiado en su programa el que se está viendo.
+        private void DocumentoGuardado(int documentoId)
+        {
+            if (ArbolArchivos.SelectedItem is TreeViewItem { Tag: InfoNodo { EsArchivo: true } info } && info.ArchivoVFS.DocumentoId == documentoId && PreviewPdf.Visibility == Visibility.Visible)
+            {
+                try { PreviewPdf.Reload(); } catch (InvalidOperationException) { }
+            }
         }
 
         private void OcultarPreviews()
@@ -557,19 +587,19 @@ namespace SCCosmos
                 else if (extension == ".doc" || extension == ".docx")
                 {
                     IconoOffice.Symbol = Wpf.Ui.Controls.SymbolRegular.Document24; IconoOffice.Foreground = new SolidColorBrush((System.Windows.Media.Color)ColorConverter.ConvertFromString("#2B579A"));
-                    TxtNombreOffice.Text = nombreOriginal; BtnAbrirOffice.Content = "Abrir en Word"; BtnAbrirOffice.Tag = rutaFisica; PreviewOfficeDirecto.Visibility = Visibility.Visible;
+                    TxtNombreOffice.Text = nombreOriginal; BtnAbrirOffice.Content = "Abrir en Word"; PreviewOfficeDirecto.Visibility = Visibility.Visible;
                 }
                 else if (extension == ".xls" || extension == ".xlsx")
                 {
                     IconoOffice.Symbol = Wpf.Ui.Controls.SymbolRegular.DocumentData24; IconoOffice.Foreground = new SolidColorBrush((System.Windows.Media.Color)ColorConverter.ConvertFromString("#217346"));
-                    TxtNombreOffice.Text = nombreOriginal; BtnAbrirOffice.Content = "Abrir en Excel"; BtnAbrirOffice.Tag = rutaFisica; PreviewOfficeDirecto.Visibility = Visibility.Visible;
+                    TxtNombreOffice.Text = nombreOriginal; BtnAbrirOffice.Content = "Abrir en Excel"; PreviewOfficeDirecto.Visibility = Visibility.Visible;
                 }
                 else { TxtNombreArchivoPreview.Text = nombreOriginal; PreviewNoSoportado.Visibility = Visibility.Visible; }
             }
             catch { TxtNombreArchivoPreview.Text = nombreOriginal; PreviewNoSoportado.Visibility = Visibility.Visible; }
         }
 
-        private void BtnAbrirOffice_Click(object sender, RoutedEventArgs e) { if (sender is Wpf.Ui.Controls.Button btn && btn.Tag is string rutaFisica) try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(rutaFisica) { UseShellExecute = true }); } catch { } }
+        private void BtnAbrirOffice_Click(object sender, RoutedEventArgs e) { if (sender is Wpf.Ui.Controls.Button btn && btn.Tag is ArchivoVfs archivo) AbrirArchivo(archivo); }
 
         // =========================================================
         // CARGA DE TABLAS Y DESPLEGABLES
@@ -586,16 +616,59 @@ namespace SCCosmos
             DatosSCS.Clear(); foreach (var p in DatabaseHelper.ObtenerPersonas()) { string privs = p.Privilegios?.ToLower() ?? ""; string nom = p.Nombramiento?.ToLower() ?? ""; if (privs.Contains("scs") || privs.Contains("sustituto") || nom.Contains("scs") || nom.Contains("sustituto")) DatosSCS.Add(new HermanoSCS { Nombre = p.Nombre, Congregacion = p.CongregacionNombre, Telefono = p.Telefono, Email = !string.IsNullOrWhiteSpace(p.EmailJW) ? p.EmailJW : p.Email }); }
             TablaSCS.ItemsSource = DatosSCS;
         }
-        private void CargarTablaPotencial() { DatosPotencial.Clear(); string a = Path.Combine(DatabaseHelper.RutaDirectorioDatos, "Archivo_HermanosPotencial.json"); if (File.Exists(a)) { try { var l = JsonSerializer.Deserialize<List<HermanoPotencial>>(File.ReadAllText(a)); if (l != null) foreach (var h in l) { h.PropertyChanged += (s, e) => GuardarFilaPotencial(); DatosPotencial.Add(h); } } catch { } } TablaPotencial.ItemsSource = DatosPotencial; }
-        private void GuardarFilaPotencial() { try { File.WriteAllText(Path.Combine(DatabaseHelper.RutaDirectorioDatos, "Archivo_HermanosPotencial.json"), JsonSerializer.Serialize(DatosPotencial.ToList())); } catch { } }
-        private void BtnAñadirPotencial_Click(object sender, RoutedEventArgs e) { var h = new HermanoPotencial(); h.PropertyChanged += (s, ev) => GuardarFilaPotencial(); DatosPotencial.Add(h); GuardarFilaPotencial(); }
-        private void BtnEliminarPotencial_Click(object sender, RoutedEventArgs e) { if (sender is Wpf.Ui.Controls.Button btn && btn.Tag is HermanoPotencial h) { DatosPotencial.Remove(h); GuardarFilaPotencial(); } }
-        private void CmbPotencial_SelectionChanged(object sender, SelectionChangedEventArgs e) { GuardarFilaPotencial(); }
-        private void CargarTablaProblemas() { DatosProblemas.Clear(); string a = Path.Combine(DatabaseHelper.RutaDirectorioDatos, "Archivo_ProblemasPendientes.json"); if (File.Exists(a)) { try { var l = JsonSerializer.Deserialize<List<ProblemaPendiente>>(File.ReadAllText(a)); if (l != null) foreach (var p in l) { p.PropertyChanged += (s, e) => GuardarFilaProblema(); DatosProblemas.Add(p); } } catch { } } TablaProblemas.ItemsSource = DatosProblemas; }
-        private void GuardarFilaProblema() { try { File.WriteAllText(Path.Combine(DatabaseHelper.RutaDirectorioDatos, "Archivo_ProblemasPendientes.json"), JsonSerializer.Serialize(DatosProblemas.ToList())); } catch { } }
-        private void BtnAñadirProblema_Click(object sender, RoutedEventArgs e) { var p = new ProblemaPendiente(); p.PropertyChanged += (s, ev) => GuardarFilaProblema(); DatosProblemas.Add(p); GuardarFilaProblema(); }
-        private void BtnEliminarProblema_Click(object sender, RoutedEventArgs e) { if (sender is Wpf.Ui.Controls.Button btn && btn.Tag is ProblemaPendiente p) { DatosProblemas.Remove(p); GuardarFilaProblema(); } }
-        private void CmbProblema_SelectionChanged(object sender, SelectionChangedEventArgs e) { GuardarFilaProblema(); }
+        private void CargarTablaPotencial()
+        {
+            DatosPotencial.Clear();
+
+            foreach (FilaPotencial f in EnBase(ArchivoCircuitoDatos.LeerPotencial))
+            {
+                AnadirFila(DatosPotencial, new HermanoPotencial { Id = f.Id, PersonaId = f.PersonaId, Descripcion = f.Descripcion });
+            }
+
+            TablaPotencial.ItemsSource = DatosPotencial;
+        }
+
+        private void CargarTablaProblemas()
+        {
+            DatosProblemas.Clear();
+
+            foreach (FilaProblema f in EnBase(ArchivoCircuitoDatos.LeerProblemas))
+            {
+                AnadirFila(DatosProblemas, new ProblemaPendiente { Id = f.Id, Congregacion = f.Congregacion, Descripcion = f.Descripcion });
+            }
+
+            TablaProblemas.ItemsSource = DatosProblemas;
+        }
+
+        private void AnadirFila<T>(ObservableCollection<T> tabla, T fila) where T : INotifyPropertyChanged
+        {
+            fila.PropertyChanged += (_, _) => ProgramarGuardado();
+            tabla.Add(fila);
+        }
+
+        // Al dejar de escribir, no en cada letra (cada cambio viaja a los demás dispositivos).
+        private readonly System.Windows.Threading.DispatcherTimer _guardarTablas = new() { Interval = TimeSpan.FromMilliseconds(800) };
+
+        private void ProgramarGuardado() { _guardarTablas.Stop(); _guardarTablas.Start(); }
+
+        private void GuardarTablas()
+        {
+            _guardarTablas.Stop();
+
+            EnBase(c =>
+            {
+                foreach (HermanoPotencial h in DatosPotencial) ArchivoCircuitoDatos.GuardarPotencial(c, new FilaPotencial(h.Id, h.PersonaId, h.Descripcion ?? ""));
+                foreach (ProblemaPendiente p in DatosProblemas) ArchivoCircuitoDatos.GuardarProblema(c, new FilaProblema(p.Id, p.Congregacion ?? "", p.Descripcion ?? ""));
+                return true;
+            });
+        }
+
+        private void BtnAñadirPotencial_Click(object sender, RoutedEventArgs e) { AnadirFila(DatosPotencial, new HermanoPotencial()); GuardarTablas(); }
+        private void BtnEliminarPotencial_Click(object sender, RoutedEventArgs e) { if (sender is Wpf.Ui.Controls.Button btn && btn.Tag is HermanoPotencial h) { DatosPotencial.Remove(h); EnBase(c => { ArchivoCircuitoDatos.EliminarPotencial(c, h.Id); return true; }); } }
+        private void CmbPotencial_SelectionChanged(object sender, SelectionChangedEventArgs e) { ProgramarGuardado(); }
+        private void BtnAñadirProblema_Click(object sender, RoutedEventArgs e) { AnadirFila(DatosProblemas, new ProblemaPendiente()); GuardarTablas(); }
+        private void BtnEliminarProblema_Click(object sender, RoutedEventArgs e) { if (sender is Wpf.Ui.Controls.Button btn && btn.Tag is ProblemaPendiente p) { DatosProblemas.Remove(p); EnBase(c => { ArchivoCircuitoDatos.EliminarProblema(c, p.Id); return true; }); } }
+        private void CmbProblema_SelectionChanged(object sender, SelectionChangedEventArgs e) { ProgramarGuardado(); }
 
         // =========================================================
         // GENERACIÓN DE PDFs 
@@ -603,23 +676,22 @@ namespace SCCosmos
         private PdfFont GetFont(bool bold = false) { try { return PdfFontFactory.CreateFont(bold ? StandardFonts.HELVETICA_BOLD : StandardFonts.HELVETICA); } catch { return null; } }
         private void BtnGenerarPDF_Click(object sender, RoutedEventArgs e)
         {
-            if (ListaCategorias.SelectedItem is SeccionVFS sec)
+            if (ListaCategorias.SelectedItem is SeccionVfs sec)
             {
                 string nombreOriginal = $"Reporte_{sec.NombreLimpio}_{DateTime.Now.ToString("dd-MM-yyyy")}.pdf";
-                string nombreFisico = Guid.NewGuid().ToString() + ".pdf";
-                string rutaFinal = Path.Combine(_rutaArchivosInternos, nombreFisico);
+                using var memoria = new MemoryStream();
 
                 try
                 {
-                    using (PdfWriter writer = new PdfWriter(rutaFinal))
+                    using (PdfWriter writer = new PdfWriter(memoria))
                     using (PdfDocument pdf = new PdfDocument(writer))
                     using (Document doc = new Document(pdf))
                     {
                         doc.SetMargins(20, 20, 20, 20); doc.Add(new Paragraph(sec.NombreLimpio).SetFont(GetFont(true)).SetFontSize(16).SetTextAlignment(TextAlignment.CENTER).SetMarginBottom(20));
                         switch (sec.IdEspecial) { case 4: GenerarPDF_Oradores(doc); break; case 8: GenerarPDF_Organizacion(doc); break; case 10: GenerarPDF_SCS(doc); break; case 12: GenerarPDF_Potencial(doc); break; case 13: GenerarPDF_Historico(doc); break; case 14: GenerarPDF_Problemas(doc); break; }
                     }
-                    _registroArchivos.Add(new ArchivoVFS { SeccionId = sec.Id, CarpetaId = null, NombreOriginal = nombreOriginal, NombreFisico = nombreFisico });
-                    GuardarVFS(); ConstruirArbolVirtual(sec, sec.Id); System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(rutaFinal) { UseShellExecute = true });
+                    int id = EnBase(c => ArchivoCircuitoDatos.GuardarArchivo(c, sec.Id, nombreOriginal, memoria.ToArray()));
+                    Recargar(sec.Id); DocumentosAbiertos.Abrir(id, nombreOriginal);
                 }
                 catch (Exception ex) { MessageBox.Show($"Error generando el PDF:\n{ex.Message}", "Error PDF", MessageBoxButton.OK, MessageBoxImage.Error); }
             }
@@ -635,10 +707,7 @@ namespace SCCosmos
     // =========================================================
     // CLASES DE DATOS VFS Y TABLAS
     // =========================================================
-    public class SeccionVFS { public string Id { get; set; } = Guid.NewGuid().ToString(); public string NombreLimpio { get; set; } public int IdEspecial { get; set; } }
-    public class CarpetaVFS { public string Id { get; set; } = Guid.NewGuid().ToString(); public string SeccionId { get; set; } public string ParentId { get; set; } public string Nombre { get; set; } }
-    public class ArchivoVFS { public string Id { get; set; } = Guid.NewGuid().ToString(); public string SeccionId { get; set; } public string CarpetaId { get; set; } public string NombreOriginal { get; set; } public string NombreFisico { get; set; } }
-    public class InfoNodo { public bool EsSeccionRaiz { get; set; } public bool EsCarpeta { get; set; } public bool EsArchivo { get; set; } public string Nombre { get; set; } public string SeccionId { get; set; } public CarpetaVFS CarpetaVFS { get; set; } public ArchivoVFS ArchivoVFS { get; set; } }
+    public class InfoNodo { public bool EsSeccionRaiz { get; set; } public bool EsCarpeta { get; set; } public bool EsArchivo { get; set; } public string Nombre { get; set; } public string SeccionId { get; set; } public CarpetaVfs CarpetaVFS { get; set; } public ArchivoVfs ArchivoVFS { get; set; } }
     public class HermanoSCS { public string Nombre { get; set; } public string Congregacion { get; set; } public string Telefono { get; set; } public string Email { get; set; } }
     public class HermanoDropdown { public int Id { get; set; } public string Nombre { get; set; } public string Congregacion { get; set; } public string NombreMuestra => $"{Nombre} ({Congregacion})"; }
     public class HermanoPotencial : INotifyPropertyChanged { public string Id { get; set; } = Guid.NewGuid().ToString(); private int _personaId; public int PersonaId { get => _personaId; set { _personaId = value; OnPropertyChanged("PersonaId"); } } private string _descripcion; public string Descripcion { get => _descripcion; set { _descripcion = value; OnPropertyChanged("Descripcion"); } } public event PropertyChangedEventHandler PropertyChanged; protected void OnPropertyChanged(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name)); }

@@ -5362,6 +5362,10 @@ namespace SCCosmos
                 tempPath,
                 LimpiarNombreArchivoTemporal(nombreArchivo));
 
+            // Abierto en otro programa y con cambios que aún no están en la base: no se pisa.
+            if (File.Exists(filePath) && DocumentosAbiertos.TieneCambios(documentoId))
+                return filePath;
+
             bool escribir = true;
 
             try
@@ -5369,7 +5373,8 @@ namespace SCCosmos
                 if (File.Exists(filePath))
                 {
                     var info = new FileInfo(filePath);
-                    escribir = info.Length != contenido.LongLength;
+                    escribir = info.Length != contenido.LongLength
+                        || !File.ReadAllBytes(filePath).AsSpan().SequenceEqual(contenido);
                 }
             }
             catch
@@ -5506,6 +5511,42 @@ namespace SCCosmos
             return lista;
         }
 
+        /// <summary>
+        /// El S-303 de una visita (el mes, «yyyy-MM»), con su copia temporal; null si no hay. Solo lee
+        /// ese: ObtenerDocumentos("S-303") sacaría los de todas las visitas.
+        /// </summary>
+        public static ArchivoDocumento ObtenerS303(string codigo, string mes)
+        {
+            int? id;
+
+            using (var connection = new SqliteConnection(ConnectionString))
+            {
+                connection.Open();
+                id = SCCosmos.Sincro.ArchivoCircuitoDatos.IdS303(connection, codigo ?? "", mes);
+            }
+
+            if (id == null) return null;
+
+            string nombre = SCCosmos.Sincro.ArchivoCircuitoDatos.NombreS303(codigo, mes);
+
+            return new ArchivoDocumento
+            {
+                Id = id.Value,
+                NombreArchivo = nombre,
+                RutaLocal = ExtraerDocumentoDesdeBD(id.Value, nombre),
+                Categoria = SCCosmos.Sincro.ArchivoCircuitoDatos.CategoriaS303
+            };
+        }
+
+        public static void ActualizarContenidoDocumento(int documentoId, byte[] contenido)
+        {
+            using (var connection = new SqliteConnection(ConnectionString))
+            {
+                connection.Open();
+                SCCosmos.Sincro.ArchivoCircuitoDatos.CambiarContenido(connection, documentoId, contenido);
+            }
+        }
+
         public static void ActualizarDocumentoDesdeArchivo(
             int documentoId,
             string rutaArchivo)
@@ -5559,6 +5600,8 @@ namespace SCCosmos
                 cmd.Parameters.AddWithValue("$id", id);
                 cmd.ExecuteNonQuery();
             }
+
+            DocumentosAbiertos.Olvidar(id);
 
             // Limpieza únicamente de la copia temporal local.
             try

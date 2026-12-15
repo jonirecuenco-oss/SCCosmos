@@ -41,6 +41,11 @@ public sealed class SincroAlmacen
     public const int TamanoLote =
         200;
 
+    // Un lote con varios archivos de Documentos no pasa de esto (salvo que uno solo ya lo pase): un
+    // mensaje de más de 32 MB, ya codificado, no se admite, y el dispositivo no recibiría nada más.
+    private const long MaxBytesLote =
+        8 * 1024 * 1024;
+
 
     private readonly string _rutaDb;
 
@@ -695,9 +700,14 @@ public sealed class SincroAlmacen
         // Las filas se leen fuera del lector (otra consulta en la
         // misma conexión).
 
-        foreach (CambioSincro cambio in
-                 resultado)
+        long bytes =
+            0;
+
+        for (int i = 0; i < resultado.Count; i++)
         {
+            CambioSincro cambio =
+                resultado[i];
+
             if (cambio.Tipo == "D")
             {
                 continue;
@@ -730,6 +740,28 @@ public sealed class SincroAlmacen
 
                 continue;
             }
+
+            long suyos =
+                fila.Values.Sum(
+                    valor => valor is byte[] contenido
+                        ? contenido.LongLength
+                        : valor is string texto
+                            ? texto.Length
+                            : 8L);
+
+            // Lo que ya no cabe, en el lote siguiente.
+            if (i > 0
+                && bytes + suyos > MaxBytesLote)
+            {
+                resultado.RemoveRange(
+                    i,
+                    resultado.Count - i);
+
+                break;
+            }
+
+            bytes +=
+                suyos;
 
             cambio.Fila =
                 fila;

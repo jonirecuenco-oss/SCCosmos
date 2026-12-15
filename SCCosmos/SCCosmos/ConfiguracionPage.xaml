@@ -50,7 +50,7 @@
                 <TextBlock Text="🌐 GLOBAL (Sincronizado en todos tus dispositivos)" FontSize="15" FontWeight="Bold" Margin="0,0,0,10"/>
 
                 <!-- TARJETA: DATOS PERSONALES -->
-                <ui:Card Padding="20" Margin="0,0,0,15">
+                <ui:Card Padding="20" Margin="0,0,0,30">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
@@ -176,29 +176,6 @@
                                 </Grid>
                                 <TextBlock x:Name="TxtEstadoGoogle" Foreground="{DynamicResource TextFillColorTertiaryBrush}" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"/>
                             </StackPanel>
-                        </StackPanel>
-                    </Grid>
-                </ui:Card>
-
-                <!-- TARJETA: ARCHIVO DEL CIRCUITO -->
-                <ui:Card x:Name="CardArchivoCircuito" Padding="20" Margin="0,0,0,30">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-                        <ui:SymbolIcon Grid.Column="0" Symbol="Briefcase24" FontSize="36" Margin="0,0,20,0" VerticalAlignment="Center" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
-                        <StackPanel Grid.Column="1">
-                            <TextBlock Text="Archivo del Circuito" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,5"/>
-                            <TextBlock Text="Ruta general donde se guarda el archivo y correspondencia del circuito." Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="13" Margin="0,0,0,10"/>
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <ui:TextBox x:Name="TxtRutaArchivoCircuito" Grid.Column="0" IsReadOnly="True"/>
-                                <ui:Button Grid.Column="1" Content="Examinar" Margin="10,0,0,0" Appearance="Secondary" Icon="{ui:SymbolIcon Folder24}" Click="BtnRutaArchivoCircuito_Click"/>
-                            </Grid>
                         </StackPanel>
                     </Grid>
                 </ui:Card>

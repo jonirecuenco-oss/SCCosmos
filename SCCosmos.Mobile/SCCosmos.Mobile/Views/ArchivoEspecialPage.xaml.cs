@@ -1,52 +1,31 @@
-using System.Text.Json;
-
 using Microsoft.Maui.ApplicationModel.DataTransfer;
 using Microsoft.Maui.Storage;
 
 using SCCosmos.Mobile.Data;
 using SCCosmos.Mobile.Models;
 using SCCosmos.Mobile.Services;
+using SCCosmos.Sincro;
 
 namespace SCCosmos.Mobile.Views;
 
 /// <summary>
 /// Secciones especiales del Archivo del circuito: hermanos con
-/// potencial (Archivo_HermanosPotencial.json) y problemas pendientes
-/// (Archivo_ProblemasPendientes.json). Lee y edita los mismos JSON
-/// que WPF.
+/// potencial y problemas pendientes. En la base, como en Windows.
 /// </summary>
 public partial class ArchivoEspecialPage : ContentPage
 {
     private readonly bool _esPotencial;
 
-    private readonly string _raiz;
-
-    private const string JsonPotencial =
-        "Archivo_HermanosPotencial.json";
-
-    private const string JsonProblemas =
-        "Archivo_ProblemasPendientes.json";
-
-    private List<HermanoPotencialMobile> _potenciales =
-        new();
-
-    private List<ProblemaPendienteMobile> _problemas =
-        new();
-
     private Dictionary<int, string> _nombres =
         new();
 
     public ArchivoEspecialPage(
-        bool esPotencial,
-        string raiz)
+        bool esPotencial)
     {
         InitializeComponent();
 
         _esPotencial =
             esPotencial;
-
-        _raiz =
-            raiz ?? "";
 
         Title =
             esPotencial
@@ -70,12 +49,10 @@ public partial class ArchivoEspecialPage : ContentPage
         {
             if (_esPotencial)
             {
-                _potenciales =
-                    Deserializar<List<HermanoPotencialMobile>>(
-                        await SyncFolderService
-                            .LeerTextoAsync(
-                                _raiz,
-                                JsonPotencial));
+                List<FilaPotencial> potenciales =
+                    await Task.Run(
+                        () => DatabaseHelper.EnArchivo(
+                            ArchivoCircuitoDatos.LeerPotencial));
 
                 _nombres =
                     (await Task.Run(
@@ -85,7 +62,7 @@ public partial class ArchivoEspecialPage : ContentPage
                         p => p.NombreMostrarTabla);
 
                 Lista.ItemsSource =
-                    _potenciales
+                    potenciales
                         .Select(p => new ItemEspecialUi
                         {
                             Id = p.Id,
@@ -101,15 +78,13 @@ public partial class ArchivoEspecialPage : ContentPage
             }
             else
             {
-                _problemas =
-                    Deserializar<List<ProblemaPendienteMobile>>(
-                        await SyncFolderService
-                            .LeerTextoAsync(
-                                _raiz,
-                                JsonProblemas));
+                List<FilaProblema> problemas =
+                    await Task.Run(
+                        () => DatabaseHelper.EnArchivo(
+                            ArchivoCircuitoDatos.LeerProblemas));
 
                 Lista.ItemsSource =
-                    _problemas
+                    problemas
                         .Select(p => new ItemEspecialUi
                         {
                             Id = p.Id,
@@ -129,50 +104,6 @@ public partial class ArchivoEspecialPage : ContentPage
                 "No se pudo cargar: " +
                 ex.Message,
                 "Aceptar");
-        }
-    }
-
-    private static T Deserializar<T>(
-        string texto)
-        where T : new()
-    {
-        if (string.IsNullOrWhiteSpace(
-                texto))
-        {
-            return new T();
-        }
-
-        try
-        {
-            return JsonSerializer.Deserialize<T>(
-                       texto)
-                   ?? new T();
-        }
-        catch
-        {
-            return new T();
-        }
-    }
-
-    private async Task GuardarAsync()
-    {
-        if (_esPotencial)
-        {
-            await SyncFolderService
-                .EscribirTextoAsync(
-                    _raiz,
-                    JsonPotencial,
-                    JsonSerializer.Serialize(
-                        _potenciales));
-        }
-        else
-        {
-            await SyncFolderService
-                .EscribirTextoAsync(
-                    _raiz,
-                    JsonProblemas,
-                    JsonSerializer.Serialize(
-                        _problemas));
         }
     }
 
@@ -228,12 +159,13 @@ public partial class ArchivoEspecialPage : ContentPage
                         "Guardar",
                         "Cancelar");
 
-                _potenciales.Add(
-                    new HermanoPotencialMobile
-                    {
-                        PersonaId = persona.Id,
-                        Descripcion = descripcion ?? ""
-                    });
+                DatabaseHelper.EnArchivo(
+                    c => ArchivoCircuitoDatos.GuardarPotencial(
+                        c,
+                        new FilaPotencial(
+                            Guid.NewGuid().ToString(),
+                            persona.Id,
+                            descripcion ?? "")));
             }
             else
             {
@@ -257,15 +189,14 @@ public partial class ArchivoEspecialPage : ContentPage
                         "Guardar",
                         "Cancelar");
 
-                _problemas.Add(
-                    new ProblemaPendienteMobile
-                    {
-                        Congregacion = congregacion.Trim(),
-                        Descripcion = descripcion ?? ""
-                    });
+                DatabaseHelper.EnArchivo(
+                    c => ArchivoCircuitoDatos.GuardarProblema(
+                        c,
+                        new FilaProblema(
+                            Guid.NewGuid().ToString(),
+                            congregacion.Trim(),
+                            descripcion ?? "")));
             }
-
-            await GuardarAsync();
 
             await CargarAsync();
         }
@@ -305,16 +236,14 @@ public partial class ArchivoEspecialPage : ContentPage
 
         if (_esPotencial)
         {
-            _potenciales.RemoveAll(
-                p => p.Id == item.Id);
+            DatabaseHelper.EnArchivo(
+                c => ArchivoCircuitoDatos.EliminarPotencial(c, item.Id));
         }
         else
         {
-            _problemas.RemoveAll(
-                p => p.Id == item.Id);
+            DatabaseHelper.EnArchivo(
+                c => ArchivoCircuitoDatos.EliminarProblema(c, item.Id));
         }
-
-        await GuardarAsync();
 
         await CargarAsync();
     }

@@ -63,6 +63,7 @@ internal static class Programa
             BajasDesdeJwHub();
             NavegadoresParaJwOrg();
             EsquemaDeUnPcNuevo();
+            ArchivoDelCircuito();
             ResumenDeDescargas();
             ContactosDeFichaNws();
             RegistroS13ConTipo();
@@ -2071,6 +2072,91 @@ internal static class Programa
             DescargadorStreamJW.TextoResumen(new Dictionary<string, int> { ["es"] = 3, ["val"] = 5 }, new[] { "JW Stream no se ha abierto." })
             + " / " + DescargadorStreamJW.TextoResumen(new Dictionary<string, int>(), Array.Empty<string>()),
             "8 archivos nuevos: 5 en «val», 3 en «es».\n\n⚠ JW Stream no se ha abierto. / No había archivos nuevos.");
+
+    // El Archivo del circuito, en la base: secciones, carpetas, archivos y el S-303 de cada visita.
+    private static void ArchivoDelCircuito()
+    {
+        using var c = new SqliteConnection($"Data Source={DatabaseHelper.RutaBaseDatos};Pooling=False");
+        c.Open();
+        byte[] Datos(string texto) => System.Text.Encoding.UTF8.GetBytes(texto);
+        string Arbol(string seccion, string desde = null) { var a = ArchivoCircuitoDatos.Leer(c); string Rama(string id, int nivel) => string.Concat(a.Carpetas.Where(x => x.SeccionId == seccion && x.ParentId == id).OrderBy(x => x.Orden).ThenBy(x => x.Nombre)
+            .Select(x => $"[{x.Nombre}{(x.Fija ? "" : "*")}: {string.Join(", ", a.Archivos.Where(z => z.CarpetaId == x.Id).Select(z => z.NombreOriginal))}{Rama(x.Id, nivel + 1)}]")); return Rama(desde, 0); }
+
+        Exec("INSERT INTO Congregaciones (Codigo, Nombre) VALUES ('A1', 'Archivo Inventado')");
+        foreach (var (fecha, actividad, tipo) in new[] { ("2025-09-09", "Visita", "Visita SC"), ("2026-03-03", "Visita", "Visita de SCS"), ("2026-08-01", "Visita", ""), ("2026-10-27", "", "Visita SC") })
+            Exec($"INSERT INTO Semanas (FechaMartes, Actividad, Congregacion, Tipo) VALUES ('{fecha} 00:00:00', '{actividad}', 'Archivo Inventado', '{tipo}')");
+        Exec("INSERT INTO Documentos (Categoria, NombreArchivo) VALUES ('S-303', 'S-303_A1_2026-08.pdf')");
+
+        Ver("Archivo: las secciones de siempre, sin guardar nada", $"{ArchivoCircuitoDatos.Leer(c).Secciones.Count} · {ArchivoCircuitoDatos.Leer(c).Secciones[0].NombreLimpio} · {Texto("SELECT count(*) FROM Configuracion WHERE Clave LIKE 'Archivo\\_%' ESCAPE '\\'")}", "15 · S-303 Y S-2 · 0");
+        Ver("Archivo: en «S-303 y S-2», cada visita del calendario (lo que no es de un martes, no) y «Entre visitas»", Arbol("s1", "cA1"),
+            "[Entre visitas: ][Visita 1 · septiembre de 2025: ][Visita 2 · marzo de 2026 (SCS): ][Visita 3 · octubre de 2026: ]");
+
+        ArchivoCircuitoDatos.GuardarArchivo(c, ArchivoCircuitoDatos.CarpetaVisita("A1", "2026-10"), "S-303 - Inventado.pdf", Datos("informe"));
+        ArchivoCircuitoDatos.GuardarArchivo(c, ArchivoCircuitoDatos.CarpetaVisita("A1", "2026-10"), "Carta de nombramientos.pdf", Datos("carta"));
+        ArchivoCircuitoDatos.GuardarArchivo(c, ArchivoCircuitoDatos.CarpetaEntreVisitas("A1"), "Carta de baja.pdf", Datos("baja"));
+        ArchivoCircuitoDatos.GuardarArchivo(c, ArchivoCircuitoDatos.CarpetaVisita("A1", "2025-01"), "Carta antigua.pdf", Datos("antigua"));
+        Ver("Archivo: cada uno en su visita, también si la visita ya no está en el calendario", Arbol("s1", "cA1"),
+            "[Entre visitas: Carta de baja.pdf][Visita 1 · septiembre de 2025: ][Visita 2 · marzo de 2026 (SCS): ][Visita 3 · octubre de 2026: S-303 - Archivo Inventado.pdf, Carta de nombramientos.pdf][enero de 2025 (sin visita en el calendario): Carta antigua.pdf]");
+
+        ArchivoDocumento s303 = DatabaseHelper.ObtenerS303("A1", "2026-10");
+        Ver("Archivo: el S-303 subido ahí es el de Visitas › S-303", $"{s303?.NombreArchivo} · {File.ReadAllText(s303!.RutaLocal)} · {DatabaseHelper.ObtenerS303("A1", "2026-08")?.NombreArchivo ?? "el vacío no cuenta"}", "S-303_A1_2026-10.pdf · informe · el vacío no cuenta");
+
+        VisitasPage.CodigoPendiente = "A1"; VisitasPage.NombrePendiente = "Archivo Inventado"; VisitasPage.MesPendiente = "2026-10";
+        var visita = new VisitasPage();
+        typeof(VisitasPage).GetField("_congreCodigo", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(visita, "A1");
+        typeof(VisitasPage).GetField("_mesS303", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(visita, new DateTime(2026, 10, 1));
+        typeof(VisitasPage).GetMethod("CargarS303yS2", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(visita, null);
+        var enVisita = ((ItemsControl)visita.FindName("ListaS303")).Items.Cast<VisitasPage.DocumentoS303UI>().Single();
+        Ver("Visitas › S-303: sale el de esa visita, para abrirlo y editarlo", $"{enVisita.DocumentoOriginal.Id == s303.Id} · {enVisita.EsPlantilla} · {enVisita.TextoBoton}", "True · False · ✏️ Abrir / Editar");
+
+        // Editado en otro programa: se guarda cada vez, no solo la primera.
+        DocumentosAbiertos.Vigilar(s303.Id, s303.RutaLocal);
+        string EnBase() => System.Text.Encoding.UTF8.GetString(ArchivoCircuitoDatos.LeerArchivo(c, s303.Id));
+        File.WriteAllText(s303.RutaLocal, "informe a medias"); DocumentosAbiertos.GuardarCambios(); string aMedias = EnBase(); DocumentosAbiertos.GuardarCambios(); string primero = EnBase();
+        File.WriteAllText(s303.RutaLocal, "informe terminado"); bool sinGuardar = DocumentosAbiertos.TieneCambios(s303.Id); DatabaseHelper.ObtenerS303("A1", "2026-10"); string copia = File.ReadAllText(s303.RutaLocal);
+        int guardados = DocumentosAbiertos.GuardarCambios(ya: true);
+        Ver("S-303 abierto: espera a que se termine de escribir, no se pisa lo que aún no está guardado y se guarda cada vez", $"{aMedias} / {primero} / {sinGuardar} / {copia} / {guardados} / {EnBase()} / {DocumentosAbiertos.GuardarCambios(ya: true)}",
+            "informe / informe a medias / True / informe terminado / 1 / informe terminado / 0");
+        Exec($"UPDATE Documentos SET ContenidoArchivo = CAST('informe de otro PC' AS BLOB) WHERE Id = {s303.Id}");
+        Ver("S-303 abierto: lo que llega de otro dispositivo, sí se ve", File.ReadAllText(DatabaseHelper.ObtenerS303("A1", "2026-10").RutaLocal), "informe de otro PC");
+        ArchivoCircuitoDatos.GuardarArchivo(c, ArchivoCircuitoDatos.CarpetaVisita("A1", "2026-10"), "El S-303 bueno.pdf", Datos("sustituto"));
+        Ver("Archivo: otro S-303 de la misma visita sustituye al que había", $"{EnBase()} · {Texto("SELECT count(*) FROM Documentos WHERE NombreArchivo = 'S-303_A1_2026-10.pdf'")}", "sustituto · 1");
+
+        string seccion = ArchivoCircuitoDatos.CrearSeccion(c, "MÍA"), carpeta = ArchivoCircuitoDatos.CrearCarpeta(c, seccion, null, "Uno"), dentro = ArchivoCircuitoDatos.CrearCarpeta(c, seccion, carpeta, "Dos");
+        int suyo = ArchivoCircuitoDatos.GuardarArchivo(c, dentro, "a.txt", Datos("a")); ArchivoCircuitoDatos.GuardarArchivo(c, seccion, "suelto.txt", Datos("b"));
+        ArchivoCircuitoDatos.RenombrarArchivo(c, suyo, "b.txt"); ArchivoCircuitoDatos.RenombrarCarpeta(c, ArchivoCircuitoDatos.Leer(c).Carpetas.Single(x => x.Id == carpeta), "Primera");
+        Ver("Archivo: secciones y carpetas propias", $"{ArchivoCircuitoDatos.Leer(c).Secciones[^1].NombreLimpio} {Arbol(seccion)} {ArchivoCircuitoDatos.Leer(c).Archivos.Single(x => x.SeccionId == seccion && x.CarpetaId == null).NombreOriginal}", "MÍA [Primera*: [Dos*: b.txt]] suelto.txt");
+        ArchivoCircuitoDatos.EliminarCarpeta(c, ArchivoCircuitoDatos.Leer(c).Carpetas.Single(x => x.Id == carpeta));
+        string sinCarpeta = Arbol(seccion) + Texto($"SELECT count(*) FROM Documentos WHERE Id = {suyo}"); ArchivoCircuitoDatos.EliminarSeccion(c, ArchivoCircuitoDatos.Leer(c).Secciones[^1]);
+        ArchivoCircuitoDatos.EliminarSeccion(c, ArchivoCircuitoDatos.Leer(c).Secciones.Single(s => s.IdEspecial == 15)); string s303fija; try { ArchivoCircuitoDatos.EliminarSeccion(c, ArchivoCircuitoDatos.Leer(c).Secciones[0]); s303fija = "se borró"; } catch (InvalidOperationException) { s303fija = "no se puede"; }
+        Ver("Archivo: al borrar, con todo lo suyo; la de los S-303, no", $"{sinCarpeta} · {ArchivoCircuitoDatos.Leer(c).Secciones.Count} · {s303fija} · {Texto("SELECT count(*) FROM Documentos WHERE NombreArchivo = 'suelto.txt'")}", "0 · 14 · no se puede · 0");
+        string grande; try { ArchivoCircuitoDatos.GuardarArchivo(c, "s3", "enorme.pdf", new byte[ArchivoCircuitoDatos.MaxBytes + 1]); grande = "se guardó"; } catch (InvalidOperationException e) { grande = e.Message; }
+        Ver("Archivo: uno demasiado grande, que no podría sincronizarse, no se guarda y se dice", grande, "«enorme.pdf» ocupa 20 MB y el máximo por archivo es 20 MB.");
+
+        var problema = new FilaProblema("p1", "Archivo Inventado", "uno"); ArchivoCircuitoDatos.GuardarProblema(c, problema); ArchivoCircuitoDatos.GuardarProblema(c, new FilaProblema("p2", "", "dos")); ArchivoCircuitoDatos.GuardarProblema(c, problema with { Descripcion = "uno, cambiado" });
+        ArchivoCircuitoDatos.GuardarPotencial(c, new FilaPotencial("h1", 7, "bueno")); string potencial = string.Join(",", ArchivoCircuitoDatos.LeerPotencial(c)); ArchivoCircuitoDatos.EliminarPotencial(c, "h1");
+        Ver("Archivo: problemas pendientes y hermanos con potencial, en la base y en su orden", $"{string.Join(" / ", ArchivoCircuitoDatos.LeerProblemas(c).Select(p => p.Descripcion))} · {potencial} · {ArchivoCircuitoDatos.LeerPotencial(c).Count}", "uno, cambiado / dos · FilaPotencial { Id = h1, PersonaId = 7, Descripcion = bueno } · 0");
+
+        // Lo de antes: listas JSON y archivos sueltos en una carpeta.
+        string vieja = Path.Combine(Path.GetTempPath(), "sccosmos_arch_" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(Path.Combine(vieja, "ArchivosGuardados"));
+        File.WriteAllText(Path.Combine(vieja, "Archivo_SeccionesVFS.json"), """[{"Id":"A","NombreLimpio":"S-303 Y S-2","IdEspecial":1},{"Id":"B","NombreLimpio":"JUDICIALES","IdEspecial":3},{"Id":"C","NombreLimpio":"OTRA","IdEspecial":0}]""");
+        File.WriteAllText(Path.Combine(vieja, "Archivo_CarpetasVFS.json"), """[{"Id":"1","SeccionId":"A","ParentId":null,"Nombre":"Archivo Inventado"},{"Id":"2","SeccionId":"A","ParentId":"1","Nombre":"Visita 1"},{"Id":"3","SeccionId":"A","ParentId":"1","Nombre":"Visita 6"},{"Id":"4","SeccionId":"C","ParentId":null,"Nombre":"Propia"}]""");
+        File.WriteAllText(Path.Combine(vieja, "Archivo_FicherosVFS.json"), """[{"Id":"x","SeccionId":"A","CarpetaId":"2","NombreOriginal":"Carta vieja.pdf","NombreFisico":"x.pdf"},{"Id":"y","SeccionId":"C","CarpetaId":"4","NombreOriginal":"propio.txt","NombreFisico":"y.txt"},{"Id":"z","SeccionId":"B","CarpetaId":null,"NombreOriginal":"perdido.txt","NombreFisico":"z.txt"}]""");
+        File.WriteAllText(Path.Combine(vieja, "Archivo_ProblemasPendientes.json"), """[{"Id":"p9","Congregacion":"X","Descripcion":"viejo"}]""");
+        File.WriteAllText(Path.Combine(vieja, "ArchivosGuardados", "x.pdf"), "x"); File.WriteAllText(Path.Combine(vieja, "ArchivosGuardados", "y.txt"), "y");
+        var pasado = ArchivoCircuitoPage.PasarCarpetaAntigua(vieja); string listas = string.Join(",", Directory.GetFiles(vieja).Select(Path.GetExtension).Distinct());
+        foreach (string ruta in Directory.GetFiles(vieja)) File.Move(ruta, ruta.Replace(".pasado", "")); var otraVez = ArchivoCircuitoPage.PasarCarpetaAntigua(vieja);
+        Ver("Archivo: lo que había en la carpeta de antes pasa a la base una sola vez, aunque se repita", $"{pasado} {listas} {otraVez} · {Arbol("s1", "cA1").Split("][")[1]} · {Arbol("s-C")} · {ArchivoCircuitoDatos.Leer(c).Secciones.Single(s => s.IdEspecial == 3).NombreLimpio} · {ArchivoCircuitoDatos.LeerProblemas(c).Count}",
+            "(2, 1) .pasado (0, 1) · Visita 1 · septiembre de 2025: Carta vieja.pdf · [Propia*: propio.txt] · JUDICIALES · 3");
+        Directory.Delete(vieja, true);
+
+        // Muchos archivos seguidos: en varios lotes, sin pasar de lo que admite un mensaje, y sin dejarse ninguno.
+        var almacen = new SincroAlmacen(DatabaseHelper.RutaBaseDatos, "pruebas"); almacen.Asegurar(); long desde = almacen.ObtenerUltimoSeq(); var azar = new Random(1);
+        for (int i = 0; i < 9; i++) { var b = new byte[3 * 1024 * 1024]; azar.NextBytes(b); ArchivoCircuitoDatos.GuardarArchivo(c, "s6", $"grande{i}.bin", b); }
+        var lotes = new List<int>(); int mayor = 0; for (var l = almacen.ObtenerPendientes(desde); l.Count > 0; l = almacen.ObtenerPendientes(l[^1].Seq)) { lotes.Add(l.Count); mayor = Math.Max(mayor, SincroMensajes.Lote(l).Length); }
+        Ver("Sincronización: 27 MB en archivos salen en varios lotes pequeños", $"{lotes.Sum()} en {lotes.Count}; el mayor, menos de 12 MB: {mayor < 12 * 1024 * 1024}", "9 en 5; el mayor, menos de 12 MB: True");
+        Exec("DELETE FROM Documentos WHERE NombreArchivo LIKE 'grande%'");
+    }
 
     // Programa de la visita: en pantalla, los nombres de Configuración; en la base, «SC», «Esposa» o «Ambos».
     private static void NombresDelPrograma()

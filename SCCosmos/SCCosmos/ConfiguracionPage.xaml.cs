@@ -54,7 +54,6 @@ namespace SCCosmos
             if (!PerfilAcceso.AccesoCompleto)
             {
                 CardJwHub.Visibility = Visibility.Collapsed;
-                CardArchivoCircuito.Visibility = Visibility.Collapsed;
 
                 // La sincronización entre dispositivos la puede ajustar
                 // también la esposa (su equipo necesita sus direcciones,
@@ -383,7 +382,6 @@ namespace SCCosmos
             TxtClaveTomTom.Password = ProgramaWebPc.ClaveTomTom();
             PintarEstadoGoogle();
             TxtNumCircuito.Text = _campos.Leer("NumeroCircuito");
-            TxtRutaArchivoCircuito.Text = _campos.Leer("RutaArchivoCircuito");
 
             // 2. CARGAR DATOS LOCALES (Este PC)
 
@@ -430,7 +428,6 @@ namespace SCCosmos
                     SCCosmos.Sincro.RequisitoHoras.ClaveNacimientoEsposa,
                     SCCosmos.Sincro.RequisitoHoras.EscribirNacimiento(FechaNacimientoEsposa.SelectedDate));
                 _campos.Guardar("NumeroCircuito", TxtNumCircuito.Text);
-                _campos.Guardar("RutaArchivoCircuito", TxtRutaArchivoCircuito.Text);
 
                 // 2. GUARDAR DATOS LOCALES
                 if (!Directory.Exists(_rutaAppData)) Directory.CreateDirectory(_rutaAppData);
@@ -477,7 +474,6 @@ namespace SCCosmos
                          TxtNombreEsposa,
                          TxtApellidoEsposa,
                          TxtNumCircuito,
-                         TxtRutaArchivoCircuito,
                          TxtRutaDescargas
                      })
             {
@@ -1202,20 +1198,6 @@ namespace SCCosmos
         // =========================================================================
         // MÉTODOS DE EXAMINAR CARPETAS
         // =========================================================================
-
-        private void BtnRutaArchivoCircuito_Click(object sender, RoutedEventArgs e)
-        {
-            var dialog = new Microsoft.Win32.OpenFolderDialog
-            {
-                Title = "Selecciona la carpeta raíz del Archivo del Circuito",
-                InitialDirectory = string.IsNullOrEmpty(TxtRutaArchivoCircuito.Text) ? Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) : TxtRutaArchivoCircuito.Text
-            };
-            if (dialog.ShowDialog() == true)
-            {
-                TxtRutaArchivoCircuito.Text = dialog.FolderName;
-                GuardarTodo();
-            }
-        }
 
         private void BtnRutaDescargas_Click(object sender, RoutedEventArgs e)
         {

@@ -154,13 +154,6 @@
                                FontSize="12"/>
                         <Entry x:Name="TxtNumCircuito" TextColor="{StaticResource TextoPrincipal}"/>
 
-                        <Label Text="Carpeta del Archivo del circuito (subcarpeta de la carpeta sincronizada; vacío = misma carpeta)"
-                               TextColor="{StaticResource TextoTerciario}"
-                               FontSize="12"/>
-                        <Entry x:Name="TxtRutaArchivoCircuito"
-                               Placeholder="p. ej. ArchivoCircuito"
-                               TextColor="{StaticResource TextoPrincipal}"/>
-
                     </VerticalStackLayout>
 
                     <Label x:Name="LblResultadoGlobal"
