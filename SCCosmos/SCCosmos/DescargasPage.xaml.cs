@@ -119,7 +119,8 @@ namespace SCCosmos
                 // Al terminar, actualizamos el explorador automáticamente
                 CargarExplorador();
 
-                MessageBox.Show("¡Todas las descargas han finalizado correctamente!", "Proceso Completado", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show("Descargas terminadas.\n\n" + DescargadorStreamJW.Resumen(), "Descargas", MessageBoxButton.OK,
+                    DescargadorStreamJW.HuboAvisos ? MessageBoxImage.Warning : MessageBoxImage.Information);
             }
             catch (Exception ex)
             {

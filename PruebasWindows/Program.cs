@@ -2079,6 +2079,10 @@ internal static class Programa
         Ver("Descargas en valenciano: cada vídeo, en su resolución más baja; sin los programas completos",
             string.Join(" / ", DescargadorStreamJW.VideosDeCategoria(json).Select(v => $"{v.Titulo}|{v.Url}")),
             "Adoració: la prova|https://ejemplo.invalid/a_240.mp4 / Sense resolució|https://ejemplo.invalid/c.mp4");
+        Ver("Descargas: al terminar, lo nuevo por idioma y lo que no se ha podido",
+            DescargadorStreamJW.TextoResumen(new Dictionary<string, int> { ["es"] = 3, ["val"] = 62 }, new[] { "JW Stream no se ha abierto." })
+            + " / " + DescargadorStreamJW.TextoResumen(new Dictionary<string, int>(), Array.Empty<string>()),
+            "65 archivos nuevos: 62 en «val», 3 en «es».\n\n⚠ JW Stream no se ha abierto. / No había archivos nuevos.");
         Ver("Descargas en valenciano: una categoría sin vídeos no falla", DescargadorStreamJW.VideosDeCategoria("{\"category\":{\"key\":\"X\"}}").Count.ToString(), "0");
     }
 

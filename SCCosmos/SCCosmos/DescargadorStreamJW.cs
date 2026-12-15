@@ -43,6 +43,7 @@ namespace SCCosmos
 
             EstaDescargando = true;
             DescargaCambiada?.Invoke(true);
+            EmpezarRegistro();
 
             string perfilClonado = NavegadorAutomatico.ClonarPerfil(rutaPerfilFirefox, "_TempStream");
 
@@ -58,6 +59,23 @@ namespace SCCosmos
                 if (!Directory.Exists(carpetaTemp)) Directory.CreateDirectory(carpetaTemp);
 
                 LimpiarCarpetaTemporal(carpetaTemp);
+
+                var categoriasJw = new Dictionary<string, string>();
+                if (opciones.JwOrg_AdoracionMatutina) categoriasJw.Add("Adoración matutina", "https://www.jw.org/es/biblioteca/videos/#es/categories/VODPgmEvtMorningWorship");
+                if (opciones.JwOrg_DiscursosBroadcasting) categoriasJw.Add("Discursos JW Broadcasting", "https://www.jw.org/es/biblioteca/videos/#es/categories/StudioTalks");
+                if (opciones.JwOrg_GraduacionGalaad) categoriasJw.Add("Graduación de Galaad", "https://www.jw.org/es/biblioteca/videos/#es/categories/VODPgmEvtGilead");
+                if (opciones.JwOrg_ReunionAnual) categoriasJw.Add("Reunión anual", "https://www.jw.org/es/biblioteca/videos/#es/categories/VODPgmEvtAnnMtg");
+
+                // JW.ORG en valenciano, lo primero: no necesita el navegador ni que se abra JW Stream.
+                Directory.CreateDirectory(Path.Combine(carpetaBaseDescargas, "val"));
+
+                foreach (var cat in categoriasJw)
+                {
+                    totalDescargados += DescargarJwOrgValencianoAsync(
+                        cat.Value.Substring(cat.Value.LastIndexOf('/') + 1),
+                        cat.Key,
+                        Path.Combine(carpetaBaseDescargas, "val", SanitizarParaCarpeta("JW " + cat.Key))).GetAwaiter().GetResult();
+                }
 
                 // Oculto, sin sonido, con el clon del perfil del navegador elegido; lo descargado, a la carpeta temporal.
                 var opcionesNavegador = new OpcionesNavegador
@@ -79,8 +97,8 @@ namespace SCCosmos
                     }
                     catch (Exception ex)
                     {
-                        Console.WriteLine($"Error inicial conectando a JW Stream: {ex.Message}");
-                        return 0;
+                        Anotar($"JW Stream no se ha abierto: no se ha descargado nada más ({ex.Message.Split('\n')[0].Trim()}).", aviso: true);
+                        return totalDescargados;
                     }
 
                     string cookieHeader = string.Join("; ", driver.Manage().Cookies.AllCookies.Select(c => $"{c.Name}={c.Value}"));
@@ -113,11 +131,22 @@ namespace SCCosmos
                             }
 
                             var idiomasWhisper = ObtenerIdiomasWhisper();
+                            int sinMostrar = 0;
 
                             foreach (string categoria in categoriasTeocraticos)
                             {
                                 IWebElement tituloCategoria = BuscarTituloConScroll(driver, categoria);
-                                if (tituloCategoria == null) continue;
+                                if (tituloCategoria == null)
+                                {
+                                    Anotar($"JW Stream no muestra «{categoria}».");
+
+                                    if (++sinMostrar == categoriasTeocraticos.Count)
+                                    {
+                                        Anotar("JW Stream no muestra ningún programa teocrático: puede que la sesión haya caducado.", aviso: true);
+                                    }
+
+                                    continue;
+                                }
 
                                 var contenedorCategoria = tituloCategoria.FindElement(By.XPath("./ancestor::div[@data-testid='subcategory-row']"));
 
@@ -139,12 +168,26 @@ namespace SCCosmos
                                             var inputBuscadorIdioma = EsperaDinamicaElementoVisibilidad(driver, By.XPath("//input[@type='text' or @type='search']"), 5);
                                             if (inputBuscadorIdioma != null)
                                             {
+                                                // Con qué nombre sale cada idioma, una vez: por si alguno no se encuentra.
+                                                if (nombreIdioma == idiomasWhisper.Keys.First())
+                                                {
+                                                    Anotar($"Idiomas de «{categoria}» en JW Stream: "
+                                                        + string.Join(", ", driver.FindElements(By.XPath("//li")).Select(li => (li.Text ?? "").Trim().Replace("\r", "").Replace("\n", " ")).Where(t => t.Length is > 0 and < 80).Distinct()));
+                                                }
+
                                                 inputBuscadorIdioma.Clear();
                                                 inputBuscadorIdioma.SendKeys(nombreIdioma);
                                                 Thread.Sleep(1000);
                                             }
 
                                             var itemIdioma = EsperaDinamicaElementoClicable(driver, By.XPath($"//li[contains(., '{nombreIdioma}')] | //div[contains(@role, 'button') and contains(., '{nombreIdioma}')]"), 5);
+                                            if (codigoIdioma == "val")
+                                            {
+                                                Anotar(itemIdioma == null
+                                                    ? $"JW Stream no ofrece el valenciano en «{categoria}»."
+                                                    : $"JW Stream, «{categoria}»: valenciano encontrado («{(itemIdioma.Text ?? "").Trim()}»).");
+                                            }
+
                                             if (itemIdioma != null)
                                             {
                                                 ((IJavaScriptExecutor)driver).ExecuteScript("arguments[0].click();", itemIdioma);
@@ -196,6 +239,7 @@ namespace SCCosmos
                                                         if (MoverArchivoDescargado(carpetaTemp, carpetaDestinoFinal, nombreLimpioParaArchivo))
                                                         {
                                                             totalDescargados++;
+                                                            Contar(codigoIdioma);
                                                         }
                                                     }
                                                     else
@@ -217,7 +261,7 @@ namespace SCCosmos
                         }
                         catch (Exception ex)
                         {
-                            Console.WriteLine($"Error fatal en la FASE 1: {ex.Message}");
+                            Anotar($"Programas teocráticos: no se han podido terminar ({ex.Message.Split('\n')[0].Trim()}).", aviso: true);
                             try { new OpenQA.Selenium.Interactions.Actions(driver).SendKeys(Keys.Escape).Perform(); } catch { }
                         }
                     }
@@ -349,6 +393,7 @@ namespace SCCosmos
                                             if (exitoHls)
                                             {
                                                 totalDescargados++;
+                                                Contar("es");
                                             }
                                         }
                                         else
@@ -373,7 +418,7 @@ namespace SCCosmos
                         }
                         catch (Exception ex)
                         {
-                            Console.WriteLine($"Error fatal en la FASE 2: {ex.Message}");
+                            Anotar($"Programas de Betel: no se han podido terminar ({ex.Message.Split('\n')[0].Trim()}).", aviso: true);
                         }
                     }
                     else
@@ -384,12 +429,6 @@ namespace SCCosmos
                     // =========================================================================
                     // FASE 3: JW.ORG (Página Principal)
                     // =========================================================================
-                    var categoriasJw = new Dictionary<string, string>();
-                    if (opciones.JwOrg_AdoracionMatutina) categoriasJw.Add("Adoración matutina", "https://www.jw.org/es/biblioteca/videos/#es/categories/VODPgmEvtMorningWorship");
-                    if (opciones.JwOrg_DiscursosBroadcasting) categoriasJw.Add("Discursos JW Broadcasting", "https://www.jw.org/es/biblioteca/videos/#es/categories/StudioTalks");
-                    if (opciones.JwOrg_GraduacionGalaad) categoriasJw.Add("Graduación de Galaad", "https://www.jw.org/es/biblioteca/videos/#es/categories/VODPgmEvtGilead");
-                    if (opciones.JwOrg_ReunionAnual) categoriasJw.Add("Reunión anual", "https://www.jw.org/es/biblioteca/videos/#es/categories/VODPgmEvtAnnMtg");
-
                     if (categoriasJw.Count > 0)
                     {
                         try
@@ -429,7 +468,9 @@ namespace SCCosmos
                                     }
                                 }
 
-                                Console.WriteLine($"\n-> Explorando '{nombreCat}': {listaVideosJw.Count} videos aplicables encontrados.");
+                                Anotar(listaVideosJw.Count > 0
+                                    ? $"JW.ORG en español, «{nombreCat}»: {listaVideosJw.Count} vídeos en la página."
+                                    : $"JW.ORG en español, «{nombreCat}»: la web no ha mostrado ningún vídeo.", aviso: listaVideosJw.Count == 0);
 
                                 foreach (var video in listaVideosJw)
                                 {
@@ -465,7 +506,7 @@ namespace SCCosmos
 
                                                 // Descargador hiper-rápido por HttpClient directo
                                                 bool exito = DescargarArchivoDirecto(fileUrl, carpetaDestino, tituloLimpio).Result;
-                                                if (exito) totalDescargados++;
+                                                if (exito) { totalDescargados++; Contar("es"); }
                                             }
                                         }
                                         else
@@ -481,7 +522,7 @@ namespace SCCosmos
                                                 {
                                                     Console.WriteLine($"   -> [AVISO] 144p no encontrado. Descargando la resolución más baja disponible: {fileUrl}");
                                                     bool exito = DescargarArchivoDirecto(fileUrl, carpetaDestino, tituloLimpio).Result;
-                                                    if (exito) totalDescargados++;
+                                                    if (exito) { totalDescargados++; Contar("es"); }
                                                 }
                                             }
                                             else
@@ -499,15 +540,7 @@ namespace SCCosmos
                         }
                         catch (Exception ex)
                         {
-                            Console.WriteLine($"Error fatal en la FASE 3 (JW.ORG): {ex.Message}");
-                        }
-
-                        // Lo mismo, en valenciano.
-                        foreach (var cat in categoriasJw)
-                        {
-                            totalDescargados += DescargarJwOrgValencianoAsync(
-                                cat.Value.Substring(cat.Value.LastIndexOf('/') + 1),
-                                Path.Combine(carpetaBaseDescargas, "val", SanitizarParaCarpeta("JW " + cat.Key))).GetAwaiter().GetResult();
+                            Anotar($"JW.ORG en español: no se ha podido terminar ({ex.Message.Split('\n')[0].Trim()}).", aviso: true);
                         }
                     }
                     else
@@ -522,6 +555,7 @@ namespace SCCosmos
             }
             finally
             {
+                Anotar("Final. " + Resumen());
                 EstaDescargando = false;
                 DescargaCambiada?.Invoke(false);
                 EliminarPerfilClonado(perfilClonado);
@@ -531,7 +565,7 @@ namespace SCCosmos
         // ==========================================
         // JW.ORG EN VALENCIANO (la lista pública de vídeos de la web, sin navegador)
         // ==========================================
-        private static async Task<int> DescargarJwOrgValencianoAsync(string categoria, string carpetaDestino)
+        private static async Task<int> DescargarJwOrgValencianoAsync(string categoria, string nombre, string carpetaDestino)
         {
             int descargados = 0;
 
@@ -544,7 +578,10 @@ namespace SCCosmos
                     json = await client.GetStringAsync($"https://b.jw-cdn.org/apis/mediator/v1/categories/VLC/{categoria}?detailed=1&clientType=www").ConfigureAwait(false);
                 }
 
-                foreach (var (titulo, url) in VideosDeCategoria(json))
+                var videos = VideosDeCategoria(json);
+                int fallidos = 0;
+
+                foreach (var (titulo, url) in videos)
                 {
                     string tituloLimpio = SanitizarParaCarpeta(titulo);
                     Directory.CreateDirectory(carpetaDestino);
@@ -553,12 +590,24 @@ namespace SCCosmos
                     if (Directory.EnumerateFiles(carpetaDestino).Any(f => Path.GetFileNameWithoutExtension(f).Equals(tituloLimpio, StringComparison.OrdinalIgnoreCase))) continue;
 
                     Console.WriteLine($"[FASE 3] Descargando: {tituloLimpio} (val)");
-                    if (await DescargarArchivoDirecto(url, carpetaDestino, tituloLimpio).ConfigureAwait(false)) descargados++;
+
+                    if (await DescargarArchivoDirecto(url, carpetaDestino, tituloLimpio).ConfigureAwait(false))
+                    {
+                        descargados++;
+                        Contar("val");
+                    }
+                    else
+                    {
+                        fallidos++;
+                    }
                 }
+
+                Anotar($"JW.ORG en valenciano, «{nombre}»: {videos.Count} vídeos, {descargados} nuevos"
+                    + (fallidos > 0 ? $"; {fallidos} no se han podido descargar (se intentará la próxima vez)." : "."), aviso: fallidos > 0);
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Error en JW.ORG en valenciano ({categoria}): {ex.Message}");
+                Anotar($"JW.ORG en valenciano, «{nombre}»: no se ha podido leer la lista ({ex.Message.Split('\n')[0].Trim()}).", aviso: true);
             }
 
             return descargados;
@@ -828,6 +877,52 @@ namespace SCCosmos
             return false;
         }
 
+        // ==========================================
+        // QUÉ HA PASADO (el aviso del final y descargas.log)
+        // ==========================================
+        private static readonly Dictionary<string, int> _nuevos = new();
+        private static readonly List<string> _avisos = new();
+
+        private static string RutaRegistro =>
+            Path.Combine(
+                DatabaseHelper.RutaParaPruebas is { Length: > 0 } pruebas
+                    ? Path.GetDirectoryName(pruebas) ?? ""
+                    : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SCCosmos"),
+                "descargas.log");
+
+        // Solo el de la última vez.
+        private static void EmpezarRegistro()
+        {
+            _nuevos.Clear();
+            _avisos.Clear();
+            try { File.WriteAllText(RutaRegistro, ""); } catch { }
+            Anotar("Empieza.");
+        }
+
+        private static void Anotar(string texto, bool aviso = false)
+        {
+            if (aviso) _avisos.Add(texto);
+            Console.WriteLine(texto);
+            try { File.AppendAllText(RutaRegistro, $"{DateTime.Now:dd/MM/yyyy HH:mm:ss} {texto}{Environment.NewLine}"); } catch { }
+        }
+
+        private static void Contar(string idioma) =>
+            _nuevos[idioma] = _nuevos.GetValueOrDefault(idioma) + 1;
+
+        /// <summary>Lo descargado la última vez, por idioma, y lo que no se ha podido.</summary>
+        public static string Resumen() => TextoResumen(_nuevos, _avisos);
+
+        public static string TextoResumen(IReadOnlyDictionary<string, int> nuevos, IReadOnlyList<string> avisos)
+        {
+            int total = nuevos.Values.Sum();
+
+            return (total == 0 ? "No había archivos nuevos." :
+                    $"{total} {(total == 1 ? "archivo nuevo" : "archivos nuevos")}: {string.Join(", ", nuevos.OrderByDescending(n => n.Value).ThenBy(n => n.Key).Select(n => $"{n.Value} en «{n.Key}»"))}.")
+                + (avisos.Count > 0 ? "\n\n" + string.Join("\n", avisos.Select(a => "⚠ " + a)) : "");
+        }
+
+        public static bool HuboAvisos => _avisos.Count > 0;
+
         private static void LimpiarCarpetaTemporal(string ruta)
         {
             try
@@ -1015,8 +1110,8 @@ namespace SCCosmos
             {
                 { "Español (España)", "es" }, { "Español (Argentina)", "es" }, { "Español (México)", "es" },
                 { "Inglés (Estados Unidos)", "en" }, { "Catalán (España)", "ca" },
-                // Con su carpeta («val»), aparte del catalán. Sin el país: vale «Valenciano» y «Valenciano (España)».
-                { "Valenciano", "val" },
+                // Con su carpeta («val»), aparte del catalán. Solo el principio: vale «Valenciano (España)» y «Valencià».
+                { "Valenci", "val" },
                 { "Gallego (España)", "gl" }, { "Euskera (España)", "eu" }, { "Alemán (Alemania)", "de" },
                 { "Francés (Francia)", "fr" }, { "Francés (Bélgica)", "fr" }, { "Italiano (Italia)", "it" },
                 { "Portugués de Portugal", "pt" }, { "Portugués (Brasil)", "pt" }, { "Ruso", "ru" },
