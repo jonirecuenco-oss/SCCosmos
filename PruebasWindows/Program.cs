@@ -63,6 +63,7 @@ internal static class Programa
             BajasDesdeJwHub();
             NavegadoresParaJwOrg();
             EsquemaDeUnPcNuevo();
+            DescargasEnValenciano();
             ContactosDeFichaNws();
             RegistroS13ConTipo();
             TerritorioSinAsignar();
@@ -2062,6 +2063,23 @@ internal static class Programa
             + " / EVA INVENTADA|||Plaza del Sol 5, 44140 Mora de Rubielos|Rosa Inventada de la Sierra|600000555");
         Ver("Contactos (ficha de NWS): todas las personas, aunque alguna no tenga datos", $"{tablas.Count} tabla, {tablas[0].Filas.Count - 1} personas", "1 tabla, 4 personas");
         File.Delete(ruta);
+    }
+
+    // Descargas de JW.ORG en valenciano: de la lista pública de la web, el título y el vídeo más ligero. Inventado.
+    private static void DescargasEnValenciano()
+    {
+        const string json = """
+            {"category":{"key":"X","media":[
+              {"title":" Adoració: la prova ","files":[{"label":"720p","progressiveDownloadURL":"https://ejemplo.invalid/a_720.mp4"},{"label":"240p","progressiveDownloadURL":"https://ejemplo.invalid/a_240.mp4"}]},
+              {"title":"JW Broadcasting: gener","files":[{"label":"240p","progressiveDownloadURL":"https://ejemplo.invalid/b.mp4"}]},
+              {"title":"Sense fitxers","files":[]},
+              {"title":"Sense resolució","files":[{"label":"","progressiveDownloadURL":"https://ejemplo.invalid/c.mp4"}]}
+            ]}}
+            """;
+        Ver("Descargas en valenciano: cada vídeo, en su resolución más baja; sin los programas completos",
+            string.Join(" / ", DescargadorStreamJW.VideosDeCategoria(json).Select(v => $"{v.Titulo}|{v.Url}")),
+            "Adoració: la prova|https://ejemplo.invalid/a_240.mp4 / Sense resolució|https://ejemplo.invalid/c.mp4");
+        Ver("Descargas en valenciano: una categoría sin vídeos no falla", DescargadorStreamJW.VideosDeCategoria("{\"category\":{\"key\":\"X\"}}").Count.ToString(), "0");
     }
 
     // Programa de la visita: en pantalla, los nombres de Configuración; en la base, «SC», «Esposa» o «Ambos».

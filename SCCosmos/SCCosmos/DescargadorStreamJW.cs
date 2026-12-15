@@ -501,6 +501,14 @@ namespace SCCosmos
                         {
                             Console.WriteLine($"Error fatal en la FASE 3 (JW.ORG): {ex.Message}");
                         }
+
+                        // Lo mismo, en valenciano.
+                        foreach (var cat in categoriasJw)
+                        {
+                            totalDescargados += DescargarJwOrgValencianoAsync(
+                                cat.Value.Substring(cat.Value.LastIndexOf('/') + 1),
+                                Path.Combine(carpetaBaseDescargas, "val", SanitizarParaCarpeta("JW " + cat.Key))).GetAwaiter().GetResult();
+                        }
                     }
                     else
                     {
@@ -521,10 +529,94 @@ namespace SCCosmos
         }
 
         // ==========================================
+        // JW.ORG EN VALENCIANO (la lista pública de vídeos de la web, sin navegador)
+        // ==========================================
+        private static async Task<int> DescargarJwOrgValencianoAsync(string categoria, string carpetaDestino)
+        {
+            int descargados = 0;
+
+            try
+            {
+                string json;
+
+                using (var client = new HttpClient { Timeout = TimeSpan.FromSeconds(60) })
+                {
+                    json = await client.GetStringAsync($"https://b.jw-cdn.org/apis/mediator/v1/categories/VLC/{categoria}?detailed=1&clientType=www").ConfigureAwait(false);
+                }
+
+                foreach (var (titulo, url) in VideosDeCategoria(json))
+                {
+                    string tituloLimpio = SanitizarParaCarpeta(titulo);
+                    Directory.CreateDirectory(carpetaDestino);
+
+                    // Por el nombre entero: un título puede empezar igual que otro.
+                    if (Directory.EnumerateFiles(carpetaDestino).Any(f => Path.GetFileNameWithoutExtension(f).Equals(tituloLimpio, StringComparison.OrdinalIgnoreCase))) continue;
+
+                    Console.WriteLine($"[FASE 3] Descargando: {tituloLimpio} (val)");
+                    if (await DescargarArchivoDirecto(url, carpetaDestino, tituloLimpio).ConfigureAwait(false)) descargados++;
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error en JW.ORG en valenciano ({categoria}): {ex.Message}");
+            }
+
+            return descargados;
+        }
+
+        /// <summary>
+        /// Los vídeos de una categoría de jw.org: el título y el enlace de la resolución más baja (como
+        /// en español), sin los programas completos de JW Broadcasting.
+        /// </summary>
+        public static List<(string Titulo, string Url)> VideosDeCategoria(string json)
+        {
+            var videos = new List<(string Titulo, string Url)>();
+            using var documento = System.Text.Json.JsonDocument.Parse(json);
+
+            if (!documento.RootElement.TryGetProperty("category", out var categoria)
+                || !categoria.TryGetProperty("media", out var lista)
+                || lista.ValueKind != System.Text.Json.JsonValueKind.Array)
+            {
+                return videos;
+            }
+
+            foreach (var video in lista.EnumerateArray())
+            {
+                string titulo = video.TryGetProperty("title", out var t) ? (t.GetString() ?? "").Trim() : "";
+
+                if (titulo.Length == 0
+                    || titulo.IndexOf("JW Broadcasting", StringComparison.OrdinalIgnoreCase) >= 0
+                    || !video.TryGetProperty("files", out var archivos)
+                    || archivos.ValueKind != System.Text.Json.JsonValueKind.Array)
+                {
+                    continue;
+                }
+
+                string url = archivos.EnumerateArray()
+                    .Select(a => (
+                        Url: a.TryGetProperty("progressiveDownloadURL", out var u) ? u.GetString() : null,
+                        Alto: a.TryGetProperty("label", out var l) && int.TryParse((l.GetString() ?? "").TrimEnd('p'), out int alto) ? alto : int.MaxValue))
+                    .Where(a => !string.IsNullOrEmpty(a.Url))
+                    .OrderBy(a => a.Alto)
+                    .Select(a => a.Url)
+                    .FirstOrDefault();
+
+                if (url != null)
+                {
+                    videos.Add((titulo, url));
+                }
+            }
+
+            return videos;
+        }
+
+        // ==========================================
         // DESCARGADOR RÁPIDO PARA JW.ORG (Sin FFmpeg)
         // ==========================================
         private static async Task<bool> DescargarArchivoDirecto(string url, string carpetaDestino, string nombreBase)
         {
+            string aMedias = null;
+
             try
             {
                 using (var handler = new HttpClientHandler())
@@ -545,6 +637,8 @@ namespace SCCosmos
                             rutaFinal = Path.Combine(carpetaDestino, $"{nombreBase}_{DateTime.Now.Ticks.ToString().Substring(12)}{extension}");
                         }
 
+                        aMedias = rutaFinal;
+
                         using (var fs = new FileStream(rutaFinal, FileMode.Create, FileAccess.Write, FileShare.None))
                         using (var stream = await response.Content.ReadAsStreamAsync())
                         {
@@ -558,6 +652,9 @@ namespace SCCosmos
             catch (Exception ex)
             {
                 Console.WriteLine($"   [ERROR] Ocurrió un error en la descarga directa: {ex.Message}");
+
+                // Si se cortó, lo que quedara a medias: si no, la próxima vez parecería ya descargado.
+                try { if (aMedias != null) File.Delete(aMedias); } catch { }
                 return false;
             }
         }
