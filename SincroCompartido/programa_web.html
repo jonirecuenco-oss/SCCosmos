@@ -89,8 +89,7 @@
   @media (min-width: 560px) { .facetas { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
   .facetas button { padding: 9px 4px; font-size: 15px; }
   /* Actividad que ya llegó a su máximo de salidas: tachada (no solo más clara) y su motivo debajo. */
-  .facetas button:disabled { opacity: .5; text-decoration: line-through; cursor: not-allowed; }
-  .limite { font-size: 13px; color: var(--suave); margin-top: 4px; }
+  .limite { font-size: 14px; font-weight: 600; color: var(--error); margin-top: 6px; }
   .limite:empty { display:none; }
   .facetas button.elegida { background: var(--relleno); color:#fff; border-color: var(--relleno); }
   .busca { position: relative; }
@@ -253,7 +252,6 @@
       <p>Dado que queremos salir sobre todo de casa en casa, os pedimos que seáis razonables a la hora de asignarnos CBs.</p>
       <p>También nos gustaría participar en la predicación con exhibidores.</p>
       <p>No hace falta rellenar todos los horarios del programa.</p>
-      <p id="nota-maximos" class="oculto"></p>
     </div></div>
     <p class="error-seccion oculto" id="error-exhibidores"></p>
     <div id="salidas"></div>
@@ -887,7 +885,11 @@ window.BORRADOR = /*BORRADOR*/null;
     FACETAS.forEach(f => {
       const bf = el("button", { type: "button", textContent: f });
       bf.dataset.faceta = f;
-      bf.addEventListener("click", () => { elegirFaceta(p, f); cambio(); });
+      bf.addEventListener("click", () => {
+        if (completa(p, f)) { avisarCompleta(p, f); return; }
+        elegirFaceta(p, f);
+        cambio();
+      });
       facetas.append(bf);
     });
     // Sin elegir no hay lección (antes salía la 1 sin querer).
@@ -896,6 +898,9 @@ window.BORRADOR = /*BORRADOR*/null;
     const campoLeccion = campo("Lección del curso", leccion);
     campoLeccion.classList.add("oculto");
     campoLeccion.dataset.leccion = "1";
+    // Si intentan marcar una actividad que ya está completa.
+    const aviso = el("div", { className: "limite" });
+    aviso.setAttribute("role", "alert");
     // Una sola persona por casilla: se avisa mientras se escribe.
     const nombre = texto("nombre", "Nombre y apellido");
     const varias = el("div", { className: "varias oculto", textContent: "⚠ Una sola persona por casilla. Para otra, «+ Añadir persona»." });
@@ -905,7 +910,7 @@ window.BORRADOR = /*BORRADOR*/null;
     p.append(el("div", { className: "cab" }, el("strong", { className: "n" }), quitar),
              campo("Nombre", nombre), varias,
              el("label", { textContent: "¿Qué harán?" }), facetas,
-             el("div", { className: "limite" }),
+             aviso,
              campoLeccion,
              campo("Notas", texto("notas", "Opcional")));
     lista.append(p);
@@ -928,6 +933,7 @@ window.BORRADOR = /*BORRADOR*/null;
 
   function elegirFaceta(p, f) {
     p.dataset.faceta = f;
+    avisarCompleta(p, "");
     p.querySelectorAll(".facetas button").forEach(b => b.classList.toggle("elegida", b.dataset.faceta === f));
     p.querySelector("[data-leccion]").classList.toggle("oculto", f !== "Curso bíblico");
     p.querySelector('[name="notas"]').placeholder = f === "Otra" ? "Qué harán (cartas, teléfono…)" : "Opcional";
@@ -938,35 +944,27 @@ window.BORRADOR = /*BORRADOR*/null;
   const VARIAS = /[,;\/+&\n]|\s(y|e|con)\s|^\s*(los|las)\s|(^|\s)(familia|matrimonio|hermanos|hermanas|hnos\.?|hnas\.?)(\s|$)/i;
   const variasPersonas = t => VARIAS.test((t || "").trim());
 
-  // ---- Máximo de salidas con cada actividad, con cada uno (Configuración de SCCosmos): la que
-  //      ya está completa no se puede elegir en otra salida (sale tachada y se dice debajo) ----
+  // ---- Máximo de salidas con cada actividad, con cada uno (Configuración de SCCosmos): si intentan
+  //      marcar la que ya está completa, no se marca y se dice debajo, en rojo ----
+  const NO_PUEDE = quien => mayus(quien === "sc" ? SC : ESPOSA) + " no puede participar más veces en esta faceta";
   // Las salidas de «quien» con esa actividad: una salida cuenta una vez aunque vayan dos.
   const salidasCon = (quien, f) => [...salidas.querySelectorAll("[data-franja]")]
     .filter(b => [...b.querySelectorAll('[data-quien="' + quien + '"] .persona')].some(p => p.dataset.faceta === f));
+  function completa(p, f) {
+    const quien = p.closest("[data-quien]").dataset.quien, franja = p.closest("[data-franja]");
+    return !!MAXIMOS[f] && p.dataset.faceta !== f && salidasCon(quien, f).filter(x => x !== franja).length >= MAXIMOS[f];
+  }
+  // f: la que han intentado marcar («»: quita el aviso).
+  function avisarCompleta(p, f) {
+    p.dataset.completa = f;
+    p.querySelector(".limite").textContent = f ? "⚠ " + NO_PUEDE(p.closest("[data-quien]").dataset.quien) + "." : "";
+  }
+  // Al quitarla de otra salida, el aviso deja de ser verdad.
   function actualizarLimites() {
-    if (!Object.keys(MAXIMOS).length) return;
     salidas.querySelectorAll(".persona").forEach(p => {
-      const quien = p.closest("[data-quien]").dataset.quien, franja = p.closest("[data-franja]");
-      const completas = [];
-      p.querySelectorAll(".facetas button").forEach(b => {
-        const f = b.dataset.faceta, max = MAXIMOS[f];
-        const lleno = !!max && p.dataset.faceta !== f && salidasCon(quien, f).filter(x => x !== franja).length >= max;
-        b.disabled = lleno;
-        b.title = lleno ? "Ya está en " + max + (max === 1 ? " salida" : " salidas") + ", el máximo" : "";
-        if (lleno) completas.push("«" + f + "» (" + max + (max === 1 ? " salida" : " salidas") + ")");
-      });
-      p.querySelector(".limite").textContent = completas.length
-        ? "Ya están completas con " + (quien === "sc" ? SC : ESPOSA) + ": " + completas.join(", ") + "."
-        : "";
+      if (p.dataset.completa && !completa(p, p.dataset.completa)) avisarCompleta(p, "");
     });
   }
-  if (Object.keys(MAXIMOS).length) {
-    const n = $("#nota-maximos");
-    n.textContent = "Como mucho, con cada uno de nosotros: " +
-      Object.entries(MAXIMOS).map(([f, max]) => f + ", " + max + (max === 1 ? " salida" : " salidas")).join("; ") + ".";
-    n.classList.remove("oculto");
-  }
-
   // ---- 4. Visitas de pastoreo (de miércoles a domingo) ----
   const pastoreo = $("#pastoreo"), masPastoreo = $("#mas-pastoreo");
   function nuevaVisita(datos) {
@@ -1534,8 +1532,7 @@ window.BORRADOR = /*BORRADOR*/null;
     [["sc", SC], ["esposa", ESPOSA]].forEach(([q, nombre]) => Object.entries(MAXIMOS).forEach(([f, max]) => {
       salidasCon(q, f).slice(max).forEach(b => {
         const p = [...b.querySelectorAll('[data-quien="' + q + '"] .persona')].find(x => x.dataset.faceta === f);
-        falta(p.querySelector(".facetas"), "«" + f + "», como mucho en " + max + (max === 1 ? " salida" : " salidas") + " con " + nombre,
-              b.querySelector("h3").textContent + " · Con " + nombre);
+        falta(p.querySelector(".facetas"), NO_PUEDE(q), b.querySelector("h3").textContent + " · Con " + nombre + " · " + f);
       });
     }));
 

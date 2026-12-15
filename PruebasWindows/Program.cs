@@ -1862,6 +1862,8 @@ internal static class Programa
         DatabaseHelper.GuardarConfiguracion("NombreEsposaSC", "");
 
         string html = ProgramaWebPc.LeerPagina();
+        Ver("Formulario: los máximos no se anuncian; se avisa si intentan pasarse",
+            $"{html.Contains("con cada uno de nosotros")} {html.Contains("no puede participar más veces en esta faceta")}", "False True");
         Ver("Formulario: no pone «el superintendente» ni «su esposa» aunque falten los nombres",
             $"{html.Contains("el superintendente\"", StringComparison.OrdinalIgnoreCase)} {html.Contains("su esposa", StringComparison.OrdinalIgnoreCase)}", "False False");
     }
