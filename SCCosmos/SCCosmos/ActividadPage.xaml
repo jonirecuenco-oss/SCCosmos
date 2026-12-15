@@ -1,0 +1,77 @@
+<Page x:Class="SCCosmos.ActividadPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+      Title="Actividad"
+      Foreground="{DynamicResource TextFillColorPrimaryBrush}">
+
+    <Grid Margin="{StaticResource MargenPagina}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Margin="0,0,0,16">
+            <TextBlock Text="Actividad" Style="{StaticResource TituloPagina}"/>
+            <TextBlock Text="Todo lo que se hace en SCCosmos, en lenguaje natural: quién (dispositivo y perfil), cuándo y qué."
+                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="14" TextWrapping="Wrap"/>
+        </StackPanel>
+
+        <StackPanel Grid.Row="1"
+                    Orientation="Horizontal"
+                    Margin="0,0,0,14">
+            <TextBlock Text="Categoría:"
+                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                       VerticalAlignment="Center"
+                       Margin="0,0,8,0"/>
+            <ComboBox x:Name="CmbCategoria"
+                      Width="220"
+                      SelectionChanged="CmbCategoria_SelectionChanged"/>
+            <ui:Button Content="Actualizar"
+                       Appearance="Secondary"
+                       Margin="14,0,0,0"
+                       Click="BtnActualizar_Click"/>
+            <TextBlock x:Name="LblResumen"
+                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                       FontSize="13"
+                       VerticalAlignment="Center"
+                       Margin="16,0,0,0"/>
+        </StackPanel>
+
+        <ListBox x:Name="ListaActividad"
+                 Grid.Row="2"
+                 Background="Transparent"
+                 BorderThickness="0"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+
+            <ListBox.ItemTemplate>
+                <DataTemplate>
+                    <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                            BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                            BorderThickness="1"
+                            CornerRadius="12"
+                            Padding="14,12"
+                            Margin="0,0,0,10"
+                            HorizontalAlignment="Stretch">
+
+                        <StackPanel>
+                            <TextBlock Text="{Binding Cabecera}"
+                                       Foreground="#7FB3E0"
+                                       FontSize="13"
+                                       FontWeight="SemiBold"/>
+                            <TextBlock Text="{Binding Descripcion}"
+                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                       FontSize="15"
+                                       TextWrapping="Wrap"
+                                       Margin="0,4,0,0"/>
+                        </StackPanel>
+                    </Border>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+
+        </ListBox>
+
+    </Grid>
+
+</Page>

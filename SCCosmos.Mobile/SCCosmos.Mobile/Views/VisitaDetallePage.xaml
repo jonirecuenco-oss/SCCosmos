@@ -1,0 +1,1393 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="SCCosmos.Mobile.Views.VisitaDetallePage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:servicios="clr-namespace:SCCosmos.Mobile.Services"
+    Title="Visita"
+    BackgroundColor="{StaticResource FondoPagina}"
+    >
+
+    <!-- Barra de arriba de la app: flecha atrás de Android, nombre de la
+         congregación (Title, desde el código) y Datos. -->
+    <ContentPage.ToolbarItems>
+        <ToolbarItem Text="Datos" Clicked="BtnDatos_Clicked" />
+    </ContentPage.ToolbarItems>
+
+    <Grid RowDefinitions="Auto,Auto,Auto,*">
+
+        <!-- CABECERA: periodo de la visita (la congregación va en la barra de arriba) -->
+        <Grid Grid.Row="0"
+              Padding="10,12,16,8">
+
+            <VerticalStackLayout HorizontalOptions="Center"
+                                 VerticalOptions="Center"
+                                 Spacing="2">
+                <Label x:Name="LblCongregacion"
+                       IsVisible="False"
+                       FontSize="19"
+                       FontAttributes="Bold"
+                       TextColor="{StaticResource TextoPrincipal}"
+                       LineBreakMode="TailTruncation"
+                       HorizontalTextAlignment="Center" />
+
+                <Label x:Name="LblPeriodo"
+                       FontSize="12"
+                       TextColor="{StaticResource TextoSecundario}"
+                       HorizontalTextAlignment="Center" />
+            </VerticalStackLayout>
+
+
+        </Grid>
+
+        <!-- PESTAÑAS -->
+        <ScrollView Grid.Row="1"
+                    Orientation="Horizontal"
+                    HorizontalScrollBarVisibility="Never"
+                    Margin="10,0,10,6">
+            <HorizontalStackLayout Spacing="6">
+
+                <Button x:Name="TabMinisterio"
+                        Text="Ministerio"
+                        Clicked="Tab_Clicked"
+                        CommandParameter="ministerio"
+                        BackgroundColor="#1B4E7A"
+                        TextColor="{StaticResource TextoPrincipal}"
+                        FontSize="12.5"
+                        FontAttributes="Bold"
+                        CornerRadius="9"
+                        Padding="12,7" />
+
+                <Button x:Name="TabMapa"
+                        Text="Mapa"
+                        Clicked="Tab_Clicked"
+                        CommandParameter="mapa"
+                        BackgroundColor="{StaticResource Superficie}"
+                        TextColor="#9CC3F5"
+                        FontSize="12.5"
+                        CornerRadius="9"
+                        Padding="12,7" />
+
+                <Button x:Name="TabPrograma"
+                        Text="Programa"
+                        Clicked="Tab_Clicked"
+                        CommandParameter="programa"
+                        BackgroundColor="{StaticResource Superficie}"
+                        TextColor="#9CC3F5"
+                        FontSize="12.5"
+                        CornerRadius="9"
+                        Padding="12,7" />
+
+                <Button x:Name="TabNotas"
+                        Text="Notas"
+                        Clicked="Tab_Clicked"
+                        CommandParameter="notas"
+                        BackgroundColor="{StaticResource Superficie}"
+                        TextColor="#9CC3F5"
+                        FontSize="12.5"
+                        CornerRadius="9"
+                        Padding="12,7" />
+
+                <Button x:Name="TabInformacion"
+                        Text="Información"
+                        Clicked="Tab_Clicked"
+                        CommandParameter="informacion"
+                        BackgroundColor="{StaticResource Superficie}"
+                        TextColor="#9CC3F5"
+                        FontSize="12.5"
+                        CornerRadius="9"
+                        Padding="12,7" />
+
+                <Button x:Name="TabGrupos"
+                        Text="Grupos"
+                        Clicked="Tab_Clicked"
+                        CommandParameter="grupos"
+                        BackgroundColor="{StaticResource Superficie}"
+                        TextColor="#9CC3F5"
+                        FontSize="12.5"
+                        CornerRadius="9"
+                        Padding="12,7" />
+
+                <Button x:Name="TabTerritorios"
+                        Text="Territorios"
+                        Clicked="Tab_Clicked"
+                        CommandParameter="territorios"
+                        BackgroundColor="{StaticResource Superficie}"
+                        TextColor="#9CC3F5"
+                        FontSize="12.5"
+                        CornerRadius="9"
+                        Padding="12,7" />
+
+                <Button x:Name="TabContabilidad"
+                        Text="Contabilidad"
+                        Clicked="Tab_Clicked"
+                        CommandParameter="contabilidad"
+                        BackgroundColor="{StaticResource Superficie}"
+                        TextColor="#9CC3F5"
+                        FontSize="12.5"
+                        CornerRadius="9"
+                        Padding="12,7" />
+
+                <Button x:Name="TabS303"
+                        Text="S-303"
+                        Clicked="Tab_Clicked"
+                        CommandParameter="s303"
+                        BackgroundColor="{StaticResource Superficie}"
+                        TextColor="#9CC3F5"
+                        FontSize="12.5"
+                        CornerRadius="9"
+                        Padding="12,7" />
+            </HorizontalStackLayout>
+        </ScrollView>
+
+        <!-- DATOS DE LA CONGREGACIÓN (botón Datos): fuera del contenido
+             desplazable, para que se vea encima de cualquier pestaña. -->
+        <Border x:Name="PanelDatosCongregacion"
+                Grid.Row="2"
+                Margin="16,0,16,10"
+                        IsVisible="False"
+                        BackgroundColor="{StaticResource Superficie}"
+                        Stroke="{StaticResource Borde}"
+                        StrokeThickness="1"
+                        Padding="13">
+                    <Border.StrokeShape>
+                        <RoundRectangle CornerRadius="12" />
+                    </Border.StrokeShape>
+
+                    <VerticalStackLayout Spacing="5">
+                        <Label Text="DATOS DE LA CONGREGACIÓN"
+                               TextColor="#80C4FF"
+                               FontSize="11"
+                               FontAttributes="Bold" />
+
+                        <Label x:Name="LblReuniones"
+                               TextColor="{StaticResource TextoSecundario}"
+                               FontSize="12"
+                               IsVisible="False" />
+
+                        <Label x:Name="LblEmail"
+                               TextColor="{StaticResource TextoSecundario}"
+                               FontSize="12"
+                               IsVisible="False" />
+
+                        <Label x:Name="LblEmailAV"
+                               TextColor="{StaticResource TextoSecundario}"
+                               FontSize="12"
+                               IsVisible="False" />
+
+                        <Button x:Name="BtnMapaSalon"
+                                Text="Ver Salón del Reino en el mapa"
+                                Clicked="BtnMapaSalon_Clicked"
+                                BackgroundColor="{StaticResource AcentoSuave}"
+                                TextColor="#B9DEFF"
+                                CornerRadius="9"
+                                HeightRequest="42"
+                                Margin="0,6,0,0" />
+                    </VerticalStackLayout>
+                </Border>
+
+        <!-- Información y Grupos. Ministerio va aparte (su lista se
+             desplaza sola y así se virtualiza) y el resto de pestañas, en
+             ScrollContenido2. -->
+        <ScrollView x:Name="ScrollContenido"
+                    Grid.Row="3"
+                    IsVisible="False">
+            <VerticalStackLayout Padding="16,0,16,28"
+                                 Spacing="12">
+
+                <VerticalStackLayout x:Name="SeccionInformacion"
+                                     IsVisible="False"
+                                     Spacing="12">
+
+                <Label Text="Resumen de la congregación"
+                       TextColor="{StaticResource TextoPrincipal}"
+                       FontAttributes="Bold"
+                       FontSize="17"
+                       Margin="0,5,0,0" />
+
+                <Grid ColumnDefinitions="*,*"
+                      RowDefinitions="Auto,Auto,Auto"
+                      ColumnSpacing="8"
+                      RowSpacing="8">
+
+                    <Border Grid.Row="0"
+                            Grid.Column="0"
+                            BackgroundColor="{StaticResource Superficie}"
+                            Stroke="{StaticResource Borde}"
+                            Padding="11">
+                        <Border.StrokeShape>
+                            <RoundRectangle CornerRadius="10" />
+                        </Border.StrokeShape>
+                        <VerticalStackLayout>
+                            <Label Text="Publicadores"
+                                   TextColor="{StaticResource TextoSecundario}"
+                                   FontSize="11" />
+                            <Label x:Name="LblPublicadores"
+                                   Text="0"
+                                   TextColor="{StaticResource TextoPrincipal}"
+                                   FontSize="24"
+                                   FontAttributes="Bold" />
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <Border Grid.Row="0"
+                            Grid.Column="1"
+                            BackgroundColor="{StaticResource Superficie}"
+                            Stroke="{StaticResource Borde}"
+                            Padding="11">
+                        <Border.StrokeShape>
+                            <RoundRectangle CornerRadius="10" />
+                        </Border.StrokeShape>
+                        <VerticalStackLayout>
+                            <Label Text="Media de edad"
+                                   TextColor="{StaticResource TextoSecundario}"
+                                   FontSize="11" />
+                            <Label x:Name="LblEdad"
+                                   Text="0"
+                                   TextColor="{StaticResource TextoPrincipal}"
+                                   FontSize="24"
+                                   FontAttributes="Bold" />
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <Border Grid.Row="1"
+                            Grid.Column="0"
+                            BackgroundColor="{StaticResource Superficie}"
+                            Stroke="{StaticResource Borde}"
+                            Padding="11">
+                        <Border.StrokeShape>
+                            <RoundRectangle CornerRadius="10" />
+                        </Border.StrokeShape>
+                        <VerticalStackLayout>
+                            <Label Text="Ancianos / SM"
+                                   TextColor="{StaticResource TextoSecundario}"
+                                   FontSize="11" />
+                            <Label x:Name="LblNombrados"
+                                   Text="0 / 0"
+                                   TextColor="{StaticResource TextoPrincipal}"
+                                   FontSize="20"
+                                   FontAttributes="Bold" />
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <Border Grid.Row="1"
+                            Grid.Column="1"
+                            BackgroundColor="{StaticResource Superficie}"
+                            Stroke="{StaticResource Borde}"
+                            Padding="11">
+                        <Border.StrokeShape>
+                            <RoundRectangle CornerRadius="10" />
+                        </Border.StrokeShape>
+                        <VerticalStackLayout>
+                            <Label Text="PR / Especiales"
+                                   TextColor="{StaticResource TextoSecundario}"
+                                   FontSize="11" />
+                            <Label x:Name="LblPrecursores"
+                                   Text="0 / 0"
+                                   TextColor="#80C4FF"
+                                   FontSize="20"
+                                   FontAttributes="Bold" />
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <Border Grid.Row="2"
+                            Grid.Column="0"
+                            BackgroundColor="{StaticResource Superficie}"
+                            Stroke="{StaticResource Borde}"
+                            Padding="11">
+                        <Border.StrokeShape>
+                            <RoundRectangle CornerRadius="10" />
+                        </Border.StrokeShape>
+                        <VerticalStackLayout>
+                            <Label Text="Hombres / Mujeres"
+                                   TextColor="{StaticResource TextoSecundario}"
+                                   FontSize="11" />
+                            <Label x:Name="LblSexo"
+                                   Text="0 / 0"
+                                   TextColor="{StaticResource TextoPrincipal}"
+                                   FontSize="20"
+                                   FontAttributes="Bold" />
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <Border Grid.Row="2"
+                            Grid.Column="1"
+                            BackgroundColor="{StaticResource Superficie}"
+                            Stroke="{StaticResource Borde}"
+                            Padding="11">
+                        <Border.StrokeShape>
+                            <RoundRectangle CornerRadius="10" />
+                        </Border.StrokeShape>
+                        <VerticalStackLayout>
+                            <Label Text="No bautizados"
+                                   TextColor="{StaticResource TextoSecundario}"
+                                   FontSize="11" />
+                            <Label x:Name="LblNoBautizados"
+                                   Text="0"
+                                   TextColor="{StaticResource TextoPrincipal}"
+                                   FontSize="20"
+                                   FontAttributes="Bold" />
+                        </VerticalStackLayout>
+                    </Border>
+                </Grid>
+
+                </VerticalStackLayout>
+
+                <VerticalStackLayout x:Name="SeccionGrupos"
+                                     IsVisible="False"
+                                     Spacing="12">
+
+                <Label Text="Grupos de predicación"
+                       TextColor="{StaticResource TextoPrincipal}"
+                       FontAttributes="Bold"
+                       FontSize="17"
+                       Margin="0,6,0,0" />
+
+                <CollectionView x:Name="ListaGrupos"
+                                ItemsLayout="HorizontalList"
+                                SelectionMode="None"
+                                HeightRequest="170"
+                                HorizontalScrollBarVisibility="Never">
+                    <CollectionView.ItemTemplate>
+                        <DataTemplate>
+                            <Border BackgroundColor="{StaticResource Superficie}"
+                                    Stroke="{StaticResource Borde}"
+                                    Padding="14"
+                                    Margin="0,0,9,0"
+                                    WidthRequest="330">
+                                <Border.StrokeShape>
+                                    <RoundRectangle CornerRadius="11" />
+                                </Border.StrokeShape>
+
+                                <VerticalStackLayout Spacing="7">
+                                    <Label Text="{Binding Grupo, StringFormat='Grupo {0}'}"
+                                           TextColor="#80C4FF"
+                                           FontAttributes="Bold"
+                                           FontSize="16" />
+
+                                    <Grid ColumnDefinitions="*,Auto"
+                                          RowDefinitions="Auto,Auto,Auto,Auto"
+                                          RowSpacing="4">
+                                        <Label Text="Publicadores"
+                                               TextColor="{StaticResource TextoSecundario}"
+                                               FontSize="12" />
+                                        <Label Grid.Column="1"
+                                               Text="{Binding Publicadores}"
+                                               TextColor="{StaticResource TextoPrincipal}"
+                                               FontAttributes="Bold" />
+
+                                        <Label Grid.Row="1"
+                                               Text="Precursores / misioneros"
+                                               TextColor="{StaticResource TextoSecundario}"
+                                               FontSize="12" />
+                                        <Label Grid.Row="1"
+                                               Grid.Column="1"
+                                               Text="{Binding Precursores}"
+                                               TextColor="#7ED889"
+                                               FontAttributes="Bold" />
+
+                                        <Label Grid.Row="2"
+                                               Text="Ancianos"
+                                               TextColor="{StaticResource TextoSecundario}"
+                                               FontSize="12" />
+                                        <Label Grid.Row="2"
+                                               Grid.Column="1"
+                                               Text="{Binding Ancianos}"
+                                               TextColor="#FFAA75"
+                                               FontAttributes="Bold" />
+
+                                        <Label Grid.Row="3"
+                                               Text="Siervos ministeriales"
+                                               TextColor="{StaticResource TextoSecundario}"
+                                               FontSize="12" />
+                                        <Label Grid.Row="3"
+                                               Grid.Column="1"
+                                               Text="{Binding Siervos}"
+                                               TextColor="#FFD76B"
+                                               FontAttributes="Bold" />
+                                    </Grid>
+                                </VerticalStackLayout>
+                            </Border>
+                        </DataTemplate>
+                    </CollectionView.ItemTemplate>
+                </CollectionView>
+
+                </VerticalStackLayout>
+
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <!-- MINISTERIO: fuera de los ScrollView para que la lista de
+             personas se virtualice (antes se creaban todas las tarjetas de
+             golpe al abrir la visita: ~650 ms de bloqueo). -->
+        <Grid x:Name="SeccionMinisterio"
+              Grid.Row="3"
+              RowDefinitions="Auto,*"
+              RowSpacing="12"
+              Padding="16,0,16,0">
+
+                <!-- Grupo y, al lado (donde estaba el selector de mes), el buscador -->
+                <Grid ColumnDefinitions="Auto,*"
+                      ColumnSpacing="10"
+                      Margin="0,2,0,0">
+
+                    <Picker x:Name="PickerGrupo"
+                            Grid.Column="0"
+                            SelectedIndexChanged="PickerGrupo_SelectedIndexChanged"
+                            BackgroundColor="{StaticResource Superficie}"
+                            TextColor="{StaticResource TextoPrincipal}"
+                            HorizontalOptions="Start"
+                            WidthRequest="150"
+                            Title="Grupo" />
+
+                    <!-- Buscador: filtra por nombre, nombre común o de JW Hub (sin tildes) -->
+                    <SearchBar x:Name="BuscadorMinisterio"
+                               Grid.Column="1"
+                               Placeholder="Buscar persona…"
+                               TextChanged="BuscadorMinisterio_TextChanged"
+                               BackgroundColor="{StaticResource Superficie}"
+                               TextColor="{StaticResource TextoPrincipal}"
+                               PlaceholderColor="{StaticResource TextoTerciario}"
+                               CancelButtonColor="{StaticResource TextoSecundario}"
+                               HeightRequest="44" />
+                </Grid>
+
+                <CollectionView x:Name="ListaPersonas"
+                                servicios:AdaptadorPantalla.AnchoMinimoTarjeta="380"
+                                Grid.Row="1"
+                                Margin="-16,0,-16,0"
+                                SelectionMode="None">
+                    <CollectionView.ItemTemplate>
+                        <DataTemplate>
+                            <Grid>
+
+                            <Border BackgroundColor="{StaticResource Superficie}"
+                                    Stroke="{StaticResource Borde}"
+                                    Padding="10"
+                                    Margin="16,0,16,7"
+                                    IsVisible="{Binding EsPersona}">
+                                <Border.StrokeShape>
+                                    <RoundRectangle CornerRadius="11" />
+                                </Border.StrokeShape>
+
+                                <Grid ColumnDefinitions="58,*"
+                                      ColumnSpacing="10">
+
+                                    <VerticalStackLayout Grid.Row="0"
+                                                         Grid.Column="0"
+                                                         Spacing="4"
+                                                         HorizontalOptions="Center">
+                                        <VerticalStackLayout.GestureRecognizers>
+                                            <TapGestureRecognizer
+                                                CommandParameter="{Binding PersonaId}"
+                                                Tapped="PersonaVisita_Tapped" />
+                                        </VerticalStackLayout.GestureRecognizers>
+
+                                        <Border WidthRequest="50"
+                                                HeightRequest="50"
+                                                BackgroundColor="{StaticResource SuperficieAlta}"
+                                                StrokeThickness="0">
+                                            <Border.StrokeShape>
+                                                <RoundRectangle CornerRadius="25" />
+                                            </Border.StrokeShape>
+                                            <Image Source="{Binding FotoSource}"
+                                                   Aspect="AspectFill" />
+                                        </Border>
+
+                                        <!-- Abreviaturas (A, SM, PR...) debajo de la foto -->
+                                    <HorizontalStackLayout Spacing="3"
+                                                           HorizontalOptions="Center">
+
+                                        <Border BackgroundColor="#2E2418"
+                                                StrokeThickness="0"
+                                                Padding="5,0"
+                                                HeightRequest="18"
+                                                VerticalOptions="Center"
+                                                IsVisible="{Binding MostrarNombramiento}">
+                                            <Border.StrokeShape>
+                                                <RoundRectangle CornerRadius="4" />
+                                            </Border.StrokeShape>
+                                            <Label Text="{Binding EtiquetaNombramiento}"
+                                                   TextColor="#FFAA75"
+                                                   FontSize="10"
+                                                   FontAttributes="Bold"
+                                                   VerticalTextAlignment="Center" />
+                                        </Border>
+
+                                        <Border BackgroundColor="#1B2A20"
+                                                StrokeThickness="0"
+                                                Padding="5,0"
+                                                HeightRequest="18"
+                                                VerticalOptions="Center"
+                                                IsVisible="{Binding MostrarServicio}">
+                                            <Border.StrokeShape>
+                                                <RoundRectangle CornerRadius="4" />
+                                            </Border.StrokeShape>
+                                            <Label Text="{Binding EtiquetaServicio}"
+                                                   TextColor="#7ED889"
+                                                   FontSize="10"
+                                                   FontAttributes="Bold"
+                                                   VerticalTextAlignment="Center" />
+                                        </Border>
+
+                                    </HorizontalStackLayout>
+
+                                    </VerticalStackLayout>
+
+                                    <VerticalStackLayout Grid.Row="0"
+                                                         Grid.Column="1"
+                                                         Spacing="2"
+                                                         VerticalOptions="Center">
+                                        <VerticalStackLayout.GestureRecognizers>
+                                            <TapGestureRecognizer
+                                                CommandParameter="{Binding PersonaId}"
+                                                Tapped="PersonaVisita_Tapped" />
+                                        </VerticalStackLayout.GestureRecognizers>
+
+                                        <!-- Nombre + abreviaturas + aviso -->
+                                        <Grid ColumnDefinitions="*,Auto"
+                                              RowDefinitions="Auto"
+                                              ColumnSpacing="4">
+
+                                            <Label Text="{Binding NombreVisual}"
+                                                   TextColor="{StaticResource TextoPrincipal}"
+                                                   FontAttributes="Bold"
+                                                   FontSize="14.5"
+                                                   LineBreakMode="TailTruncation"
+                                                   MaxLines="1"
+                                                   HeightRequest="22"
+                                                   VerticalTextAlignment="Center" />
+
+                                        </Grid>
+
+                                        <!-- Los últimos 12 meses de actividad, en una tira que se arrastra con el
+                                             dedo: a la vista, los 6 últimos (el ancho de cada cuadro lo pone el
+                                             código); hacia la derecha, los anteriores. Cuadros fijos (no una
+                                             lista) para que la fila se reutilice sin rehacerlos. -->
+                                        <ScrollView Orientation="Horizontal"
+                                                    HorizontalScrollBarVisibility="Never"
+                                                    Margin="0,2,0,0"
+                                                    IsVisible="{Binding MostrarCuadrosHoras}"
+                                                    SizeChanged="CuadrosMinisterio_SizeChanged"
+                                                    BindingContextChanged="CuadrosMinisterio_BindingContextChanged">
+                                        <HorizontalStackLayout Spacing="4"
+                                                               SizeChanged="FilaCuadrosMinisterio_SizeChanged">
+                                        <Border WidthRequest="52"
+                                                BackgroundColor="{Binding Actividad[0].Fondo}"
+                                                StrokeThickness="0"
+                                                Padding="3,1,3,0"
+                                                MinimumHeightRequest="45"
+                                                SemanticProperties.Description="Abrir detalle del mes">
+                                            <Border.StrokeShape><RoundRectangle CornerRadius="7" /></Border.StrokeShape>
+                                            <Border.GestureRecognizers>
+                                                <TapGestureRecognizer CommandParameter="{Binding Actividad[0]}"
+                                                                      Tapped="ActividadMes_Tapped" />
+                                            </Border.GestureRecognizers>
+                                            <VerticalStackLayout Spacing="0" HorizontalOptions="Fill"><Label Text="{Binding Actividad[0].Mes}" TextColor="{StaticResource TextoSecundario}" FontSize="9" HorizontalOptions="Center" VerticalTextAlignment="Center"/><HorizontalStackLayout Spacing="1" HorizontalOptions="Center"><Label Text="{Binding Actividad[0].Valor}" TextColor="{Binding Actividad[0].TextoColor}" FontSize="{Binding Actividad[0].ValorFontSize}" FontAttributes="Bold" VerticalTextAlignment="Center"/><Label Text="*" IsVisible="{Binding Actividad[0].TieneNotas}" TextColor="#80C4FF" FontAttributes="Bold" FontSize="13" Margin="1,-2,0,-1" VerticalTextAlignment="Center"/></HorizontalStackLayout><Label Text="{Binding Actividad[0].Acumulado}" IsVisible="{Binding Actividad[0].MostrarAcumulado}" TextColor="{Binding Actividad[0].AcumuladoColor}" FontSize="8.5" HorizontalTextAlignment="Center" Margin="0,-1,0,0"/></VerticalStackLayout>
+                                        </Border>
+
+                                        <Border WidthRequest="52"
+                                                BackgroundColor="{Binding Actividad[1].Fondo}"
+                                                StrokeThickness="0"
+                                                Padding="3,1,3,0"
+                                                MinimumHeightRequest="45"
+                                                SemanticProperties.Description="Abrir detalle del mes">
+                                            <Border.StrokeShape><RoundRectangle CornerRadius="7" /></Border.StrokeShape>
+                                            <Border.GestureRecognizers>
+                                                <TapGestureRecognizer CommandParameter="{Binding Actividad[1]}"
+                                                                      Tapped="ActividadMes_Tapped" />
+                                            </Border.GestureRecognizers>
+                                            <VerticalStackLayout Spacing="0" HorizontalOptions="Fill"><Label Text="{Binding Actividad[1].Mes}" TextColor="{StaticResource TextoSecundario}" FontSize="9" HorizontalOptions="Center" VerticalTextAlignment="Center"/><HorizontalStackLayout Spacing="1" HorizontalOptions="Center"><Label Text="{Binding Actividad[1].Valor}" TextColor="{Binding Actividad[1].TextoColor}" FontSize="{Binding Actividad[1].ValorFontSize}" FontAttributes="Bold" VerticalTextAlignment="Center"/><Label Text="*" IsVisible="{Binding Actividad[1].TieneNotas}" TextColor="#80C4FF" FontAttributes="Bold" FontSize="13" Margin="1,-2,0,-1" VerticalTextAlignment="Center"/></HorizontalStackLayout><Label Text="{Binding Actividad[1].Acumulado}" IsVisible="{Binding Actividad[1].MostrarAcumulado}" TextColor="{Binding Actividad[1].AcumuladoColor}" FontSize="8.5" HorizontalTextAlignment="Center" Margin="0,-1,0,0"/></VerticalStackLayout>
+                                        </Border>
+
+                                        <Border WidthRequest="52"
+                                                BackgroundColor="{Binding Actividad[2].Fondo}"
+                                                StrokeThickness="0"
+                                                Padding="3,1,3,0"
+                                                MinimumHeightRequest="45"
+                                                SemanticProperties.Description="Abrir detalle del mes">
+                                            <Border.StrokeShape><RoundRectangle CornerRadius="7" /></Border.StrokeShape>
+                                            <Border.GestureRecognizers>
+                                                <TapGestureRecognizer CommandParameter="{Binding Actividad[2]}"
+                                                                      Tapped="ActividadMes_Tapped" />
+                                            </Border.GestureRecognizers>
+                                            <VerticalStackLayout Spacing="0" HorizontalOptions="Fill"><Label Text="{Binding Actividad[2].Mes}" TextColor="{StaticResource TextoSecundario}" FontSize="9" HorizontalOptions="Center" VerticalTextAlignment="Center"/><HorizontalStackLayout Spacing="1" HorizontalOptions="Center"><Label Text="{Binding Actividad[2].Valor}" TextColor="{Binding Actividad[2].TextoColor}" FontSize="{Binding Actividad[2].ValorFontSize}" FontAttributes="Bold" VerticalTextAlignment="Center"/><Label Text="*" IsVisible="{Binding Actividad[2].TieneNotas}" TextColor="#80C4FF" FontAttributes="Bold" FontSize="13" Margin="1,-2,0,-1" VerticalTextAlignment="Center"/></HorizontalStackLayout><Label Text="{Binding Actividad[2].Acumulado}" IsVisible="{Binding Actividad[2].MostrarAcumulado}" TextColor="{Binding Actividad[2].AcumuladoColor}" FontSize="8.5" HorizontalTextAlignment="Center" Margin="0,-1,0,0"/></VerticalStackLayout>
+                                        </Border>
+
+                                        <Border WidthRequest="52"
+                                                BackgroundColor="{Binding Actividad[3].Fondo}"
+                                                StrokeThickness="0"
+                                                Padding="3,1,3,0"
+                                                MinimumHeightRequest="45"
+                                                SemanticProperties.Description="Abrir detalle del mes">
+                                            <Border.StrokeShape><RoundRectangle CornerRadius="7" /></Border.StrokeShape>
+                                            <Border.GestureRecognizers>
+                                                <TapGestureRecognizer CommandParameter="{Binding Actividad[3]}"
+                                                                      Tapped="ActividadMes_Tapped" />
+                                            </Border.GestureRecognizers>
+                                            <VerticalStackLayout Spacing="0" HorizontalOptions="Fill"><Label Text="{Binding Actividad[3].Mes}" TextColor="{StaticResource TextoSecundario}" FontSize="9" HorizontalOptions="Center" VerticalTextAlignment="Center"/><HorizontalStackLayout Spacing="1" HorizontalOptions="Center"><Label Text="{Binding Actividad[3].Valor}" TextColor="{Binding Actividad[3].TextoColor}" FontSize="{Binding Actividad[3].ValorFontSize}" FontAttributes="Bold" VerticalTextAlignment="Center"/><Label Text="*" IsVisible="{Binding Actividad[3].TieneNotas}" TextColor="#80C4FF" FontAttributes="Bold" FontSize="13" Margin="1,-2,0,-1" VerticalTextAlignment="Center"/></HorizontalStackLayout><Label Text="{Binding Actividad[3].Acumulado}" IsVisible="{Binding Actividad[3].MostrarAcumulado}" TextColor="{Binding Actividad[3].AcumuladoColor}" FontSize="8.5" HorizontalTextAlignment="Center" Margin="0,-1,0,0"/></VerticalStackLayout>
+                                        </Border>
+
+                                        <Border WidthRequest="52"
+                                                BackgroundColor="{Binding Actividad[4].Fondo}"
+                                                StrokeThickness="0"
+                                                Padding="3,1,3,0"
+                                                MinimumHeightRequest="45"
+                                                SemanticProperties.Description="Abrir detalle del mes">
+                                            <Border.StrokeShape><RoundRectangle CornerRadius="7" /></Border.StrokeShape>
+                                            <Border.GestureRecognizers>
+                                                <TapGestureRecognizer CommandParameter="{Binding Actividad[4]}"
+                                                                      Tapped="ActividadMes_Tapped" />
+                                            </Border.GestureRecognizers>
+                                            <VerticalStackLayout Spacing="0" HorizontalOptions="Fill"><Label Text="{Binding Actividad[4].Mes}" TextColor="{StaticResource TextoSecundario}" FontSize="9" HorizontalOptions="Center" VerticalTextAlignment="Center"/><HorizontalStackLayout Spacing="1" HorizontalOptions="Center"><Label Text="{Binding Actividad[4].Valor}" TextColor="{Binding Actividad[4].TextoColor}" FontSize="{Binding Actividad[4].ValorFontSize}" FontAttributes="Bold" VerticalTextAlignment="Center"/><Label Text="*" IsVisible="{Binding Actividad[4].TieneNotas}" TextColor="#80C4FF" FontAttributes="Bold" FontSize="13" Margin="1,-2,0,-1" VerticalTextAlignment="Center"/></HorizontalStackLayout><Label Text="{Binding Actividad[4].Acumulado}" IsVisible="{Binding Actividad[4].MostrarAcumulado}" TextColor="{Binding Actividad[4].AcumuladoColor}" FontSize="8.5" HorizontalTextAlignment="Center" Margin="0,-1,0,0"/></VerticalStackLayout>
+                                        </Border>
+
+                                        <Border WidthRequest="52"
+                                                BackgroundColor="{Binding Actividad[5].Fondo}"
+                                                StrokeThickness="0"
+                                                Padding="3,1,3,0"
+                                                MinimumHeightRequest="45"
+                                                SemanticProperties.Description="Abrir detalle del mes">
+                                            <Border.StrokeShape><RoundRectangle CornerRadius="7" /></Border.StrokeShape>
+                                            <Border.GestureRecognizers>
+                                                <TapGestureRecognizer CommandParameter="{Binding Actividad[5]}"
+                                                                      Tapped="ActividadMes_Tapped" />
+                                            </Border.GestureRecognizers>
+                                            <VerticalStackLayout Spacing="0" HorizontalOptions="Fill"><Label Text="{Binding Actividad[5].Mes}" TextColor="{StaticResource TextoSecundario}" FontSize="9" HorizontalOptions="Center" VerticalTextAlignment="Center"/><HorizontalStackLayout Spacing="1" HorizontalOptions="Center"><Label Text="{Binding Actividad[5].Valor}" TextColor="{Binding Actividad[5].TextoColor}" FontSize="{Binding Actividad[5].ValorFontSize}" FontAttributes="Bold" VerticalTextAlignment="Center"/><Label Text="*" IsVisible="{Binding Actividad[5].TieneNotas}" TextColor="#80C4FF" FontAttributes="Bold" FontSize="13" Margin="1,-2,0,-1" VerticalTextAlignment="Center"/></HorizontalStackLayout><Label Text="{Binding Actividad[5].Acumulado}" IsVisible="{Binding Actividad[5].MostrarAcumulado}" TextColor="{Binding Actividad[5].AcumuladoColor}" FontSize="8.5" HorizontalTextAlignment="Center" Margin="0,-1,0,0"/></VerticalStackLayout>
+                                        </Border>
+
+                                        <Border WidthRequest="52"
+                                                BackgroundColor="{Binding Actividad[6].Fondo}"
+                                                StrokeThickness="0"
+                                                Padding="3,1,3,0"
+                                                MinimumHeightRequest="45"
+                                                SemanticProperties.Description="Abrir detalle del mes">
+                                            <Border.StrokeShape><RoundRectangle CornerRadius="7" /></Border.StrokeShape>
+                                            <Border.GestureRecognizers>
+                                                <TapGestureRecognizer CommandParameter="{Binding Actividad[6]}"
+                                                                      Tapped="ActividadMes_Tapped" />
+                                            </Border.GestureRecognizers>
+                                            <VerticalStackLayout Spacing="0" HorizontalOptions="Fill"><Label Text="{Binding Actividad[6].Mes}" TextColor="{StaticResource TextoSecundario}" FontSize="9" HorizontalOptions="Center" VerticalTextAlignment="Center"/><HorizontalStackLayout Spacing="1" HorizontalOptions="Center"><Label Text="{Binding Actividad[6].Valor}" TextColor="{Binding Actividad[6].TextoColor}" FontSize="{Binding Actividad[6].ValorFontSize}" FontAttributes="Bold" VerticalTextAlignment="Center"/><Label Text="*" IsVisible="{Binding Actividad[6].TieneNotas}" TextColor="#80C4FF" FontAttributes="Bold" FontSize="13" Margin="1,-2,0,-1" VerticalTextAlignment="Center"/></HorizontalStackLayout><Label Text="{Binding Actividad[6].Acumulado}" IsVisible="{Binding Actividad[6].MostrarAcumulado}" TextColor="{Binding Actividad[6].AcumuladoColor}" FontSize="8.5" HorizontalTextAlignment="Center" Margin="0,-1,0,0"/></VerticalStackLayout>
+                                        </Border>
+
+                                        <Border WidthRequest="52"
+                                                BackgroundColor="{Binding Actividad[7].Fondo}"
+                                                StrokeThickness="0"
+                                                Padding="3,1,3,0"
+                                                MinimumHeightRequest="45"
+                                                SemanticProperties.Description="Abrir detalle del mes">
+                                            <Border.StrokeShape><RoundRectangle CornerRadius="7" /></Border.StrokeShape>
+                                            <Border.GestureRecognizers>
+                                                <TapGestureRecognizer CommandParameter="{Binding Actividad[7]}"
+                                                                      Tapped="ActividadMes_Tapped" />
+                                            </Border.GestureRecognizers>
+                                            <VerticalStackLayout Spacing="0" HorizontalOptions="Fill"><Label Text="{Binding Actividad[7].Mes}" TextColor="{StaticResource TextoSecundario}" FontSize="9" HorizontalOptions="Center" VerticalTextAlignment="Center"/><HorizontalStackLayout Spacing="1" HorizontalOptions="Center"><Label Text="{Binding Actividad[7].Valor}" TextColor="{Binding Actividad[7].TextoColor}" FontSize="{Binding Actividad[7].ValorFontSize}" FontAttributes="Bold" VerticalTextAlignment="Center"/><Label Text="*" IsVisible="{Binding Actividad[7].TieneNotas}" TextColor="#80C4FF" FontAttributes="Bold" FontSize="13" Margin="1,-2,0,-1" VerticalTextAlignment="Center"/></HorizontalStackLayout><Label Text="{Binding Actividad[7].Acumulado}" IsVisible="{Binding Actividad[7].MostrarAcumulado}" TextColor="{Binding Actividad[7].AcumuladoColor}" FontSize="8.5" HorizontalTextAlignment="Center" Margin="0,-1,0,0"/></VerticalStackLayout>
+                                        </Border>
+
+                                        <Border WidthRequest="52"
+                                                BackgroundColor="{Binding Actividad[8].Fondo}"
+                                                StrokeThickness="0"
+                                                Padding="3,1,3,0"
+                                                MinimumHeightRequest="45"
+                                                SemanticProperties.Description="Abrir detalle del mes">
+                                            <Border.StrokeShape><RoundRectangle CornerRadius="7" /></Border.StrokeShape>
+                                            <Border.GestureRecognizers>
+                                                <TapGestureRecognizer CommandParameter="{Binding Actividad[8]}"
+                                                                      Tapped="ActividadMes_Tapped" />
+                                            </Border.GestureRecognizers>
+                                            <VerticalStackLayout Spacing="0" HorizontalOptions="Fill"><Label Text="{Binding Actividad[8].Mes}" TextColor="{StaticResource TextoSecundario}" FontSize="9" HorizontalOptions="Center" VerticalTextAlignment="Center"/><HorizontalStackLayout Spacing="1" HorizontalOptions="Center"><Label Text="{Binding Actividad[8].Valor}" TextColor="{Binding Actividad[8].TextoColor}" FontSize="{Binding Actividad[8].ValorFontSize}" FontAttributes="Bold" VerticalTextAlignment="Center"/><Label Text="*" IsVisible="{Binding Actividad[8].TieneNotas}" TextColor="#80C4FF" FontAttributes="Bold" FontSize="13" Margin="1,-2,0,-1" VerticalTextAlignment="Center"/></HorizontalStackLayout><Label Text="{Binding Actividad[8].Acumulado}" IsVisible="{Binding Actividad[8].MostrarAcumulado}" TextColor="{Binding Actividad[8].AcumuladoColor}" FontSize="8.5" HorizontalTextAlignment="Center" Margin="0,-1,0,0"/></VerticalStackLayout>
+                                        </Border>
+
+                                        <Border WidthRequest="52"
+                                                BackgroundColor="{Binding Actividad[9].Fondo}"
+                                                StrokeThickness="0"
+                                                Padding="3,1,3,0"
+                                                MinimumHeightRequest="45"
+                                                SemanticProperties.Description="Abrir detalle del mes">
+                                            <Border.StrokeShape><RoundRectangle CornerRadius="7" /></Border.StrokeShape>
+                                            <Border.GestureRecognizers>
+                                                <TapGestureRecognizer CommandParameter="{Binding Actividad[9]}"
+                                                                      Tapped="ActividadMes_Tapped" />
+                                            </Border.GestureRecognizers>
+                                            <VerticalStackLayout Spacing="0" HorizontalOptions="Fill"><Label Text="{Binding Actividad[9].Mes}" TextColor="{StaticResource TextoSecundario}" FontSize="9" HorizontalOptions="Center" VerticalTextAlignment="Center"/><HorizontalStackLayout Spacing="1" HorizontalOptions="Center"><Label Text="{Binding Actividad[9].Valor}" TextColor="{Binding Actividad[9].TextoColor}" FontSize="{Binding Actividad[9].ValorFontSize}" FontAttributes="Bold" VerticalTextAlignment="Center"/><Label Text="*" IsVisible="{Binding Actividad[9].TieneNotas}" TextColor="#80C4FF" FontAttributes="Bold" FontSize="13" Margin="1,-2,0,-1" VerticalTextAlignment="Center"/></HorizontalStackLayout><Label Text="{Binding Actividad[9].Acumulado}" IsVisible="{Binding Actividad[9].MostrarAcumulado}" TextColor="{Binding Actividad[9].AcumuladoColor}" FontSize="8.5" HorizontalTextAlignment="Center" Margin="0,-1,0,0"/></VerticalStackLayout>
+                                        </Border>
+
+                                        <Border WidthRequest="52"
+                                                BackgroundColor="{Binding Actividad[10].Fondo}"
+                                                StrokeThickness="0"
+                                                Padding="3,1,3,0"
+                                                MinimumHeightRequest="45"
+                                                SemanticProperties.Description="Abrir detalle del mes">
+                                            <Border.StrokeShape><RoundRectangle CornerRadius="7" /></Border.StrokeShape>
+                                            <Border.GestureRecognizers>
+                                                <TapGestureRecognizer CommandParameter="{Binding Actividad[10]}"
+                                                                      Tapped="ActividadMes_Tapped" />
+                                            </Border.GestureRecognizers>
+                                            <VerticalStackLayout Spacing="0" HorizontalOptions="Fill"><Label Text="{Binding Actividad[10].Mes}" TextColor="{StaticResource TextoSecundario}" FontSize="9" HorizontalOptions="Center" VerticalTextAlignment="Center"/><HorizontalStackLayout Spacing="1" HorizontalOptions="Center"><Label Text="{Binding Actividad[10].Valor}" TextColor="{Binding Actividad[10].TextoColor}" FontSize="{Binding Actividad[10].ValorFontSize}" FontAttributes="Bold" VerticalTextAlignment="Center"/><Label Text="*" IsVisible="{Binding Actividad[10].TieneNotas}" TextColor="#80C4FF" FontAttributes="Bold" FontSize="13" Margin="1,-2,0,-1" VerticalTextAlignment="Center"/></HorizontalStackLayout><Label Text="{Binding Actividad[10].Acumulado}" IsVisible="{Binding Actividad[10].MostrarAcumulado}" TextColor="{Binding Actividad[10].AcumuladoColor}" FontSize="8.5" HorizontalTextAlignment="Center" Margin="0,-1,0,0"/></VerticalStackLayout>
+                                        </Border>
+
+                                        <Border WidthRequest="52"
+                                                BackgroundColor="{Binding Actividad[11].Fondo}"
+                                                StrokeThickness="0"
+                                                Padding="3,1,3,0"
+                                                MinimumHeightRequest="45"
+                                                SemanticProperties.Description="Abrir detalle del mes">
+                                            <Border.StrokeShape><RoundRectangle CornerRadius="7" /></Border.StrokeShape>
+                                            <Border.GestureRecognizers>
+                                                <TapGestureRecognizer CommandParameter="{Binding Actividad[11]}"
+                                                                      Tapped="ActividadMes_Tapped" />
+                                            </Border.GestureRecognizers>
+                                            <VerticalStackLayout Spacing="0" HorizontalOptions="Fill"><Label Text="{Binding Actividad[11].Mes}" TextColor="{StaticResource TextoSecundario}" FontSize="9" HorizontalOptions="Center" VerticalTextAlignment="Center"/><HorizontalStackLayout Spacing="1" HorizontalOptions="Center"><Label Text="{Binding Actividad[11].Valor}" TextColor="{Binding Actividad[11].TextoColor}" FontSize="{Binding Actividad[11].ValorFontSize}" FontAttributes="Bold" VerticalTextAlignment="Center"/><Label Text="*" IsVisible="{Binding Actividad[11].TieneNotas}" TextColor="#80C4FF" FontAttributes="Bold" FontSize="13" Margin="1,-2,0,-1" VerticalTextAlignment="Center"/></HorizontalStackLayout><Label Text="{Binding Actividad[11].Acumulado}" IsVisible="{Binding Actividad[11].MostrarAcumulado}" TextColor="{Binding Actividad[11].AcumuladoColor}" FontSize="8.5" HorizontalTextAlignment="Center" Margin="0,-1,0,0"/></VerticalStackLayout>
+                                        </Border>
+                                        </HorizontalStackLayout>
+                                        </ScrollView>
+                                    </VerticalStackLayout>
+                                </Grid>
+                            </Border>
+
+                            <!-- Separación clara de los inactivos -->
+                            <Border BackgroundColor="#2A2117"
+                                    StrokeThickness="0"
+                                    Padding="16,8"
+                                    Margin="0,8,0,6"
+                                    IsVisible="{Binding EsSeparador}">
+                                <Label Text="{Binding TextoSeparador}"
+                                       TextColor="#FFD38A"
+                                       FontSize="13"
+                                       FontAttributes="Bold" />
+                            </Border>
+
+                            </Grid>
+                        </DataTemplate>
+                    </CollectionView.ItemTemplate>
+                </CollectionView>
+
+        </Grid>
+
+        <!-- Resto de pestañas: Programa, Notas, Territorios, Mapa,
+             Contabilidad y S-303. -->
+        <ScrollView x:Name="ScrollContenido2"
+                    Grid.Row="3"
+                    IsVisible="False">
+            <VerticalStackLayout Padding="16,0,16,28"
+                                 Spacing="12">
+
+                <VerticalStackLayout x:Name="SeccionPrograma"
+                                     IsVisible="False"
+                                     Spacing="7">
+
+                <Grid ColumnDefinitions="*,Auto"
+                      ColumnSpacing="7"
+                      Margin="0,0,0,0">
+                    <Button x:Name="BtnPrograma"
+                            Text="Programa de la visita"
+                            Clicked="BtnPrograma_Clicked"
+                            IsVisible="False"
+                            BackgroundColor="#1B2433"
+                            BorderWidth="0"
+                            TextColor="#9CC3F5"
+                            FontAttributes="Bold"
+                            FontSize="14.5"
+                            HorizontalOptions="Fill"
+                            CornerRadius="0"
+                            Padding="16,13" />
+
+                    <Button Grid.Column="1"
+                            Text="＋"
+                            Clicked="BtnNuevaActividad_Clicked"
+                            BackgroundColor="{StaticResource ExitoSuave}"
+                            TextColor="{StaticResource TextoPrincipal}"
+                            FontSize="18"
+                            CornerRadius="10"
+                            WidthRequest="48" />
+                </Grid>
+
+                <VerticalStackLayout x:Name="PanelPrograma"
+                                     IsVisible="True"
+                                     Spacing="7">
+
+                    <Button Text="Importar programa desde JSON"
+                            Clicked="BtnImportarPrograma_Clicked"
+                            BackgroundColor="{StaticResource ExitoSuave}"
+                            TextColor="#D6F6DE"
+                            CornerRadius="9"
+                            HeightRequest="42" />
+
+                    <Label x:Name="LblSinPrograma"
+                           Text="No hay actividades programadas para esta visita."
+                           TextColor="{StaticResource TextoTerciario}"
+                           FontSize="12"
+                           IsVisible="False" />
+
+                    <!-- Como en Windows: un apartado por día (de martes a domingo) y las
+                         actividades por orden de hora. -->
+                    <CollectionView x:Name="ListaPrograma"
+                                    SelectionMode="None"
+                                    IsGrouped="True">
+                        <CollectionView.GroupHeaderTemplate>
+                            <DataTemplate>
+                                <Border BackgroundColor="{StaticResource SuperficieAlta}"
+                                        StrokeThickness="0"
+                                        Padding="14,9"
+                                        Margin="0,10,0,8">
+                                    <Border.StrokeShape>
+                                        <RoundRectangle CornerRadius="10" />
+                                    </Border.StrokeShape>
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <Label Text="{Binding Dia}"
+                                               TextColor="{StaticResource TextoPrincipal}"
+                                               FontSize="15"
+                                               FontAttributes="Bold"
+                                               VerticalTextAlignment="Center" />
+                                        <Label Grid.Column="1"
+                                               Text="{Binding Resumen}"
+                                               TextColor="{StaticResource TextoTerciario}"
+                                               FontSize="12"
+                                               VerticalTextAlignment="Center" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </CollectionView.GroupHeaderTemplate>
+                        <CollectionView.ItemTemplate>
+                            <DataTemplate>
+                                <Border BackgroundColor="{StaticResource Superficie}"
+                                        Stroke="{StaticResource Borde}"
+                                        StrokeThickness="1"
+                                        Padding="12,10"
+                                        Margin="0,0,0,8">
+                                    <Border.StrokeShape>
+                                        <RoundRectangle CornerRadius="12" />
+                                    </Border.StrokeShape>
+
+                                    <Grid ColumnDefinitions="54,*,Auto"
+                                          RowDefinitions="Auto,Auto,Auto,Auto,Auto"
+                                          ColumnSpacing="10"
+                                          RowSpacing="3">
+
+                                        <!-- Hora -->
+                                        <Label Grid.RowSpan="2"
+                                               Text="{Binding HoraVisual}"
+                                               TextColor="{StaticResource Acento}"
+                                               FontSize="15"
+                                               FontAttributes="Bold"
+                                               VerticalOptions="Start" />
+
+                                        <!-- Actividad -->
+                                        <Label Grid.Column="1"
+                                               Text="{Binding Tipo}"
+                                               TextColor="{StaticResource TextoPrincipal}"
+                                               FontSize="15"
+                                               FontAttributes="Bold"
+                                               LineBreakMode="WordWrap" />
+
+                                        <!-- Responsable (chip), como en Windows -->
+                                        <Border Grid.Column="2"
+                                                BackgroundColor="#26EBCB8B"
+                                                Padding="8,3"
+                                                StrokeThickness="0"
+                                                VerticalOptions="Start"
+                                                IsVisible="{Binding MostrarResponsable}">
+                                            <Border.StrokeShape>
+                                                <RoundRectangle CornerRadius="6" />
+                                            </Border.StrokeShape>
+                                            <Label Text="{Binding Responsable}"
+                                                   TextColor="#EBCB8B"
+                                                   FontSize="11.5"
+                                                   FontAttributes="Bold" />
+                                        </Border>
+
+                                        <!-- Compañero -->
+                                        <Label Grid.Row="1"
+                                               Grid.Column="1"
+                                               Grid.ColumnSpan="2"
+                                               Text="{Binding CompaneroVisual}"
+                                               TextColor="{StaticResource TextoSecundario}"
+                                               FontSize="13"
+                                               IsVisible="{Binding MostrarCompanero}" />
+
+                                        <!-- Ubicación con botón de mapa (el icono del widget) -->
+                                        <Grid Grid.Row="2"
+                                              Grid.Column="1"
+                                              Grid.ColumnSpan="2"
+                                              ColumnDefinitions="*,Auto"
+                                              ColumnSpacing="8"
+                                              IsVisible="{Binding MostrarUbicacion}">
+                                            <Label Text="{Binding Ubicacion}"
+                                                   TextColor="#80C4FF"
+                                                   FontSize="12"
+                                                   LineBreakMode="WordWrap"
+                                                   VerticalTextAlignment="Center" />
+                                            <ImageButton Grid.Column="1"
+                                                         Source="icono_mapa.png"
+                                                         CommandParameter="{Binding .}"
+                                                         Clicked="BtnMapaPrograma_Clicked"
+                                                         SemanticProperties.Description="Ver en el mapa"
+                                                         BackgroundColor="{StaticResource SuperficieAlta}"
+                                                         CornerRadius="8"
+                                                         Padding="7"
+                                                         WidthRequest="34"
+                                                         HeightRequest="34"
+                                                         IsVisible="{Binding MostrarMapa}" />
+                                        </Grid>
+
+                                        <!-- Notas -->
+                                        <Label Grid.Row="3"
+                                               Grid.Column="1"
+                                               Grid.ColumnSpan="2"
+                                               Text="{Binding Notas}"
+                                               TextColor="{StaticResource TextoTerciario}"
+                                               FontSize="12"
+                                               FontAttributes="Italic"
+                                               LineBreakMode="WordWrap"
+                                               IsVisible="{Binding MostrarNotas}" />
+
+                                        <!-- Editar / borrar: en su propia fila, sin tapar nada -->
+                                        <HorizontalStackLayout Grid.Row="4"
+                                                               Grid.Column="1"
+                                                               Grid.ColumnSpan="2"
+                                                               Spacing="8"
+                                                               HorizontalOptions="End"
+                                                               Margin="0,4,0,0">
+                                            <ImageButton Source="icono_editar.png"
+                                                         CommandParameter="{Binding .}"
+                                                         Clicked="BtnEditarActividad_Clicked"
+                                                         SemanticProperties.Description="Editar actividad"
+                                                         BackgroundColor="{StaticResource SuperficieAlta}"
+                                                         CornerRadius="8"
+                                                         Padding="7"
+                                                         WidthRequest="34"
+                                                         HeightRequest="34" />
+                                            <ImageButton Source="icono_borrar.png"
+                                                         CommandParameter="{Binding .}"
+                                                         Clicked="BtnEliminarActividad_Clicked"
+                                                         SemanticProperties.Description="Borrar actividad"
+                                                         BackgroundColor="#4B2227"
+                                                         CornerRadius="8"
+                                                         Padding="7"
+                                                         WidthRequest="34"
+                                                         HeightRequest="34" />
+                                        </HorizontalStackLayout>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </CollectionView.ItemTemplate>
+                    </CollectionView>
+                </VerticalStackLayout>
+
+                </VerticalStackLayout>
+
+                <VerticalStackLayout x:Name="SeccionNotas"
+                                     IsVisible="False"
+                                     Spacing="7">
+
+                <Button x:Name="BtnNotas"
+                        Text="Notas personales de la visita"
+                        Clicked="BtnNotas_Clicked"
+                        IsVisible="False"
+                        BackgroundColor="#1B2433"
+                        BorderWidth="0"
+                        TextColor="#9CC3F5"
+                        FontAttributes="Bold"
+                        FontSize="14.5"
+                        HorizontalOptions="Fill"
+                        CornerRadius="0"
+                        Padding="16,13"
+                        Margin="0" />
+
+                <VerticalStackLayout x:Name="PanelNotasContenedor"
+                                     IsVisible="True"
+                                     Spacing="8">
+
+                    <Picker x:Name="PickerCategoriaNotas"
+                            Title="Categoría"
+                            SelectedIndexChanged="PickerCategoriaNotas_SelectedIndexChanged"
+                            BackgroundColor="{StaticResource Superficie}"
+                            TextColor="{StaticResource TextoPrincipal}" />
+
+                    <Label x:Name="LblSinNotas"
+                           Text="No hay notas para esta visita."
+                           TextColor="{StaticResource TextoTerciario}"
+                           FontSize="12"
+                           IsVisible="False" />
+
+                    <VerticalStackLayout x:Name="PanelNotas"
+                                         Spacing="8" />
+                </VerticalStackLayout>
+
+                </VerticalStackLayout>
+
+                <VerticalStackLayout x:Name="SeccionTerritorios"
+                                     IsVisible="False"
+                                     Spacing="7">
+
+                <Button x:Name="BtnTerritorios"
+                        Text="Territorios (S-13)"
+                        Clicked="BtnTerritorios_Clicked"
+                        IsVisible="False"
+                        BackgroundColor="#1B2433"
+                        BorderWidth="0"
+                        TextColor="#9CC3F5"
+                        FontAttributes="Bold"
+                        FontSize="14.5"
+                        HorizontalOptions="Fill"
+                        CornerRadius="0"
+                        Padding="16,13"
+                        Margin="0" />
+
+                <VerticalStackLayout x:Name="PanelTerritorios"
+                                     IsVisible="True"
+                                     Spacing="7">
+                    <Label x:Name="LblTotalTerritorios"
+                           TextColor="{StaticResource TextoSecundario}"
+                           FontSize="12" />
+
+                    <Button x:Name="BtnImportarTerritoriosJson"
+                            Text="⬆ Importar JSON (S-13)"
+                            Clicked="BtnImportarTerritoriosJson_Clicked"
+                            BackgroundColor="{StaticResource AcentoSuave}"
+                            TextColor="#B9DEFF"
+                            FontSize="12.5"
+                            CornerRadius="9"
+                            Padding="10,6"
+                            HorizontalOptions="Start" />
+
+                    <Grid ColumnDefinitions="Auto,*,Auto"
+                          ColumnSpacing="8">
+                        <Button x:Name="BtnTerrAnt"
+                                Grid.Column="0"
+                                Text="‹ Anterior"
+                                Clicked="BtnTerrAnt_Clicked"
+                                BackgroundColor="{StaticResource SuperficieAlta}"
+                                TextColor="{StaticResource TextoPrincipal}"
+                                FontSize="12"
+                                Padding="10,6" />
+                        <Label x:Name="LblPaginaTerritorios"
+                               Grid.Column="1"
+                               Text=""
+                               TextColor="{StaticResource TextoSecundario}"
+                               FontSize="12"
+                               HorizontalTextAlignment="Center"
+                               VerticalTextAlignment="Center" />
+                        <Button x:Name="BtnTerrSig"
+                                Grid.Column="2"
+                                Text="Siguiente ›"
+                                Clicked="BtnTerrSig_Clicked"
+                                BackgroundColor="{StaticResource SuperficieAlta}"
+                                TextColor="{StaticResource TextoPrincipal}"
+                                FontSize="12"
+                                Padding="10,6" />
+                    </Grid>
+
+                    <CollectionView x:Name="ListaTerritorios"
+                                    SelectionMode="None">
+                        <CollectionView.ItemTemplate>
+                            <DataTemplate>
+                                <Border BackgroundColor="{StaticResource Superficie}"
+                                        Stroke="{StaticResource Borde}"
+                                        Padding="10"
+                                        Margin="0,0,0,7">
+                                    <Border.StrokeShape>
+                                        <RoundRectangle CornerRadius="10" />
+                                    </Border.StrokeShape>
+                                    <Border.GestureRecognizers>
+                                        <TapGestureRecognizer
+                                            Tapped="Territorio_Tapped"
+                                            CommandParameter="{Binding .}" />
+                                    </Border.GestureRecognizers>
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <VerticalStackLayout Grid.Column="0"
+                                                             Spacing="3">
+                                            <Label Text="{Binding Nombre}"
+                                                   TextColor="{StaticResource TextoPrincipal}"
+                                                   FontAttributes="Bold"
+                                                   FontSize="13" />
+                                            <Label Text="{Binding Estado}"
+                                                   TextColor="{StaticResource TextoSecundario}"
+                                                   FontSize="11" />
+                                            <Label Text="{Binding Ultima}"
+                                                   TextColor="{StaticResource TextoTerciario}"
+                                                   FontSize="10"
+                                                   IsVisible="{Binding MostrarUltima}" />
+                                        </VerticalStackLayout>
+
+                                        <Label Grid.Column="1"
+                                               Text="Editar"
+                                               TextColor="#80C4FF"
+                                               FontSize="12"
+                                               VerticalOptions="Center" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </CollectionView.ItemTemplate>
+                    </CollectionView>
+                </VerticalStackLayout>
+
+                </VerticalStackLayout>
+
+                <VerticalStackLayout x:Name="SeccionMapa"
+                                     IsVisible="False"
+                                     Spacing="7">
+
+                <Button x:Name="BtnMapa"
+                        Text="Mapa"
+                        Clicked="BtnMapa_Clicked"
+                        IsVisible="False"
+                        BackgroundColor="#1B2433"
+                        BorderWidth="0"
+                        TextColor="#9CC3F5"
+                        FontAttributes="Bold"
+                        FontSize="14.5"
+                        HorizontalOptions="Fill"
+                        CornerRadius="0"
+                        Padding="16,13"
+                        Margin="0" />
+
+                <VerticalStackLayout x:Name="PanelMapa"
+                                     IsVisible="True"
+                                     Spacing="7">
+
+                    <Label x:Name="LblMapaEstado"
+                           Text=""
+                           Style="{StaticResource TextoNota}" />
+
+                    <Border BackgroundColor="{StaticResource SuperficieBaja}"
+                            Stroke="{StaticResource Borde}"
+                            Padding="2">
+                        <Border.StrokeShape>
+                            <RoundRectangle CornerRadius="10" />
+                        </Border.StrokeShape>
+                        <WebView x:Name="MapaWebView"
+                                 HeightRequest="420" />
+                    </Border>
+                </VerticalStackLayout>
+
+                </VerticalStackLayout>
+
+                <VerticalStackLayout x:Name="SeccionContabilidad"
+                                     IsVisible="False"
+                                     Spacing="7">
+
+                <Button x:Name="BtnContabilidad"
+                        Text="Contabilidad"
+                        Clicked="BtnContabilidad_Clicked"
+                        IsVisible="False"
+                        BackgroundColor="#1B2433"
+                        BorderWidth="0"
+                        TextColor="#9CC3F5"
+                        FontAttributes="Bold"
+                        FontSize="14.5"
+                        HorizontalOptions="Fill"
+                        CornerRadius="0"
+                        Padding="16,13"
+                        Margin="0" />
+
+                <VerticalStackLayout x:Name="PanelContabilidad"
+                                     IsVisible="True"
+                                     Spacing="8">
+
+                    <Grid ColumnDefinitions="Auto,*,Auto"
+                          ColumnSpacing="8">
+                        <Button Text="‹"
+                                Clicked="BtnMesAntContabilidad_Clicked"
+                                BackgroundColor="{StaticResource SuperficieAlta}"
+                                TextColor="{StaticResource TextoPrincipal}"
+                                WidthRequest="46" />
+
+                        <Label x:Name="LblMesContabilidad"
+                               Grid.Column="1"
+                               TextColor="{StaticResource TextoPrincipal}"
+                               FontAttributes="Bold"
+                               HorizontalTextAlignment="Center"
+                               VerticalTextAlignment="Center" />
+
+                        <Button Grid.Column="2"
+                                Text="›"
+                                Clicked="BtnMesSigContabilidad_Clicked"
+                                BackgroundColor="{StaticResource SuperficieAlta}"
+                                TextColor="{StaticResource TextoPrincipal}"
+                                WidthRequest="46" />
+                    </Grid>
+
+                    <Label Text="Los cambios se guardan al salir de cada campo."
+                           TextColor="{StaticResource TextoTerciario}"
+                           FontSize="10" />
+
+                    <VerticalStackLayout x:Name="PanelContabilidadFilas"
+                                         Spacing="8" />
+                </VerticalStackLayout>
+
+                </VerticalStackLayout>
+
+                <VerticalStackLayout x:Name="SeccionS303"
+                                     IsVisible="False"
+                                     Spacing="7">
+
+                <Button x:Name="BtnS303"
+                        Text="S-303 y S-2"
+                        Clicked="BtnS303_Clicked"
+                        IsVisible="False"
+                        BackgroundColor="#1B2433"
+                        BorderWidth="0"
+                        TextColor="#9CC3F5"
+                        FontAttributes="Bold"
+                        FontSize="14.5"
+                        HorizontalOptions="Fill"
+                        CornerRadius="0"
+                        Padding="16,13"
+                        Margin="0" />
+
+                <VerticalStackLayout x:Name="PanelS303"
+                                     IsVisible="True"
+                                     Spacing="10">
+
+                    <Border BackgroundColor="{StaticResource Superficie}"
+                            Stroke="{StaticResource Borde}"
+                            Padding="12">
+                        <Border.StrokeShape>
+                            <RoundRectangle CornerRadius="10" />
+                        </Border.StrokeShape>
+
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="DOCUMENTO S-303"
+                                   TextColor="#80C4FF"
+                                   FontAttributes="Bold"
+                                   FontSize="12" />
+
+                            <Label x:Name="LblEstadoS303"
+                                   TextColor="{StaticResource TextoSecundario}"
+                                   FontSize="11"
+                                   LineBreakMode="WordWrap" />
+
+                            <Grid ColumnDefinitions="*,*"
+                                  RowDefinitions="Auto,Auto"
+                                  ColumnSpacing="7"
+                                  RowSpacing="7">
+                                <Button Text="Plantilla PDF"
+                                        Clicked="BtnSeleccionarPlantillaS303_Clicked"
+                                        BackgroundColor="{StaticResource SuperficieAlta}"
+                                        TextColor="{StaticResource TextoPrincipal}"
+                                        CornerRadius="8" />
+
+                                <Button Grid.Column="1"
+                                        Text="Crear / abrir"
+                                        Clicked="BtnCrearAbrirS303_Clicked"
+                                        BackgroundColor="{StaticResource AcentoFuerte}"
+                                        TextColor="{StaticResource TextoPrincipal}"
+                                        CornerRadius="8" />
+
+                                <Button Grid.Row="1"
+                                        Text="Importar completado"
+                                        Clicked="BtnImportarS303Completado_Clicked"
+                                        BackgroundColor="{StaticResource ExitoSuave}"
+                                        TextColor="{StaticResource TextoPrincipal}"
+                                        CornerRadius="8" />
+
+                                <Button Grid.Row="1"
+                                        Grid.Column="1"
+                                        Text="Eliminar"
+                                        Clicked="BtnEliminarS303_Clicked"
+                                        BackgroundColor="#4B2227"
+                                        TextColor="#FFD4D8"
+                                        CornerRadius="8" />
+                            </Grid>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <Border BackgroundColor="{StaticResource Superficie}"
+                            Stroke="{StaticResource Borde}"
+                            Padding="12">
+                        <Border.StrokeShape>
+                            <RoundRectangle CornerRadius="10" />
+                        </Border.StrokeShape>
+
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="RECOMENDACIONES Y BAJAS PENDIENTES (S-2)"
+                                   TextColor="#80C4FF"
+                                   FontAttributes="Bold"
+                                   FontSize="12" />
+
+                            <Label x:Name="LblSinS2"
+                                   Text="No hay recomendaciones ni bajas pendientes."
+                                   TextColor="{StaticResource TextoTerciario}"
+                                   FontSize="11"
+                                   IsVisible="False" />
+
+                            <VerticalStackLayout x:Name="PanelS2"
+                                                 Spacing="6" />
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <Border BackgroundColor="{StaticResource Superficie}"
+                            Stroke="{StaticResource Borde}"
+                            Padding="12">
+                        <Border.StrokeShape>
+                            <RoundRectangle CornerRadius="10" />
+                        </Border.StrokeShape>
+
+                        <VerticalStackLayout Spacing="7">
+                            <Label Text="MENSAJE A LA CONGREGACIÓN"
+                                   TextColor="#80C4FF"
+                                   FontAttributes="Bold"
+                                   FontSize="12" />
+
+                            <Label Text="Asunto"
+                                   TextColor="{StaticResource TextoSecundario}"
+                                   FontSize="10" />
+
+                            <Entry x:Name="TxtAsuntoS303"
+                                   TextColor="{StaticResource TextoPrincipal}"
+                                   BackgroundColor="{StaticResource Superficie}" />
+
+                            <Label Text="Mensaje (HTML mostrado como texto limpio)"
+                                   TextColor="{StaticResource TextoSecundario}"
+                                   FontSize="10" />
+
+                            <Editor x:Name="TxtCuerpoS303"
+                                    TextColor="{StaticResource TextoPrincipal}"
+                                    BackgroundColor="{StaticResource Superficie}"
+                                    MinimumHeightRequest="130"
+                                    AutoSize="TextChanges" />
+
+                            <Grid ColumnDefinitions="*,Auto"
+                                  ColumnSpacing="8">
+                                <Label Text="Copia a SRV"
+                                       TextColor="{StaticResource TextoSecundario}"
+                                       VerticalTextAlignment="Center" />
+                                <Switch x:Name="ChkCopiaSRV"
+                                        Grid.Column="1" />
+                            </Grid>
+
+                            <Button Text="Preparar correo con S-303 y S-2"
+                                    Clicked="BtnEnviarS303_Clicked"
+                                    BackgroundColor="{StaticResource AcentoFuerte}"
+                                    TextColor="{StaticResource TextoPrincipal}"
+                                    FontAttributes="Bold"
+                                    CornerRadius="9" />
+                        </VerticalStackLayout>
+                    </Border>
+                </VerticalStackLayout>
+
+                </VerticalStackLayout>
+
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <Grid x:Name="OverlayCargando"
+              Grid.RowSpan="4"
+              BackgroundColor="#C0101216"
+              IsVisible="False">
+            <VerticalStackLayout HorizontalOptions="Center"
+                                 VerticalOptions="Center"
+                                 Spacing="12">
+                <ActivityIndicator IsRunning="True"
+                                   Color="{StaticResource Acento}"
+                                   WidthRequest="42"
+                                   HeightRequest="42" />
+                <Label x:Name="LblCargando"
+                       Text="Cargando visita..."
+                       TextColor="{StaticResource TextoPrincipal}"
+                       FontAttributes="Bold" />
+            </VerticalStackLayout>
+        </Grid>
+    </Grid>
+</ContentPage>

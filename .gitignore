@@ -1,0 +1,21 @@
+# Visual Studio / compilacion
+.vs/
+[Bb]in/
+[Oo]bj/
+*.user
+*.suo
+
+# Python
+__pycache__/
+*.pyc
+
+# Copias de seguridad locales
+_backups_*/
+_git_backup_*/
+
+# Herramientas locales y pruebas (no se publican)
+Herramientas/
+RscPruebas/
+
+# Notas de trabajo: llevan datos reales, no se publican (viajan entre los PC por Syncthing)
+PLAN_*.md

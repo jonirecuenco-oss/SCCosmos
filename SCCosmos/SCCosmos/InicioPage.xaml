@@ -1,0 +1,402 @@
+<Page x:Class="SCCosmos.InicioPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+      Title="InicioPage"
+      Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+      SizeChanged="Page_SizeChanged">
+
+    <Page.Resources>
+        <!-- Las tarjetas del resumen sin icono: más bajas que las de Tema.xaml -->
+        <Style x:Key="TarjetaInicio" TargetType="Border" BasedOn="{StaticResource TarjetaDato}">
+            <Setter Property="MinHeight" Value="92"/>
+        </Style>
+        <Style x:Key="TarjetaInicioAccion" TargetType="Border" BasedOn="{StaticResource TarjetaDatoAccion}">
+            <Setter Property="MinHeight" Value="92"/>
+        </Style>
+    </Page.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <!-- La semana a la izquierda y el resumen del circuito a su derecha si cabe (ColocarResumen); si no, debajo -->
+        <Grid x:Name="RejillaInicio" Margin="{StaticResource MargenPagina}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+        <StackPanel x:Name="PanelSemana" HorizontalAlignment="Left">
+
+            <!-- Saludo -->
+            <TextBlock x:Name="TxtSaludo" Text="¡Hola!" FontSize="32" FontWeight="SemiBold"/>
+            <TextBlock Text="Esto es lo que tienes programado para la semana actual:" Style="{StaticResource TextoSecundario}" Margin="0,4,0,24"/>
+
+            <!-- Semana y predicación -->
+            <WrapPanel Orientation="Horizontal">
+
+                <!-- ACTIVIDAD DE LA SEMANA -->
+                <ui:Card Width="520" MinHeight="176" VerticalAlignment="Stretch" Padding="24" Margin="0,0,16,16">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Icono solo para actividades que no son visita -->
+                        <ui:SymbolIcon x:Name="IconoActividad" Grid.Column="0" Symbol="Calendar24" FontSize="48"
+                                       Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                       Margin="0,0,24,0" VerticalAlignment="Center"/>
+
+                        <!-- VISITA -->
+                        <StackPanel x:Name="PanelVisita" Grid.Column="0" Grid.ColumnSpan="2" VerticalAlignment="Center" Visibility="Collapsed">
+                            <TextBlock Text="VISITA A CONGREGACIÓN" Style="{StaticResource Rotulo}"
+                                       Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Margin="0,0,0,6"/>
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="{Binding Congregacion}" FontSize="26" FontWeight="SemiBold"
+                                           TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                <ui:Button x:Name="BtnVerVisita" Grid.Column="1" Appearance="Secondary" Icon="{ui:SymbolIcon ArrowRight24}"
+                                           Content="Ver" ToolTip="Ver datos de la congregación" Cursor="Hand"
+                                           VerticalAlignment="Center" Visibility="Collapsed" Click="BtnVerVisita_Click"/>
+                            </Grid>
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="CalendarClock24" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,8,0"/>
+                                <TextBlock x:Name="TxtRangoSemanaVisita" Style="{StaticResource TextoSecundario}"/>
+                            </StackPanel>
+                        </StackPanel>
+
+                        <!-- OTRAS ACTIVIDADES -->
+                        <StackPanel x:Name="PanelOtraActividad" Grid.Column="1" VerticalAlignment="Center" Visibility="Collapsed">
+                            <TextBlock Text="ACTIVIDAD PROGRAMADA" Style="{StaticResource Rotulo}" Margin="0,0,0,6"/>
+                            <TextBlock Text="{Binding Actividad}" FontSize="26" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="CalendarClock24" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,8,0"/>
+                                <TextBlock x:Name="TxtRangoSemanaOtra" Style="{StaticResource TextoSecundario}"/>
+                            </StackPanel>
+                        </StackPanel>
+
+                        <TextBlock x:Name="TxtSinDatos" Grid.Column="1" Text="No se ha detectado ninguna actividad para la semana actual."
+                                   Style="{StaticResource TextoSecundario}" FontSize="15" TextWrapping="Wrap"
+                                   HorizontalAlignment="Left" VerticalAlignment="Center" Visibility="Collapsed"/>
+
+                        <!-- PRÓXIMA ACTIVIDAD (enlace al calendario) -->
+                        <TextBlock x:Name="TxtProximaActividad" Grid.Row="1" Grid.ColumnSpan="2" Margin="0,16,0,0" FontSize="14"
+                                   Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" TextDecorations="Underline"
+                                   TextWrapping="Wrap" Cursor="Hand" Visibility="Collapsed"
+                                   MouseLeftButtonUp="TxtProximaActividad_Click"/>
+                    </Grid>
+                </ui:Card>
+
+                <!-- HORAS PREDICADAS -->
+                <ui:Card Width="308" MinHeight="176" VerticalAlignment="Stretch" Padding="24" Margin="0,0,16,16">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <!-- Con flechas para ver otros meses (como en Android) -->
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="PREDICACIÓN" Style="{StaticResource Rotulo}" VerticalAlignment="Center"/>
+                            <ui:Button x:Name="BtnMesAnterior" Grid.Column="1" Icon="{ui:SymbolIcon ChevronLeft24}" Appearance="Transparent"
+                                       Padding="4" Cursor="Hand" ToolTip="Mes anterior" Tag="-1" Click="BtnMesPredicacion_Click"/>
+                            <ui:Button x:Name="BtnMesSiguiente" Grid.Column="2" Icon="{ui:SymbolIcon ChevronRight24}" Appearance="Transparent"
+                                       Padding="4" Cursor="Hand" ToolTip="Mes siguiente" Tag="1" Click="BtnMesPredicacion_Click"/>
+                        </Grid>
+                        <Grid Grid.Row="1" VerticalAlignment="Center">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                <!-- «15 h (−8,3)  ·  0 CBs»: el adelanto o atraso junto a las horas, como
+                                     en el widget; si no cabe, la línea se encoge en vez de partirse -->
+                                <Viewbox StretchDirection="DownOnly" Stretch="Uniform" HorizontalAlignment="Left" Margin="0,0,10,0">
+                                    <TextBlock x:Name="TxtHorasMes" Text="0" FontSize="32" FontWeight="SemiBold"/>
+                                </Viewbox>
+                                <TextBlock x:Name="TxtHorasMesEtiqueta" Text="" Style="{StaticResource NotaDato}" FontSize="12"/>
+                            </StackPanel>
+                            <ui:Button x:Name="BtnSumarHoras" Grid.Column="1" Appearance="Primary" Icon="{ui:SymbolIcon Edit24}"
+                                       Padding="10" Cursor="Hand" VerticalAlignment="Center"
+                                       ToolTip="Editar horas de predicación" Click="BtnSumarHoras_Click"/>
+                        </Grid>
+                    </Grid>
+                </ui:Card>
+            </WrapPanel>
+
+            <!-- TIEMPO (AEMET): el del día del programa (o de hoy), donde se va a estar -->
+            <Grid HorizontalAlignment="Left">
+            <ui:Card x:Name="TarjetaTiempo" Width="844" Padding="20,16" Margin="0,0,0,16" Visibility="Collapsed">
+                <StackPanel>
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="TxtTituloTiempo" Text="TIEMPO" Style="{StaticResource Rotulo}" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="TxtMaxMinTiempo" Grid.Column="1" Style="{StaticResource NotaDato}" FontSize="13" VerticalAlignment="Center"/>
+                        <!-- Dónde: donde está el móvil, la actividad de la semana o un pueblo de la congregación que se visita (UbicacionTiempo) -->
+                        <ui:Button x:Name="BtnUbicacionTiempo" Grid.Column="2" Content="Ubicación" Icon="{ui:SymbolIcon Location24}" Appearance="Secondary"
+                                   Padding="10,4" Margin="14,0,0,0" Cursor="Hand" VerticalAlignment="Center"
+                                   ToolTip="Elegir dónde ver el tiempo esta semana" Click="BtnUbicacionTiempo_Click"/>
+                    </Grid>
+
+                    <ScrollViewer x:Name="ScrollHorasTiempo" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" PreviewMouseWheel="ScrollTiempo_PreviewMouseWheel">
+                        <ItemsControl x:Name="ListaHorasTiempo">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal"/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Width="{Binding Ancho}" Padding="4,8" Margin="0,0,4,4" CornerRadius="8" Background="{Binding Fondo}" ToolTip="{Binding Descripcion}">
+                                        <StackPanel HorizontalAlignment="Center">
+                                            <TextBlock Text="{Binding Etiqueta}" FontSize="12" HorizontalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}"/>
+                                            <ui:SymbolIcon Symbol="{Binding Simbolo}" FontSize="26" Foreground="{Binding ColorIcono}" HorizontalAlignment="Center" Margin="0,4"/>
+                                            <TextBlock Text="{Binding Temperatura}" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                                            <TextBlock Text="{Binding Lluvia}" FontSize="11" Foreground="#4BA3E3" HorizontalAlignment="Center"/>
+                                            <StackPanel HorizontalAlignment="Center" Margin="0,3,0,0" Visibility="{Binding VerAviso}" Background="Transparent" Cursor="Hand" MouseLeftButtonUp="AvisoTiempo_MouseLeftButtonUp"><ui:SymbolIcon Symbol="Warning24" Filled="True" FontSize="16" Foreground="{Binding ColorAviso}" HorizontalAlignment="Center"/><TextBlock Text="{Binding PuntosAviso}" FontSize="13" Foreground="{Binding ColorAviso}" HorizontalAlignment="Center"/></StackPanel>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+
+                    <TextBlock x:Name="TxtPieTiempo" Style="{StaticResource NotaDato}" FontSize="11" Margin="0,8,0,0" TextWrapping="Wrap" Visibility="Collapsed"/>
+                </StackPanel>
+            </ui:Card>
+            </Grid>
+            <!-- PROGRAMA DEL DÍA (la tarjeta solo se estira dentro de su hueco: alineada a la izquierda, con su ancho) -->
+            <Grid HorizontalAlignment="Left">
+            <ui:Card x:Name="PanelProgramaDia" Width="844" MinHeight="176" Padding="20" Margin="0,0,0,16" Visibility="Collapsed">
+                <StackPanel>
+                    <Grid Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <ui:Button x:Name="BtnProgramaDiaAnterior" Grid.Column="0" Icon="{ui:SymbolIcon ChevronLeft24}" Appearance="Transparent"
+                                   Padding="6" Cursor="Hand" ToolTip="Día anterior" Click="BtnProgramaDiaAnterior_Click"/>
+                        <TextBlock x:Name="TxtFechaProgramaDia" Grid.Column="1" FontSize="15" FontWeight="SemiBold"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <ui:Button x:Name="BtnProgramaDiaSiguiente" Grid.Column="2" Icon="{ui:SymbolIcon ChevronRight24}" Appearance="Transparent"
+                                   Padding="6" Cursor="Hand" ToolTip="Día siguiente" Click="BtnProgramaDiaSiguiente_Click"/>
+                    </Grid>
+
+                    <TextBlock x:Name="TxtSinProgramaDia" Text="No hay actividades programadas para este día."
+                               Foreground="{DynamicResource TextFillColorTertiaryBrush}" FontSize="13" FontStyle="Italic"
+                               HorizontalAlignment="Center" Margin="0,8,0,4" Visibility="Collapsed"/>
+
+                    <ItemsControl x:Name="ListaProgramaHoy">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{DynamicResource ControlFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                                        BorderThickness="1" CornerRadius="6" Padding="12,10" Margin="0,0,0,8">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="64"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="{Binding Hora}" FontWeight="SemiBold" FontSize="15"
+                                                   Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" VerticalAlignment="Center"/>
+                                        <Border Grid.Column="1" Background="#26EBCB8B" CornerRadius="4" Padding="8,3" Margin="0,0,12,0"
+                                                HorizontalAlignment="Left" VerticalAlignment="Center" Visibility="{Binding VerResponsable}">
+                                            <TextBlock Text="{Binding Responsable}" Foreground="#EBCB8B" FontSize="12" FontWeight="SemiBold"/>
+                                        </Border>
+                                        <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding TipoActividad}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{Binding Ubicacion}" FontSize="12" TextWrapping="Wrap"
+                                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}" Visibility="{Binding VerUbicacion}"/>
+                                        </StackPanel>
+                                        <ui:Button Grid.Column="3" Appearance="Transparent" Icon="{ui:SymbolIcon Location24}" Padding="6"
+                                                   Visibility="{Binding VerMapa}" ToolTip="Ver en Google Maps" Tag="{Binding}"
+                                                   Click="BtnMapaActividadInicio_Click" VerticalAlignment="Center" Cursor="Hand"/>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </ui:Card>
+            </Grid>
+
+            <!-- COCHE (OBDLink, lo leen los móviles): la última lectura del combustible y los km, si hay -->
+            <Grid HorizontalAlignment="Left">
+            <ui:Card x:Name="TarjetaCoche" Width="844" Padding="20,16" Margin="0,0,0,16" Visibility="Collapsed">
+                <StackPanel>
+                    <TextBlock Text="COCHE" Style="{StaticResource Rotulo}" Margin="0,0,0,6"/>
+                    <TextBlock x:Name="TxtCocheDatos" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="TxtCocheCuando" Style="{StaticResource NotaDato}" FontSize="13" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                </StackPanel>
+            </ui:Card>
+            </Grid>
+
+        </StackPanel>
+
+        <!-- RESUMEN DEL CIRCUITO -->
+        <StackPanel x:Name="PanelResumen" Grid.Row="1" Grid.ColumnSpan="2">
+            <TextBlock Text="Resumen del circuito" FontSize="20" FontWeight="SemiBold" Margin="0,16,0,2"/>
+
+            <TextBlock Text="Personas" Style="{StaticResource TituloGrupo}"/>
+            <WrapPanel>
+                <Border Style="{StaticResource TarjetaInicio}" ToolTip="Personas actuales y activas del circuito (sin históricos ni bajas)">
+                    <StackPanel>
+                        <TextBlock Text="Personas" Style="{StaticResource EtiquetaDato}"/>
+                        <TextBlock x:Name="TxtTotalPersonas" Text="-" Style="{StaticResource CifraDato}"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource TarjetaInicio}" ToolTip="Hombres entre las personas actuales y activas">
+                    <StackPanel>
+                        <TextBlock Text="Hombres" Style="{StaticResource EtiquetaDato}"/>
+                        <TextBlock x:Name="TxtTotalHombres" Text="-" Style="{StaticResource CifraDato}"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource TarjetaInicio}" ToolTip="Mujeres entre las personas actuales y activas">
+                    <StackPanel>
+                        <TextBlock Text="Mujeres" Style="{StaticResource EtiquetaDato}"/>
+                        <TextBlock x:Name="TxtTotalMujeres" Text="-" Style="{StaticResource CifraDato}"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource TarjetaInicio}" ToolTip="Publicadores actuales sin fecha de bautismo">
+                    <StackPanel>
+                        <TextBlock Text="Publicadores no bautizados" Style="{StaticResource EtiquetaDato}"/>
+                        <TextBlock x:Name="TxtNoBautizados" Text="-" Style="{StaticResource CifraDato}"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource TarjetaInicio}" ToolTip="Media de edad de las personas actuales con fecha de nacimiento válida">
+                    <StackPanel>
+                        <TextBlock Text="Media de edad" Style="{StaticResource EtiquetaDato}"/>
+                        <TextBlock x:Name="TxtMediaEdad" Text="-" Style="{StaticResource CifraDato}"/>
+                        <TextBlock Text="años" Style="{StaticResource NotaDato}"/>
+                    </StackPanel>
+                </Border>
+            </WrapPanel>
+
+            <TextBlock Text="Servicio" Style="{StaticResource TituloGrupo}"/>
+            <WrapPanel>
+                <!-- Los publicadores activos del circuito, de JW Hub (EstadisticasJwHub) -->
+                <Border x:Name="CardPublicadoresJw" Style="{StaticResource TarjetaInicio}">
+                    <StackPanel>
+                        <TextBlock Text="Publicadores" Style="{StaticResource EtiquetaDato}"/>
+                        <TextBlock x:Name="TxtPublicadoresJw" Text="-" Style="{StaticResource CifraDato}"/>
+                        <TextBlock x:Name="TxtMesPublicadores" Text="sin datos de JW Hub" Style="{StaticResource NotaDato}"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource TarjetaInicioAccion}" MouseLeftButtonUp="CardPrecReg_Click">
+                    <StackPanel>
+                        <TextBlock Text="Precursores regulares" Style="{StaticResource EtiquetaDato}"/>
+                        <TextBlock x:Name="TxtTotalPrecReg" Text="-" Style="{StaticResource CifraDato}"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource TarjetaInicioAccion}" MouseLeftButtonUp="CardPrecEsp_Click">
+                    <StackPanel>
+                        <TextBlock Text="Precursores especiales" Style="{StaticResource EtiquetaDato}"/>
+                        <TextBlock x:Name="TxtTotalPrecEsp" Text="-" Style="{StaticResource CifraDato}"/>
+                    </StackPanel>
+                </Border>
+                <Border x:Name="CardAuxiliaresMedia" Style="{StaticResource TarjetaInicio}">
+                    <StackPanel>
+                        <TextBlock Text="Auxiliares (media al mes)" Style="{StaticResource EtiquetaDato}"/>
+                        <TextBlock x:Name="TxtMediaAuxiliares" Text="-" Style="{StaticResource CifraDato}"/>
+                        <TextBlock x:Name="TxtPeriodoAuxiliares" Text="últimos meses con datos" Style="{StaticResource NotaDato}"/>
+                    </StackPanel>
+                </Border>
+                <Border x:Name="CardCBs" Style="{StaticResource TarjetaInicio}">
+                    <StackPanel>
+                        <TextBlock Text="Cursos bíblicos" Style="{StaticResource EtiquetaDato}"/>
+                        <TextBlock x:Name="TxtTotalCBs" Text="-" Style="{StaticResource CifraDato}"/>
+                        <TextBlock x:Name="TxtMesCBs" Text="último mes con datos" Style="{StaticResource NotaDato}"/>
+                    </StackPanel>
+                </Border>
+            </WrapPanel>
+
+            <TextBlock Text="Nombramientos y privilegios" Style="{StaticResource TituloGrupo}"/>
+            <WrapPanel>
+                <Border Style="{StaticResource TarjetaInicioAccion}" MouseLeftButtonUp="CardAncianos_Click">
+                    <StackPanel>
+                        <TextBlock Text="Ancianos" Style="{StaticResource EtiquetaDato}"/>
+                        <TextBlock x:Name="TxtTotalAncianos" Text="-" Style="{StaticResource CifraDato}"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource TarjetaInicioAccion}" MouseLeftButtonUp="CardSiervos_Click">
+                    <StackPanel>
+                        <TextBlock Text="Siervos ministeriales" Style="{StaticResource EtiquetaDato}"/>
+                        <TextBlock x:Name="TxtTotalSM" Text="-" Style="{StaticResource CifraDato}"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource TarjetaInicio}" ToolTip="Personas con alguna designación de Betel en JW Hub (Betel en el extranjero, voluntarios, familia Betel, Asesor de Betel, Residente de Watchtower…)">
+                    <StackPanel>
+                        <TextBlock Text="Betel" Style="{StaticResource EtiquetaDato}"/>
+                        <TextBlock x:Name="TxtTotalBetel" Text="-" Style="{StaticResource CifraDato}"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource TarjetaInicio}" ToolTip="Personas con el privilegio «Persona que pertenece a una entidad del LDC» o alguna designación de Diseño y construcción o Labores de socorro en JW Hub (siervos y voluntarios de construcción, de Salón de Asambleas, de centro de educación bíblica…)">
+                    <StackPanel>
+                        <TextBlock Text="LDC" Style="{StaticResource EtiquetaDato}"/>
+                        <TextBlock x:Name="TxtTotalLdc" Text="-" Style="{StaticResource CifraDato}"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource TarjetaInicio}" ToolTip="Personas con privilegio de instructor: de idioma, de la EER, de la Escuela del Servicio de Precursor o de la Escuela para Ancianos de Congregación">
+                    <StackPanel>
+                        <TextBlock Text="Instructores" Style="{StaticResource EtiquetaDato}"/>
+                        <TextBlock x:Name="TxtTotalInstructores" Text="-" Style="{StaticResource CifraDato}"/>
+                    </StackPanel>
+                </Border>
+            </WrapPanel>
+
+            <TextBlock Text="Solicitudes" Style="{StaticResource TituloGrupo}"/>
+            <WrapPanel>
+                <Border Style="{StaticResource TarjetaInicio}" ToolTip="Todas las solicitudes activas de las personas (quien tiene dos cuenta dos)">
+                    <StackPanel>
+                        <TextBlock Text="Total" Style="{StaticResource EtiquetaDato}"/>
+                        <TextBlock x:Name="TxtTotalSolicitudes" Text="-" Style="{StaticResource CifraDato}"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource TarjetaInicioAccion}" MouseLeftButtonUp="CardA2_Click">
+                    <StackPanel>
+                        <TextBlock Text="A-2" Style="{StaticResource EtiquetaDato}"/>
+                        <TextBlock x:Name="TxtTotalA2" Text="-" Style="{StaticResource CifraDato}"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource TarjetaInicioAccion}" MouseLeftButtonUp="CardA19_Click">
+                    <StackPanel>
+                        <TextBlock Text="A-19" Style="{StaticResource EtiquetaDato}"/>
+                        <TextBlock x:Name="TxtTotalA19" Text="-" Style="{StaticResource CifraDato}"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource TarjetaInicioAccion}" MouseLeftButtonUp="CardA8_Click">
+                    <StackPanel>
+                        <TextBlock Text="A-8" Style="{StaticResource EtiquetaDato}"/>
+                        <TextBlock x:Name="TxtTotalA8" Text="-" Style="{StaticResource CifraDato}"/>
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource TarjetaInicioAccion}" MouseLeftButtonUp="CardG8_Click">
+                    <StackPanel>
+                        <TextBlock Text="G-8" Style="{StaticResource EtiquetaDato}"/>
+                        <TextBlock x:Name="TxtTotalG8" Text="-" Style="{StaticResource CifraDato}"/>
+                    </StackPanel>
+                </Border>
+            </WrapPanel>
+        </StackPanel>
+        </Grid>
+    </ScrollViewer>
+</Page>

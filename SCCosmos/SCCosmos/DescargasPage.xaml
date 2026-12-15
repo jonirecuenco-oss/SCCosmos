@@ -1,0 +1,132 @@
+﻿<Page x:Class="SCCosmos.DescargasPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+      xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+      xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+      mc:Ignorable="d" 
+      d:DesignHeight="600" d:DesignWidth="1000"
+      Title="Descargas"
+      Background="Transparent" Foreground="{DynamicResource TextFillColorPrimaryBrush}">
+
+    <!-- Contenedor principal -->
+    <Grid Margin="{StaticResource MargenPagina}">
+        <Grid.RowDefinitions>
+            <!-- Título de la página -->
+            <RowDefinition Height="Auto"/>
+            <!-- Contenido dividido en 2 columnas (Izquierda opciones, Derecha explorador) -->
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <TextBlock Grid.Row="0" Text="Descargas" Style="{StaticResource TituloPagina}" Margin="0,0,0,20"/>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="380"/>
+                <!-- Columna Izquierda: Opciones -->
+                <ColumnDefinition Width="*"/>
+                <!-- Columna Derecha: Explorador -->
+            </Grid.ColumnDefinitions>
+
+            <!-- ============================================== -->
+            <!-- COLUMNA IZQUIERDA: OPCIONES Y BOTÓN DE INICIO  -->
+            <!-- ============================================== -->
+            <Grid Grid.Column="0" Margin="0,0,20,0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel>
+                        <!-- PROGRAMAS DE BETEL -->
+                        <Border BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="5" Padding="15" Margin="0,0,0,20" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
+                            <StackPanel>
+                                <TextBlock Text="PROGRAMAS DE BETEL" FontWeight="Bold" FontSize="16" Foreground="#569CD6" Margin="0,0,0,15"/>
+                                <CheckBox x:Name="chkBetelAdoracion" IsChecked="True" Margin="0,0,0,10">
+                                    <TextBlock Text="Adoración matutina" FontSize="14" Foreground="{DynamicResource TextFillColorPrimaryBrush}" TextWrapping="Wrap"/>
+                                </CheckBox>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- PROGRAMAS TEOCRÁTICOS -->
+                        <Border BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="5" Padding="15" Margin="0,0,0,20" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
+                            <StackPanel>
+                                <TextBlock Text="PROGRAMAS TEOCRÁTICOS" FontWeight="Bold" FontSize="16" Foreground="#569CD6" Margin="0,0,0,15"/>
+                                <CheckBox x:Name="chkTeoDiscursos" IsChecked="True" Margin="0,0,0,12">
+                                    <TextBlock Text="Discursos públicos" FontSize="14" Foreground="{DynamicResource TextFillColorPrimaryBrush}" TextWrapping="Wrap"/>
+                                </CheckBox>
+                                <CheckBox x:Name="chkTeoAsambleaSucursal" IsChecked="True" Margin="0,0,0,12">
+                                    <TextBlock Text="AC-BR" FontSize="14" Foreground="{DynamicResource TextFillColorPrimaryBrush}" TextWrapping="Wrap"/>
+                                </CheckBox>
+                                <CheckBox x:Name="chkTeoAsambleaSuper" IsChecked="True" Margin="0,0,0,12">
+                                    <TextBlock Text="AC-CO" FontSize="14" Foreground="{DynamicResource TextFillColorPrimaryBrush}" TextWrapping="Wrap"/>
+                                </CheckBox>
+                                <CheckBox x:Name="chkTeoAsambleaRegional" IsChecked="True" Margin="0,0,0,12">
+                                    <TextBlock Text="Asamblea regional" FontSize="14" Foreground="{DynamicResource TextFillColorPrimaryBrush}" TextWrapping="Wrap"/>
+                                </CheckBox>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- JW.ORG -->
+                        <Border BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="5" Padding="15" Margin="0,0,0,20" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
+                            <StackPanel>
+                                <TextBlock Text="JW.ORG" FontWeight="Bold" FontSize="16" Foreground="#569CD6" Margin="0,0,0,15"/>
+                                <CheckBox x:Name="chkJwAdoracion" IsChecked="True" Margin="0,0,0,12">
+                                    <TextBlock Text="Adoración matutina" FontSize="14" Foreground="{DynamicResource TextFillColorPrimaryBrush}" TextWrapping="Wrap"/>
+                                </CheckBox>
+                                <CheckBox x:Name="chkJwDiscursos" IsChecked="True" Margin="0,0,0,12">
+                                    <TextBlock Text="Discursos JW Broadcasting" FontSize="14" Foreground="{DynamicResource TextFillColorPrimaryBrush}" TextWrapping="Wrap"/>
+                                </CheckBox>
+                                <CheckBox x:Name="chkJwGalaad" IsChecked="True" Margin="0,0,0,12">
+                                    <TextBlock Text="Graduación de Galaad" FontSize="14" Foreground="{DynamicResource TextFillColorPrimaryBrush}" TextWrapping="Wrap"/>
+                                </CheckBox>
+                                <CheckBox x:Name="chkJwReunionAnual" IsChecked="True" Margin="0,0,0,12">
+                                    <TextBlock Text="Reunión anual" FontSize="14" Foreground="{DynamicResource TextFillColorPrimaryBrush}" TextWrapping="Wrap"/>
+                                </CheckBox>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- BOTÓN DE INICIO DE DESCARGAS -->
+                <ui:Button Grid.Row="1" x:Name="btnDescargar" Content="Iniciar descargas" Icon="{ui:SymbolIcon ArrowDownload24}" Appearance="Primary" HorizontalAlignment="Stretch" Height="44" Margin="0,10,0,0" FontSize="15" Cursor="Hand" Click="btnDescargar_Click"/>
+            </Grid>
+
+            <!-- ============================================== -->
+            <!-- COLUMNA DERECHA: EXPLORADOR DE ARCHIVOS        -->
+            <!-- ============================================== -->
+            <Border Grid.Column="1" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="6" Padding="15">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <Grid Grid.Row="0" Margin="0,0,0,15">
+                        <TextBlock Text="ARCHIVOS DESCARGADOS" FontSize="16" FontWeight="Bold" Foreground="#EBCB8B" VerticalAlignment="Center"/>
+
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <ui:Button Icon="{ui:SymbolIcon ArrowClockwise24}" Appearance="Transparent" ToolTip="Actualizar" Click="BtnActualizarExplorador_Click" Padding="4" Margin="0,0,5,0" Cursor="Hand"/>
+                            <ui:Button Icon="{ui:SymbolIcon FolderOpen24}" Content="Abrir carpeta" Appearance="Secondary" Click="BtnAbrirCarpeta_Click" Cursor="Hand"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- ÁRBOL DEL EXPLORADOR EN 3 COLUMNAS (Doble clic para abrir un archivo) -->
+                    <Grid Grid.Row="1">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <TreeView x:Name="ArbolArchivosCol1" Grid.Column="0" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,5,0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
+                        <TreeView x:Name="ArbolArchivosCol2" Grid.Column="1" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="5,0,5,0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
+                        <TreeView x:Name="ArbolArchivosCol3" Grid.Column="2" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="5,0,0,0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
+                    </Grid>
+                </Grid>
+            </Border>
+
+        </Grid>
+    </Grid>
+</Page>

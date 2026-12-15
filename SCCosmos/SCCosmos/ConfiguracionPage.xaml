@@ -1,0 +1,372 @@
+﻿<Page x:Class="SCCosmos.ConfiguracionPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+      Title="ConfiguracionPage"
+      Foreground="{DynamicResource TextFillColorPrimaryBrush}">
+
+    <Grid Margin="{StaticResource MargenPagina}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Margin="0,0,0,20">
+            <TextBlock Text="Configuración" Style="{StaticResource TituloPagina}"/>
+            <TextBlock Text="Gestiona las preferencias y vinculaciones del sistema." Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="14"/>
+        </StackPanel>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="0,0,15,0">
+            <StackPanel>
+
+                <!-- ========================================================= -->
+                <!-- PERFIL DE USUARIO (POR EQUIPO)                            -->
+                <!-- ========================================================= -->
+                <TextBlock Text="👤 PERFIL DE USUARIO (solo este equipo)" FontSize="15" FontWeight="Bold" Margin="0,0,0,10"/>
+
+                <ui:Card Padding="20" Margin="0,0,0,25">
+                    <StackPanel>
+                        <TextBlock Text="¿Quién usa este equipo? Solo el superintendente, con el código correcto, accede a todas las funciones. En caso contrario solo estarán Inicio, Calendario, Personas y Configuración." Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="13" Margin="0,0,0,12" TextWrapping="Wrap"/>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Perfil:" Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <ComboBox x:Name="CmbPerfilUsuario" Width="150" SelectedIndex="0" SelectionChanged="CmbPerfilUsuario_SelectionChanged">
+                                <ComboBoxItem>Hombre</ComboBoxItem>
+                                <ComboBoxItem>Esposa</ComboBoxItem>
+                            </ComboBox>
+                            <StackPanel x:Name="PanelCodigoPerfil" Orientation="Horizontal" Visibility="Collapsed">
+                                <TextBlock Text="Código:" Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" Margin="18,0,8,0"/>
+                                <PasswordBox x:Name="TxtCodigoPerfil" Width="150" Padding="6"/>
+                            </StackPanel>
+                            <ui:Button Content="Guardar perfil" Icon="{ui:SymbolIcon Save24}" Appearance="Primary" Click="BtnGuardarPerfil_Click" Margin="18,0,0,0" Cursor="Hand"/>
+                        </StackPanel>
+                        <TextBlock x:Name="TxtEstadoPerfil" Foreground="#EAC18B" FontSize="12" Margin="0,10,0,0" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </ui:Card>
+
+                <!-- ========================================================= -->
+                <!-- BLOQUE 1: CONFIGURACIÓN GLOBAL (VIAJA POR LA NUBE/BBDD)   -->
+                <!-- ========================================================= -->
+                <TextBlock Text="🌐 GLOBAL (Sincronizado en todos tus dispositivos)" FontSize="15" FontWeight="Bold" Margin="0,0,0,10"/>
+
+                <!-- TARJETA: DATOS PERSONALES -->
+                <ui:Card Padding="20" Margin="0,0,0,15">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <ui:SymbolIcon Grid.Column="0" Symbol="ContactCardGroup24" FontSize="36" Margin="0,0,20,0" VerticalAlignment="Top" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="Datos del circuito" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,5"/>
+                            <TextBlock Text="Estos nombres y el número de circuito aparecerán en los informes y documentos oficiales (S-303, S-318...)." Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="13" Margin="0,0,0,15"/>
+
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="15"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="15"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="15"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="15"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="15"/>
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock x:Name="LblNumCircuito" Text="Nº de Circuito" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,5"/>
+                                    <ui:TextBox x:Name="TxtNumCircuito" PlaceholderText="ESP-XX-00"/>
+                                </StackPanel>
+                                
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock x:Name="LblNombreSC" Text="Nombre del SC" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,5"/>
+                                    <ui:TextBox x:Name="TxtNombre"/>
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="4">
+                                    <TextBlock x:Name="LblApellidoSC" Text="Apellido del SC" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,5"/>
+                                    <ui:TextBox x:Name="TxtApellido"/>
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="6">
+                                    <TextBlock Text="Nombre esposa (opcional)" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,5"/>
+                                    <ui:TextBox x:Name="TxtNombreEsposa"/>
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="8">
+                                    <TextBlock Text="Apellido esposa (opcional)" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,5"/>
+                                    <ui:TextBox x:Name="TxtApellidoEsposa"/>
+                                </StackPanel>
+
+                                
+                            </Grid>
+
+                            <!-- Para el requisito de horas de la esposa (40 h al mes desde los 40 años) -->
+                            <StackPanel Orientation="Horizontal" Margin="0,15,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="Nacimiento esposa (opcional)" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,5"/>
+                                    <DatePicker x:Name="FechaNacimientoEsposa" Width="180"/>
+                                </StackPanel>
+                                <TextBlock Text="Para su requisito de horas: 50 h al mes; 40 h desde los 40 años." Foreground="{DynamicResource TextFillColorTertiaryBrush}" FontSize="12" VerticalAlignment="Bottom" Margin="15,0,0,6" TextWrapping="Wrap"/>
+                            </StackPanel>
+
+                            <!-- Medio día libre de la semana de visita: en el formulario de los ancianos esa salida no deja asignaros a nadie -->
+                            <StackPanel Orientation="Horizontal" Margin="0,15,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="Medio día libre" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,5"/>
+                                    <ComboBox x:Name="ComboMedioDiaLibre" Width="180"/>
+                                </StackPanel>
+                                <TextBlock Text="En el formulario de los ancianos esa salida se puede programar, pero sin asignaros a nadie." Foreground="{DynamicResource TextFillColorTertiaryBrush}" FontSize="12" VerticalAlignment="Bottom" Margin="15,0,0,6" TextWrapping="Wrap"/>
+                            </StackPanel>
+
+                            <!-- Días que coméis con la congregación: los demás no salen en Hospitalidad del formulario (botones creados en el código) -->
+                            <StackPanel Margin="0,15,0,0">
+                                <TextBlock Text="Comidas con la congregación" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,5"/>
+                                <WrapPanel x:Name="PanelDiasComida"/>
+                                <TextBlock Text="Los días desactivados no salen para rellenar en Hospitalidad del formulario de los ancianos. Son los de todas las congregaciones; en Circuito, columna «Comidas», puedes cambiarlos para una." Foreground="{DynamicResource TextFillColorTertiaryBrush}" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+
+                            <!-- Como mucho, cuántas salidas de predicación con cada actividad (desplegables creados en el código) -->
+                            <StackPanel Margin="0,15,0,0">
+                                <TextBlock Text="Predicación: máximo de salidas con cada actividad" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,5"/>
+                                <WrapPanel x:Name="PanelMaximosFacetas"/>
+                                <TextBlock Text="Para ti y para tu esposa, cada uno. En el formulario de los ancianos, al llegar al máximo esa actividad ya no se puede elegir en otra salida." Foreground="{DynamicResource TextFillColorTertiaryBrush}" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+
+                            <!-- Si tu esposa puede ver tus tareas no compartidas: ella decide lo suyo en su móvil -->
+                            <StackPanel Margin="0,15,0,0">
+                                <TextBlock Text="Tareas" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,5"/>
+                                <ui:Button x:Name="BtnPermitirTareas" Cursor="Hand" Click="BtnPermitirTareas_Click"/>
+                                <TextBlock x:Name="TxtPermitirTareas" Foreground="{DynamicResource TextFillColorTertiaryBrush}" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+
+                            <!-- Servidor del formulario de los ancianos: todos los enlaces, de este PC o del móvil, van a él -->
+                            <StackPanel Margin="0,15,0,0">
+                                <TextBlock Text="Servidor del formulario de los ancianos" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,5"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <ui:TextBox x:Name="TxtServidorFormulario" Width="360" PlaceholderText="https://mi-pc.tailxxxx.ts.net"/>
+                                    <ui:Button Content="Usar este PC" Icon="{ui:SymbolIcon Desktop24}" Appearance="Secondary" Margin="8,0,0,0" Cursor="Hand" Click="BtnServidorEstePc_Click"
+                                               ToolTip="Pone la dirección de Tailscale de este PC"/>
+                                    <ui:Button Content="Guardar" Icon="{ui:SymbolIcon Save24}" Appearance="Primary" Margin="8,0,0,0" Cursor="Hand" Click="BtnGuardarServidor_Click"/>
+                                </StackPanel>
+                                <TextBlock x:Name="TxtEstadoServidor" Foreground="{DynamicResource TextFillColorTertiaryBrush}" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+
+                            <!-- Buscador de direcciones del formulario: Google Maps (si hay clave), si no TomTom, si no OpenStreetMap (a través del PC servidor) -->
+                            <StackPanel Margin="0,15,0,0">
+                                <TextBlock Text="Buscador de direcciones del formulario" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,5"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="110"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Text="TomTom" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                                    <PasswordBox x:Name="TxtClaveTomTom" Grid.Column="1" Width="360" Padding="6" VerticalContentAlignment="Center"/>
+                                    <ui:Button Grid.Column="2" Content="Guardar y probar" Icon="{ui:SymbolIcon Save24}" Appearance="Primary" Margin="8,0,0,0" Cursor="Hand" Click="BtnGuardarClaveTomTom_Click"/>
+                                    <TextBlock Grid.Row="1" Text="Google Maps" VerticalAlignment="Center" Margin="0,8,0,0" Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                                    <PasswordBox x:Name="TxtClaveGoogle" Grid.Row="1" Grid.Column="1" Width="360" Padding="6" Margin="0,8,0,0" VerticalContentAlignment="Center"/>
+                                    <ui:Button Grid.Row="1" Grid.Column="2" Content="Guardar y probar" Icon="{ui:SymbolIcon Save24}" Appearance="Secondary" Margin="8,8,0,0" Cursor="Hand" Click="BtnGuardarClaveGoogle_Click"/>
+                                </Grid>
+                                <TextBlock x:Name="TxtEstadoGoogle" Foreground="{DynamicResource TextFillColorTertiaryBrush}" FontSize="12" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Grid>
+                </ui:Card>
+
+                <!-- TARJETA: ARCHIVO DEL CIRCUITO -->
+                <ui:Card x:Name="CardArchivoCircuito" Padding="20" Margin="0,0,0,30">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <ui:SymbolIcon Grid.Column="0" Symbol="Briefcase24" FontSize="36" Margin="0,0,20,0" VerticalAlignment="Center" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="Archivo del Circuito" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,5"/>
+                            <TextBlock Text="Ruta general donde se guarda el archivo y correspondencia del circuito." Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="13" Margin="0,0,0,10"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <ui:TextBox x:Name="TxtRutaArchivoCircuito" Grid.Column="0" IsReadOnly="True"/>
+                                <ui:Button Grid.Column="1" Content="Examinar" Margin="10,0,0,0" Appearance="Secondary" Icon="{ui:SymbolIcon Folder24}" Click="BtnRutaArchivoCircuito_Click"/>
+                            </Grid>
+                        </StackPanel>
+                    </Grid>
+                </ui:Card>
+
+                <!-- ========================================================= -->
+                <!-- BLOQUE 2: CONFIGURACIÓN LOCAL (SOLO EN ESTE ORDENADOR)    -->
+                <!-- ========================================================= -->
+                <TextBlock Text="💻 LOCAL (Exclusivo de este PC)" FontSize="15" FontWeight="Bold" Margin="0,0,0,10"/>
+
+                <!-- TARJETA: VINCULACIÓN JW HUB -->
+                <ui:Card x:Name="CardJwHub" Padding="20" Margin="0,0,0,15">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <!-- Icono en verde grisáceo si no está vinculado -->
+                        <ui:SymbolIcon x:Name="IconoEstado" Grid.Column="0" Symbol="PersonSync24" FontSize="36" Margin="0,0,20,0" VerticalAlignment="Center" Foreground="#809C80"/>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <!-- Título en verde grisáceo si no está vinculado -->
+                            <TextBlock x:Name="TxtTituloJW" Text="Cuenta de JW (No vinculada)" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,5" Foreground="#809C80"/>
+                            <TextBlock x:Name="TxtDescripcion" Text="Crea un perfil dedicado del navegador para interactuar con las funciones de JW Hub (sincronizar publicadores, descargar discursos...)." Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" FontSize="13"/>
+                            <!-- El navegador con el que trabaja SCCosmos en este equipo (NavegadorAutomatico) -->
+                            <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                <TextBlock Text="Navegador:" VerticalAlignment="Center" Margin="0,0,8,0" FontSize="13"/>
+                                <ComboBox x:Name="CmbNavegador" MinWidth="280" SelectionChanged="CmbNavegador_SelectionChanged"/>
+                            </StackPanel>
+                            <TextBlock Text="Cada navegador guarda su propia sesión: al cambiarlo, vuelve a vincular. Se elige en cada equipo."
+                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}" TextWrapping="Wrap" FontSize="12" Margin="0,4,0,0"/>
+                        </StackPanel>
+                        <ui:Button Grid.Column="2" x:Name="BtnVincularCorreo" Content="Vincular" Appearance="Primary" Icon="{ui:SymbolIcon PersonSync24}" Padding="15,10" Click="BtnVincularCorreo_Click" VerticalAlignment="Center"/>
+                    </Grid>
+                </ui:Card>
+
+                <!-- TARJETA: ALMACENAMIENTO DE LA BBDD -->
+                <!-- TARJETA: SINCRONIZACIÓN ENTRE DISPOSITIVOS -->
+                <ui:Card x:Name="CardSincronizacion" Padding="20" Margin="0,0,0,15">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <ui:SymbolIcon Grid.Column="0" Symbol="ArrowSync24" FontSize="36" Margin="0,0,20,0" VerticalAlignment="Top" Foreground="#4CAF50"/>
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="Sincronización entre dispositivos" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,5"/>
+                            <TextBlock Text="Los cambios viajan solos entre tus dispositivos: en casa por wifi (al instante) y fuera de casa por la carpeta sincronizada que ya usas. No hay que añadir direcciones ni instalar nada; solo comparte la misma clave en todos." Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="13" Margin="0,0,0,15" TextWrapping="Wrap"/>
+
+                            <ui:ToggleSwitch x:Name="ToggleSincroActivo" Content="Sincronización activada" Margin="0,0,0,14"/>
+
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="15"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="Nombre de este equipo" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,5"/>
+                                    <ui:TextBox x:Name="TxtNombreSincro"/>
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="Clave de sincronización (igual en todos los dispositivos)" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,5"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <ui:TextBox x:Name="TxtClaveSincro" Grid.Column="0"/>
+                                        <ui:Button Grid.Column="1" Content="Copiar" Margin="10,0,0,0" Appearance="Secondary" Click="BtnCopiarClaveSincro_Click"/>
+                                    </Grid>
+                                </StackPanel>
+                            </Grid>
+
+                            <TextBlock Text="Dirección por internet del otro dispositivo (Tailscale o IP:puerto, opcional)" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,14,0,5"/>
+                            <ui:TextBox x:Name="TxtDireccionesSincro" AcceptsReturn="True" TextWrapping="Wrap" Height="54"/>
+
+                            <TextBlock Text="Dispositivos (desmarca los que no quieras sincronizar con este equipo)" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,14,0,5"/>
+                            <ListBox x:Name="ListaDispositivosSincro" Height="110">
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                                        <Setter Property="Padding" Value="4,1"/>
+                                        <Setter Property="MinHeight" Value="0"/>
+                                        <Setter Property="Margin" Value="0"/>
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="2,3">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <CheckBox Grid.Column="0"
+                                                      IsChecked="{Binding Habilitado, Mode=OneWay}"
+                                                      Tag="{Binding Id}"
+                                                      VerticalAlignment="Center"
+                                                      Checked="ChkDispositivo_Changed"
+                                                      Unchecked="ChkDispositivo_Changed"/>
+                                            <StackPanel Grid.Column="1" Margin="6,0,0,0" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Nombre}" Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
+                                                <TextBlock Text="{Binding Detalle}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="11"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+
+                            <TextBlock x:Name="LblEstadoSincro" Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12" Margin="0,12,0,0" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Grid>
+                </ui:Card>
+
+                <!-- TARJETA: AUTOMATIZACIONES EN SEGUNDO PLANO -->
+                <ui:Card Padding="20" Margin="0,0,0,10">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <ui:SymbolIcon Grid.Column="0" Symbol="Bot24" FontSize="36" Margin="0,0,20,0" VerticalAlignment="Top" Foreground="#4CAF50"/>
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="Automatizaciones en Segundo Plano" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,5"/>
+                            <TextBlock Text="Tareas que este ordenador realizará de forma invisible." Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="13" Margin="0,0,0,15"/>
+
+                            <ui:ToggleSwitch x:Name="ToggleSincronizacion" Content="Sincronizar personas de JW Hub automáticamente (Lunes)" Margin="0,0,0,10"/>
+                            <ui:ToggleSwitch x:Name="ToggleDescargas" Content="Descargar discursos automáticamente (Martes)" Margin="0,0,0,15"/>
+
+                            <TextBlock Text="Carpeta de destino para los discursos:" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,5"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <ui:TextBox x:Name="TxtRutaDescargas" Grid.Column="0" IsReadOnly="True"/>
+                                <ui:Button Grid.Column="1" Content="Examinar" Margin="10,0,0,0" Appearance="Secondary" Icon="{ui:SymbolIcon Folder24}" Click="BtnRutaDescargas_Click"/>
+                            </Grid>
+                        </StackPanel>
+                    </Grid>
+                </ui:Card>
+
+                <!-- TARJETA: VERSIÓN Y ACTUALIZACIONES -->
+                <ui:Card Padding="20" Margin="0,0,0,10">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <ui:SymbolIcon Grid.Column="0" Symbol="ArrowSync24" FontSize="36" Margin="0,0,20,0" VerticalAlignment="Top" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="Versión y actualizaciones" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,5"/>
+                            <TextBlock x:Name="TxtVersionInstalada" Text="Versión instalada: 1.0.0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="13" Margin="0,0,0,12"/>
+
+                            <ui:ToggleSwitch x:Name="ToggleActualizarAuto" Content="Actualizar automáticamente cuando haya una versión nueva (se aplica al cerrar la app)" Margin="0,0,0,12"/>
+
+                            <StackPanel Orientation="Horizontal">
+                                <ui:Button x:Name="BtnBuscarActualizacion" Content="Buscar actualizaciones" Icon="{ui:SymbolIcon ArrowSync24}" Appearance="Secondary" Click="BtnBuscarActualizacion_Click"/>
+                                <TextBlock x:Name="TxtEstadoActualizacion" Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12" VerticalAlignment="Center" Margin="12,0,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Grid>
+                </ui:Card>
+
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- Sin botón de guardar: todos los cambios se guardan solos. -->
+
+    </Grid>
+</Page>

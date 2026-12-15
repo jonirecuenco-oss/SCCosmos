@@ -1,0 +1,441 @@
+<Page x:Class="SCCosmos.CalendarioPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+      xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+      xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+      xmlns:local="clr-namespace:SCCosmos"
+      mc:Ignorable="d" 
+      d:DesignHeight="600" d:DesignWidth="1200"
+      Title="CalendarioPage" Foreground="{DynamicResource TextFillColorPrimaryBrush}">
+
+    <Page.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>
+    </Page.Resources>
+
+    <Grid>
+        <Grid Margin="{StaticResource MargenPagina}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- 0. CABECERA CON TÍTULO Y BOTÓN DE CONFIGURACIÓN -->
+            <Grid Grid.Row="0" Margin="0,0,0,20">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <TextBlock Text="Ruta" Style="{StaticResource TituloPagina}" VerticalAlignment="Center"/>
+
+                <StackPanel Grid.Column="1"
+                            Orientation="Horizontal"
+                            VerticalAlignment="Center">
+                    <ui:Button x:Name="BtnVista"
+                               ToolTip="Cambiar vista (lista / calendario)"
+                               Icon="{ui:SymbolIcon CalendarLtr24}"
+                               Appearance="Secondary"
+                               Click="BtnCambiarVista_Click"
+                               Cursor="Hand"
+                               Padding="12,6"
+                               Margin="0,0,8,0"/>
+                    <!-- Mostrar también las tareas: en la lista, bajo cada semana; en el mes, en los días -->
+                    <ui:Button x:Name="BtnTareas"
+                               ToolTip="Mostrar también las tareas"
+                               Icon="{ui:SymbolIcon CheckmarkCircle24}"
+                               Content="Tareas"
+                               Appearance="Secondary"
+                               Click="BtnTareas_Click"
+                               Cursor="Hand"
+                               Padding="12,6"
+                               Margin="0,0,8,0"/>
+                    <!-- La ruta en PDF, de los meses que se elijan (ExportarRutaWindow) -->
+                    <ui:Button x:Name="BtnExportarPdf"
+                               ToolTip="Exportar la ruta en PDF (eligiendo los meses)"
+                               Icon="{ui:SymbolIcon DocumentPdf24}"
+                               Content="PDF"
+                               Appearance="Secondary"
+                               Click="BtnExportarPdf_Click"
+                               Cursor="Hand"
+                               Padding="12,6"
+                               Margin="0,0,8,0"/>
+                    <ui:Button x:Name="BtnCiclo"
+                               ToolTip="Configurar Ciclo (3 Años)"
+                               Icon="{ui:SymbolIcon CalendarSettings24}"
+                               Appearance="Secondary"
+                               Click="BtnConfigurarCiclo_Click"
+                               Cursor="Hand"
+                               Padding="12,6"/>
+                </StackPanel>
+            </Grid>
+
+            <!-- 2. LA TABLA (CON SCROLL INTERNO) -->
+            <DataGrid x:Name="TablaRuta" 
+                      Grid.Row="2" 
+                      VerticalAlignment="Stretch"
+                      HorizontalAlignment="Stretch"
+                      AutoGenerateColumns="False" 
+                      CanUserAddRows="False"
+                      HeadersVisibility="Column"
+                      SelectionMode="Single"
+                      IsReadOnly="True"
+                      GridLinesVisibility="Horizontal"
+                      HorizontalGridLinesBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                      BorderThickness="1"
+                      BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                      Background="Transparent"
+                      EnableRowVirtualization="True"
+                      VirtualizingPanel.IsVirtualizingWhenGrouping="True"
+                      VirtualizingPanel.ScrollUnit="Pixel"
+                  VirtualizingPanel.VirtualizationMode="Recycling"
+                  VirtualizingPanel.CacheLengthUnit="Item"
+                  VirtualizingPanel.CacheLength="6,6"
+                      ScrollViewer.CanContentScroll="True"
+                      ScrollViewer.VerticalScrollBarVisibility="Auto"
+                      RowDetailsVisibilityMode="Visible"
+                      RowHeight="34">
+
+                <DataGrid.RowStyle>
+                    <Style TargetType="DataGridRow">
+                        <Setter Property="Background" Value="Transparent"/>
+                        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+                        <Setter Property="Opacity" Value="{Binding OpacidadSemana}"/>
+                        <Setter Property="Cursor" Value="Hand"/>
+
+                        <!-- TRUCO DE ALINEACIÓN: Todas las filas tienen 4px de borde, pero invisible por defecto -->
+                        <Setter Property="BorderThickness" Value="4,0,0,0"/>
+                        <Setter Property="BorderBrush" Value="Transparent"/>
+
+                        <EventSetter Event="MouseLeftButtonUp" Handler="FilaSemana_Click"/>
+
+                        <Style.Triggers>
+                            <!-- SEMANA ACTUAL -->
+                            <DataTrigger Binding="{Binding IsActual}" Value="True">
+                                <!-- Azul claro y suave en toda la fila (las celdas son transparentes: CellStyle) -->
+                                <Setter Property="Background" Value="#404BA3E3"/>
+                                <!-- Solo "encendemos" el color del borde, el grosor de 4px ya está aplicado -->
+                                <Setter Property="BorderBrush" Value="#4BA3E3"/>
+                                <Setter Property="FontWeight" Value="SemiBold"/>
+                            </DataTrigger>
+
+                            <!-- EFECTO HOVER -->
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
+                                <Setter Property="Opacity" Value="1.0"/>
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </DataGrid.RowStyle>
+
+                <!-- Las celdas, sin fondo propio: así se ve el de la fila (la semana actual) -->
+                <DataGrid.CellStyle>
+                    <Style TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
+                        <Setter Property="Background" Value="Transparent"/>
+                    </Style>
+                </DataGrid.CellStyle>
+
+                <DataGrid.GroupStyle>
+                    <GroupStyle>
+                        <GroupStyle.ContainerStyle>
+                            <Style TargetType="{x:Type GroupItem}">
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="{x:Type GroupItem}">
+                                            <StackPanel>
+                                                <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" Padding="15,6" Margin="0" BorderThickness="0,1,0,1" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+                                                    <TextBlock Text="{Binding Name}" Foreground="{DynamicResource TextFillColorPrimaryBrush}" FontWeight="Bold" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                </Border>
+                                                <ItemsPresenter />
+                                            </StackPanel>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </GroupStyle.ContainerStyle>
+                    </GroupStyle>
+                </DataGrid.GroupStyle>
+
+                <!-- Tareas de la semana (botón «Tareas»): una fila cada una; al pulsarla, se abre -->
+                <DataGrid.RowDetailsTemplate>
+                    <DataTemplate>
+                        <ItemsControl ItemsSource="{Binding TareasSemana}"
+                                      Visibility="{Binding VisibilidadTareas}"
+                                      Margin="16,0,0,6">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Texto}"
+                                               Opacity="{Binding Opacidad}"
+                                               Foreground="#EBCB8B"
+                                               FontSize="13"
+                                               Padding="0,3"
+                                               Cursor="Hand"
+                                               ToolTip="Abrir la tarea"
+                                               Tag="{Binding Tarea}"
+                                               MouseLeftButtonUp="TareaCalendario_Click"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </DataTemplate>
+                </DataGrid.RowDetailsTemplate>
+
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Semana" Binding="{Binding RangoFechas}" Width="16*">
+                        <DataGridTextColumn.ElementStyle>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="VerticalAlignment" Value="Center"/>
+                                <Setter Property="HorizontalAlignment" Value="Left"/>
+                                <Setter Property="Margin" Value="8,0"/>
+                            </Style>
+                        </DataGridTextColumn.ElementStyle>
+                    </DataGridTextColumn>
+
+                    <DataGridTextColumn Header="Actividad" Binding="{Binding Actividad}" Width="12*">
+                        <DataGridTextColumn.ElementStyle>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="VerticalAlignment" Value="Center"/>
+                                <Setter Property="HorizontalAlignment" Value="Left"/>
+                                <Setter Property="Margin" Value="8,0"/>
+                                <Setter Property="Foreground" Value="{Binding ColorActividad}"/>
+                            </Style>
+                        </DataGridTextColumn.ElementStyle>
+                    </DataGridTextColumn>
+
+                    <DataGridTextColumn Header="Congregación" Binding="{Binding CongregacionVisual}" Width="20*">
+                        <DataGridTextColumn.ElementStyle>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="VerticalAlignment" Value="Center"/>
+                                <Setter Property="HorizontalAlignment" Value="Left"/>
+                                <Setter Property="Margin" Value="8,0"/>
+                            </Style>
+                        </DataGridTextColumn.ElementStyle>
+                    </DataGridTextColumn>
+
+                    <DataGridTextColumn Header="Tipo" Binding="{Binding Tipo}" Width="10*">
+                        <DataGridTextColumn.ElementStyle>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="VerticalAlignment" Value="Center"/>
+                                <Setter Property="HorizontalAlignment" Value="Left"/>
+                                <Setter Property="Margin" Value="8,0"/>
+                            </Style>
+                        </DataGridTextColumn.ElementStyle>
+                    </DataGridTextColumn>
+
+                    <DataGridTextColumn Header="Acompañante" Binding="{Binding AcompananteVisual}" Width="14*">
+                        <DataGridTextColumn.ElementStyle>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="VerticalAlignment" Value="Center"/>
+                                <Setter Property="HorizontalAlignment" Value="Left"/>
+                                <Setter Property="Margin" Value="8,0"/>
+                            </Style>
+                        </DataGridTextColumn.ElementStyle>
+                    </DataGridTextColumn>
+
+                    <DataGridTextColumn Header="Alojamiento" Binding="{Binding Alojamiento}" Width="14*">
+                        <DataGridTextColumn.ElementStyle>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="VerticalAlignment" Value="Center"/>
+                                <Setter Property="HorizontalAlignment" Value="Left"/>
+                                <Setter Property="Margin" Value="8,0"/>
+                            </Style>
+                        </DataGridTextColumn.ElementStyle>
+                    </DataGridTextColumn>
+
+                    <DataGridTemplateColumn Header="Acciones" Width="Auto" MinWidth="250">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <StackPanel HorizontalAlignment="Left" Margin="8,0" Orientation="Horizontal" VerticalAlignment="Center">
+
+                                    <!-- Editar (solo para el SC) -->
+                                    <ContentControl Margin="0,0,5,0" Visibility="{Binding VisibilidadAccionesSoloSC}">
+                                        <ui:Button Icon="{ui:SymbolIcon Edit24}" Padding="6" Cursor="Hand" Click="BtnEditar_Click" ToolTip="Editar parámetros de la semana"/>
+                                    </ContentControl>
+
+                                    <!-- Botones de VISITA -->
+                                    <ContentControl Margin="0,0,5,0" Visibility="{Binding VisibilidadVisita}">
+                                        <ui:Button Icon="{ui:SymbolIcon SendClock24}" Appearance="Secondary" Padding="6" Cursor="Hand" Click="BtnEnviarS302_Click" ToolTip="Enviar S-302" Background="{Binding ColorBotonS302}"/>
+                                    </ContentControl>
+
+                                    <ContentControl Margin="0,0,5,0" Visibility="{Binding VisibilidadEnviarDoc}">
+                                        <ui:Button Icon="{ui:SymbolIcon DocumentArrowRight24}" Appearance="Secondary" Padding="6" Cursor="Hand" Click="BtnEnviarDoc_Click" ToolTip="Enviar documentación de la visita" Background="{Binding ColorBotonDoc}"/>
+                                    </ContentControl>
+
+                                    <ContentControl Margin="0,0,5,0" Visibility="{Binding VisibilidadCopiarEnlace}">
+                                        <ui:Button Icon="{ui:SymbolIcon Link24}" Appearance="Secondary" Padding="6" Cursor="Hand" Click="BtnCopiarEnlace_Click" ToolTip="Copiar enlace (formulario de los ancianos)" Background="{Binding ColorBotonEnlace}"/>
+                                    </ContentControl>
+
+                                    <!-- Los archivos que han subido los ancianos con el formulario -->
+                                    <ContentControl Margin="0,0,5,0" Visibility="{Binding VisibilidadArchivosAncianos}">
+                                        <ui:Button Icon="{ui:SymbolIcon ArrowDownload24}" Appearance="Secondary" Padding="6" Cursor="Hand" Click="BtnDescargarArchivos_Click" ToolTip="{Binding TooltipArchivosAncianos}"/>
+                                    </ContentControl>
+                                    <!-- 
+                                    <ContentControl Margin="0,0,5,0" Visibility="{Binding VisibilidadVisita}">
+                                        <ui:Button Icon="{ui:SymbolIcon Chat24}" Appearance="Primary" Background="#25D366" BorderThickness="0" Padding="6" Cursor="Hand" Click="BtnWhatsAppCoordinador_Click" ToolTip="WhatsApp al Coordinador"/>
+                                    </ContentControl>
+                                    -->
+                                    <!-- Botón Mensaje a Rep. de Betel (SOLO AC-BR) -->
+                                    <ContentControl Margin="0,0,5,0" Visibility="{Binding VisibilidadAsambleaBR}">
+                                        <ui:Button Icon="{ui:SymbolIcon PersonMail24}" Appearance="Secondary" Padding="6" Cursor="Hand" Click="BtnEnviarRepBetel_Click" ToolTip="Enviar mensaje a Rep. de Betel" Background="{Binding ColorBotonRepBetel}"/>
+                                    </ContentControl>
+
+                                    <!-- Botones de HERRAMIENTAS: Importar -->
+                                    <ContentControl Margin="0,0,5,0" Visibility="{Binding VisibilidadVisita}">
+                                        <ui:Button Icon="{ui:SymbolIcon ArrowUpload24}" Appearance="Secondary" Padding="6" Cursor="Hand" Click="BtnImportar_Click" ToolTip="Importar archivos (S-21 / Territorios)" Background="{Binding ColorBotonImportar}"/>
+                                    </ContentControl>
+
+                                    <!-- BOTÓN DEL OJO -->
+                                    <ContentControl Margin="0,0,5,0" Visibility="{Binding VisibilidadVerVisita}">
+                                        <ui:Button Icon="{ui:SymbolIcon ArrowRight24}" Appearance="Success" Padding="6" Cursor="Hand" Click="BtnVerVisita_Click" ToolTip="Ver datos de la congregación"/>
+                                    </ContentControl>
+
+                                    <ContentControl Margin="0,0,5,0" Visibility="{Binding VisibilidadAccionesSoloSC}">
+                                        <ui:Button Icon="{ui:SymbolIcon Delete24}" 
+                                                   Appearance="Transparent" 
+                                                   Foreground="#D13438"
+                                                   Padding="6" 
+                                                   Cursor="Hand" 
+                                                   Click="BtnEliminarActividad_Click" 
+                                                   ToolTip="Eliminar esta actividad extra"
+                                                   Visibility="{Binding EsClonada}"/>
+                                    </ContentControl>
+
+                                    <!-- Botones de SOLAPAMIENTO DE ACTIVIDADES -->
+                                    <ContentControl Margin="0,0,5,0" Visibility="{Binding VisibilidadAccionesSoloSC}">
+                                        <ui:Button 
+                                                   Icon="{ui:SymbolIcon AddCircle24}" 
+                                                   Appearance="Transparent" 
+                                                   Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                                   Padding="6" 
+                                                   Cursor="Hand" 
+                                                   Click="BtnSolaparActividad_Click" 
+                                                   ToolTip="Solapar otra actividad en la misma semana"
+                                                   Visibility="{Binding RelativeSource={RelativeSource AncestorType=DataGridRow}, Path=IsMouseOver, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                    </ContentControl>
+
+                                    <!-- Desde esta semana, todas una más tarde o una antes (DesplazarSemanasWindow) -->
+                                    <ContentControl Margin="0,0,5,0" Visibility="{Binding VisibilidadAccionesSoloSC}">
+                                        <ui:Button 
+                                                   Icon="{ui:SymbolIcon ArrowSort24}" 
+                                                   Appearance="Transparent" 
+                                                   Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                                   Padding="6" 
+                                                   Cursor="Hand" 
+                                                   Click="BtnDesplazarSemanas_Click" 
+                                                   ToolTip="Desplazar una semana: desde esta, todas una más tarde o una antes"
+                                                   Visibility="{Binding RelativeSource={RelativeSource AncestorType=DataGridRow}, Path=IsMouseOver, Converter={StaticResource BooleanToVisibilityConverter}}"/>
+                                    </ContentControl>
+
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                </DataGrid.Columns>
+            </DataGrid>
+
+            <!-- VISTA DE CALENDARIO (MES) -->
+            <ScrollViewer x:Name="PanelCalendario"
+                          Grid.Row="2"
+                          VerticalScrollBarVisibility="Auto"
+                          Visibility="Collapsed">
+                <StackPanel>
+                    <Grid Margin="0,0,0,14">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+
+                        <ui:Button x:Name="BtnMesAnterior"
+                                   Grid.Column="0"
+                                   Icon="{ui:SymbolIcon ChevronLeft24}"
+                                   Appearance="Secondary"
+                                   Padding="10,5"
+                                   Cursor="Hand"
+                                   Click="BtnMesAnterior_Click"/>
+
+                        <TextBlock x:Name="TxtMesCalendario"
+                                   Grid.Column="1"
+                                   FontSize="20"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center"/>
+
+                        <ui:Button x:Name="BtnMesSiguiente"
+                                   Grid.Column="2"
+                                   Icon="{ui:SymbolIcon ChevronRight24}"
+                                   Appearance="Secondary"
+                                   Padding="10,5"
+                                   Cursor="Hand"
+                                   Click="BtnMesSiguiente_Click"/>
+                    </Grid>
+
+                    <Grid x:Name="GridMesCalendario"
+                          HorizontalAlignment="Stretch"/>
+
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- BOTÓN HOY (FLOTANTE) -->
+            <ui:Button x:Name="BtnHoy"
+                       Grid.Row="2"
+                       Content="Hoy"
+                       Appearance="Primary"
+                       FontWeight="SemiBold"
+                       Padding="18,10"
+                       Cursor="Hand"
+                       HorizontalAlignment="Right"
+                       VerticalAlignment="Bottom"
+                       Margin="0,0,22,22"
+                       Panel.ZIndex="50"
+                       Click="BtnHoy_Click"/>
+
+        </Grid>
+
+        <!-- OVERLAY DE CARGA -->
+        <Grid x:Name="OverlayCargando" Background="Transparent" Visibility="Collapsed" Panel.ZIndex="100" Grid.RowSpan="10">
+            <Border Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                    CornerRadius="10"
+                    Padding="28,22"
+                    BorderThickness="1"
+                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center">
+                <StackPanel>
+                    <TextBlock Text="Cargando..." Foreground="{DynamicResource TextFillColorPrimaryBrush}" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,14" HorizontalAlignment="Center"/>
+                    <Border Width="220" Height="6" CornerRadius="3" Background="{DynamicResource CardBackgroundFillColorDefaultBrush}" ClipToBounds="True">
+                        <Grid>
+                            <Rectangle x:Name="BarraCarga" Width="70" Height="6" RadiusX="3" RadiusY="3" HorizontalAlignment="Left">
+                                <Rectangle.Fill>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                        <GradientStop Color="#004BA3E3" Offset="0"/>
+                                        <GradientStop Color="#FF4BA3E3" Offset="0.5"/>
+                                        <GradientStop Color="#004BA3E3" Offset="1"/>
+                                    </LinearGradientBrush>
+                                </Rectangle.Fill>
+                                <Rectangle.RenderTransform>
+                                    <TranslateTransform x:Name="TraslacionCarga" X="-70"/>
+                                </Rectangle.RenderTransform>
+                                <Rectangle.Triggers>
+                                    <EventTrigger RoutedEvent="FrameworkElement.Loaded">
+                                        <BeginStoryboard>
+                                            <Storyboard>
+                                                <DoubleAnimation Storyboard.TargetName="TraslacionCarga"
+                                                                 Storyboard.TargetProperty="X"
+                                                                 From="-70" To="220"
+                                                                 Duration="0:0:1.1"
+                                                                 RepeatBehavior="Forever"/>
+                                            </Storyboard>
+                                        </BeginStoryboard>
+                                    </EventTrigger>
+                                </Rectangle.Triggers>
+                            </Rectangle>
+                        </Grid>
+                    </Border>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</Page>

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Cabecera del tiempo del widget: el sitio y sus máximas, y el botón para elegir la ubicación (UbicacionTiempoDialogActivity) -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:gravity="bottom"
+    android:paddingTop="10dp">
+
+    <TextView
+        android:id="@+id/tiempo_cabecera_texto"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:paddingLeft="2dp"
+        android:paddingBottom="2dp"
+        android:text=""
+        android:textColor="#F5C451"
+        android:textSize="12sp"
+        android:letterSpacing="0.06"
+        android:textStyle="bold"
+        android:maxLines="1"
+        android:ellipsize="end" />
+
+    <TextView
+        android:id="@+id/tiempo_cabecera_ubicacion"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginLeft="6dp"
+        android:background="@drawable/widget_tarjeta"
+        android:paddingLeft="10dp"
+        android:paddingTop="4dp"
+        android:paddingRight="10dp"
+        android:paddingBottom="4dp"
+        android:text="📍 Ubicación"
+        android:textColor="#D0D6DE"
+        android:textSize="11sp"
+        android:contentDescription="Elegir la ubicación del tiempo" />
+</LinearLayout>

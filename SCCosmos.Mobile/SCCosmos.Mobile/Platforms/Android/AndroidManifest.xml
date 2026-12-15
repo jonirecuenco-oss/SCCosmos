@@ -1,0 +1,86 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+  <application
+      android:allowBackup="true"
+      android:icon="@mipmap/appicon"
+      android:roundIcon="@mipmap/appicon_round"
+      android:supportsRtl="true">
+  </application>
+
+  <uses-permission
+      android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+  <uses-permission
+      android:name="android.permission.INTERNET" />
+
+  <!-- Ubicación: para calcular el tiempo en coche hasta los eventos. -->
+  <uses-permission
+      android:name="android.permission.ACCESS_COARSE_LOCATION" />
+
+  <uses-permission
+      android:name="android.permission.ACCESS_FINE_LOCATION" />
+
+  <uses-permission
+      android:name="android.permission.FOREGROUND_SERVICE" />
+
+  <uses-permission
+      android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+
+  <!-- Android 13+:
+       necesario para que SCCosmos pueda mostrar notificaciones
+       en la barra de notificaciones. -->
+  <uses-permission
+      android:name="android.permission.POST_NOTIFICATIONS" />
+
+  <uses-permission
+      android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+
+  <uses-permission
+      android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+  <uses-permission
+      android:name="android.permission.WAKE_LOCK" />
+
+  <!-- Prueba del coche: hablar con el OBDLink por Bluetooth. Hasta
+       Android 11, el de Bluetooth; desde Android 12, «Dispositivos cercanos». -->
+  <uses-permission
+      android:name="android.permission.BLUETOOTH"
+      android:maxSdkVersion="30" />
+
+  <uses-permission
+      android:name="android.permission.BLUETOOTH_CONNECT" />
+
+  <!-- Coche: mientras el móvil está conectado al Bluetooth del coche, un servicio
+       en primer plano lee el OBDLink cada 2 minutos (ServicioCoche). -->
+  <uses-permission
+      android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+
+  <!-- Permite abrir el instalador de Android para actualizar la app. -->
+  <uses-permission
+      android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+  <queries>
+    <intent>
+      <action android:name="android.intent.action.VIEW" />
+      <data android:mimeType="application/vnd.android.package-archive" />
+    </intent>
+
+    <!-- Correo: desde Android 11, sin esto las apps de correo (Gmail…)
+         quedan ocultas y «Preparar correo» dice que no hay ninguna. -->
+    <intent>
+      <action android:name="android.intent.action.SENDTO" />
+      <data android:scheme="mailto" />
+    </intent>
+    <intent>
+      <action android:name="android.intent.action.SEND" />
+      <data android:mimeType="message/rfc822" />
+    </intent>
+    <package android:name="com.google.android.gm" />
+
+    <!-- Tailscale: para saber si está instalada y pedirle que se conecte
+         (com.tailscale.ipn.CONNECT_VPN) si no hay ninguna VPN activa. -->
+    <package android:name="com.tailscale.ipn" />
+  </queries>
+
+</manifest>

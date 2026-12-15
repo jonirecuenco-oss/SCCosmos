@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Los de la paleta de la app (Diseno.xaml): FondoPagina para la barra de estado y Acento -->
+    <color name="colorPrimary">#101216</color>
+    <color name="colorPrimaryDark">#101216</color>
+    <color name="colorAccent">#4BA3E3</color>
+</resources>

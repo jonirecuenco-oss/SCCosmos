@@ -1,0 +1,106 @@
+<Window x:Class="SCCosmos.DesplazarSemanasWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Desplazar semanas"
+        Width="560"
+        SizeToContent="Height"
+        MaxHeight="720"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        Background="{DynamicResource ApplicationBackgroundBrush}"
+        Foreground="{DynamicResource TextFillColorPrimaryBrush}">
+    <Grid Margin="22">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel>
+            <TextBlock x:Name="TxtDesde"
+                       FontSize="17"
+                       FontWeight="SemiBold"/>
+            <TextBlock Text="Todas las actividades de esas semanas pasan a la semana siguiente o a la anterior, con sus anotaciones, y lo de cada visita va con ella. La semana a la que se corren tiene que estar libre."
+                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                       FontSize="13"
+                       TextWrapping="Wrap"
+                       Margin="0,4,0,0"/>
+        </StackPanel>
+
+        <StackPanel Grid.Row="1" Margin="0,16,0,0">
+            <RadioButton x:Name="RdoMasTarde"
+                         Content="Una semana más tarde (hacia abajo)"
+                         GroupName="Sentido"
+                         IsChecked="True"
+                         Checked="Opcion_Changed"/>
+            <RadioButton x:Name="RdoAntes"
+                         Content="Una semana antes (hacia arriba)"
+                         GroupName="Sentido"
+                         Margin="0,6,0,0"
+                         Checked="Opcion_Changed"/>
+
+            <TextBlock Text="HASTA"
+                       FontSize="12"
+                       FontWeight="SemiBold"
+                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                       Margin="0,14,0,4"/>
+            <ComboBox x:Name="CmbHasta"
+                      SelectionChanged="Opcion_Changed"/>
+            <TextBlock Text="Lo que venga después de esa semana (una asamblea, la Conmemoración…) se queda donde está."
+                       Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                       FontSize="12"
+                       TextWrapping="Wrap"
+                       Margin="0,4,0,0"/>
+        </StackPanel>
+
+        <Border Grid.Row="2"
+                Margin="0,16,0,0"
+                Padding="12"
+                CornerRadius="6"
+                BorderThickness="1"
+                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                Background="{DynamicResource CardBackgroundFillColorDefaultBrush}">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" MaxHeight="300">
+                <StackPanel>
+                    <TextBlock x:Name="TxtResumen"
+                               FontWeight="SemiBold"
+                               TextWrapping="Wrap"/>
+                    <TextBlock x:Name="TxtDetalle"
+                               FontSize="13"
+                               TextWrapping="Wrap"
+                               Margin="0,6,0,0"/>
+                    <TextBlock x:Name="TxtAvisosTitulo"
+                               Text="TEN EN CUENTA"
+                               FontSize="12"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                               Margin="0,12,0,4"/>
+                    <TextBlock x:Name="TxtAvisos"
+                               FontSize="13"
+                               TextWrapping="Wrap"/>
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+
+        <StackPanel Grid.Row="3"
+                    Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    Margin="0,16,0,0">
+            <Button Content="Cancelar"
+                    IsCancel="True"
+                    Padding="14,6"
+                    Margin="0,0,8,0"
+                    Cursor="Hand"/>
+            <Button x:Name="BtnDesplazar"
+                    Content="Desplazar"
+                    Click="BtnDesplazar_Click"
+                    Padding="14,6"
+                    Background="#0B6FC2"
+                    Foreground="White"
+                    BorderThickness="0"
+                    Cursor="Hand"/>
+        </StackPanel>
+    </Grid>
+</Window>

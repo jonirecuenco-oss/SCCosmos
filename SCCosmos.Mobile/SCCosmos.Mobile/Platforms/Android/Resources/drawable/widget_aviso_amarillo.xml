@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Aviso amarillo: triángulo relleno y 1 punto de gravedad (se distingue sin color) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="30dp" android:viewportWidth="24" android:viewportHeight="30">
+    <path android:fillColor="#E5C07B" android:fillType="evenOdd" android:pathData="M10.27,2.9 C11.04,1.57 12.96,1.57 13.73,2.9 L22.73,18.5 C23.5,19.83 22.54,21.5 21,21.5 L3,21.5 C1.46,21.5 0.5,19.83 1.27,18.5 Z M11,8 L13,8 L13,14.5 L11,14.5 Z M12,15.9 A1.35,1.35 0 1,0 12,18.6 A1.35,1.35 0 1,0 12,15.9 Z" />
+    <path android:fillColor="#E5C07B" android:pathData="M9.1,26.8 A2.9,2.9 0 1,0 14.9,26.8 A2.9,2.9 0 1,0 9.1,26.8 Z" />
+</vector>
