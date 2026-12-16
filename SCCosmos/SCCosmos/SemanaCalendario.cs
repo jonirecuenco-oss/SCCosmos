@@ -174,8 +174,11 @@ namespace SCCosmos
             ArchivosAncianos == 1 ? "Descargar el archivo de los ancianos" : $"Descargar los {ArchivosAncianos} archivos de los ancianos";
         public Visibility VisibilidadAsamblea => (PerfilAcceso.AccesoCompleto && Actividad == "Asamblea de circuito") ? Visibility.Visible : Visibility.Collapsed;
 
-        // En una visita, la congregación es un enlace a la página Visitas.
-        public bool EsEnlaceVisita => Actividad == "Visita" && !string.IsNullOrWhiteSpace(Congregacion);
+        // Si hay algo guardado de esta visita (VisitasGuardadas; se mira al cargar el calendario).
+        public bool ConDatos { get; set; }
+
+        // En una visita de la que hay algo, la congregación es un enlace a la página Visitas.
+        public bool EsEnlaceVisita => Actividad == "Visita" && !string.IsNullOrWhiteSpace(Congregacion) && ConDatos;
         public Visibility VisibilidadEnlaceVisita => EsEnlaceVisita ? Visibility.Visible : Visibility.Collapsed;
         public Visibility VisibilidadTextoCongregacion => EsEnlaceVisita ? Visibility.Collapsed : Visibility.Visible;
         public Visibility EsClonada { get; set; } = Visibility.Collapsed;

@@ -846,11 +846,19 @@ namespace SCCosmos
         public static string GetHtml(DependencyObject obj) => (string)obj.GetValue(HtmlProperty);
         public static void SetHtml(DependencyObject obj, string value) => obj.SetValue(HtmlProperty, value);
 
+        /// <summary>Solo para verlo: no se puede escribir (un mensaje ya enviado).</summary>
+        public static readonly DependencyProperty SoloLecturaProperty =
+            DependencyProperty.RegisterAttached("SoloLectura", typeof(bool), typeof(WbEditorHelper), new PropertyMetadata(false, OnHtmlChanged));
+
+        public static bool GetSoloLectura(DependencyObject obj) => (bool)obj.GetValue(SoloLecturaProperty);
+        public static void SetSoloLectura(DependencyObject obj, bool value) => obj.SetValue(SoloLecturaProperty, value);
+
         private static void OnHtmlChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         {
             if (d is WebBrowser wb)
             {
-                string html = e.NewValue as string ?? "";
+                string html = GetHtml(wb) ?? "";
+                string editable = GetSoloLectura(wb) ? "false" : "true";
 
                 string docHtml = $@"
                 <!DOCTYPE html>
@@ -899,7 +907,7 @@ namespace SCCosmos
                         }};
                     </script>
                 </head>
-                <body contenteditable='true'>{html}</body>
+                <body contenteditable='{editable}'>{html}</body>
                 </html>";
 
                 wb.NavigateToString(docHtml);

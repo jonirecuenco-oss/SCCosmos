@@ -233,15 +233,24 @@ public partial class CircuitoPage : ContentPage, IActualizableMobile
     {
         try
         {
-            List<Congregacion> congregaciones =
+            (List<Congregacion> congregaciones,
+             Dictionary<string, List<SCCosmos.Sincro.VisitaGuardada>> visitas) =
                 await Task.Run(
-                    () =>
+                    () => (
                         DatabaseHelper
-                            .ObtenerCongregacionesCompletasMobile());
+                            .ObtenerCongregacionesCompletasMobile(),
+                        DatabaseHelper
+                            .ObtenerVisitasGuardadas()));
 
             Lista.ItemsSource =
                 congregaciones
-                    .Select(c => new CongregacionCircuito(c))
+                    .Select(c => new CongregacionCircuito(c)
+                    {
+                        Visita =
+                            visitas.TryGetValue((c.Nombre ?? "").Trim(), out var suyas)
+                                ? SCCosmos.Sincro.VisitasGuardadas.Ultima(suyas, DateTime.Today)
+                                : null
+                    })
                     .ToList();
 
             LblTotal.Text =
@@ -257,8 +266,9 @@ public partial class CircuitoPage : ContentPage, IActualizableMobile
         }
     }
 
-    private async void Congregacion_Tapped(
-        object sender,
+    // Su nombre: a la última visita hecha de la que hay algo (sin ninguna, se edita, como la tarjeta).
+    private async void NombreCongregacion_Tapped(
+        object? sender,
         TappedEventArgs e)
     {
         if (e.Parameter is not
@@ -267,8 +277,40 @@ public partial class CircuitoPage : ContentPage, IActualizableMobile
             return;
         }
 
-        Congregacion congregacion =
-            item.Congregacion;
+        if (item.Visita is not { } visita)
+        {
+            await EditarCongregacionAsync(
+                item.Congregacion);
+
+            return;
+        }
+
+        await Navigation.PushAsync(
+            new VisitaDetallePage(
+                new SemanaCalendario
+                {
+                    Id = (int)visita.Semana.SemanaId,
+                    FechaMartes = visita.Martes,
+                    Congregacion = item.Congregacion.Nombre,
+                    Actividad = "Visita"
+                }));
+    }
+
+    private async void Congregacion_Tapped(
+        object sender,
+        TappedEventArgs e)
+    {
+        if (e.Parameter is
+            CongregacionCircuito item)
+        {
+            await EditarCongregacionAsync(
+                item.Congregacion);
+        }
+    }
+
+    private async Task EditarCongregacionAsync(
+        Congregacion congregacion)
+    {
 
         var editor =
             new CongregacionEdicionPage(

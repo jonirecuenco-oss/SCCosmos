@@ -3574,7 +3574,8 @@ internal static class Program
             conexion,
             transaccion,
             congregacion,
-            territorios);
+            territorios,
+            "2026-10");
 
         transaccion.Commit();
     }

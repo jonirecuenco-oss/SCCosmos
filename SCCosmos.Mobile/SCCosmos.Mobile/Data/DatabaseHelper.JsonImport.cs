@@ -213,7 +213,8 @@ public static partial class DatabaseHelper
                     connection,
                     tx,
                     resultado.CongregacionCodigo,
-                    resultado.Territorios);
+                    resultado.Territorios,
+                    resultado.MesReferencia);
             }
 
 
@@ -663,7 +664,8 @@ public static partial class DatabaseHelper
         SqliteConnection connection,
         SqliteTransaction tx,
         string congregacionCodigo,
-        List<TerritorioJsonMobile> territorios)
+        List<TerritorioJsonMobile> territorios,
+        string mesVisita)
     {
         global::SCCosmos.Sincro.TerritoriosImportados.Guardar(
             connection,
@@ -677,18 +679,21 @@ public static partial class DatabaseHelper
                     AsignadoA = t.AsignadoA,
                     FechaAsignado = t.FechaAsignado,
                     FechaCompletado = t.FechaCompletado
-                }));
+                }),
+            mesVisita);
     }
 
 
     /// <summary>
     /// Importa los territorios de un S-13 directamente (por ejemplo desde
-    /// la página de la visita). Sustituye los de esa congregación y
-    /// conserva la fecha de creación y el vínculo de los ya conocidos.
+    /// la página de la visita). Sustituye los de esa visita («yyyy-MM») y
+    /// conserva la fecha de creación y el vínculo de los ya conocidos; los
+    /// de otra anterior se quedan con ella.
     /// </summary>
     public static void GuardarTerritoriosImportadosMobile(
         string congregacionCodigo,
-        List<TerritorioJsonMobile> territorios)
+        List<TerritorioJsonMobile> territorios,
+        string mesVisita)
     {
         if (string.IsNullOrWhiteSpace(congregacionCodigo)
             || territorios is null
@@ -709,7 +714,8 @@ public static partial class DatabaseHelper
             connection,
             tx,
             congregacionCodigo,
-            territorios);
+            territorios,
+            mesVisita);
 
         tx.Commit();
 

@@ -31,10 +31,19 @@
                        LineBreakMode="TailTruncation"
                        HorizontalTextAlignment="Center" />
 
+                <!-- Las visitas de la congregación: la que se está viendo, resaltada; en gris, aquellas
+                     de las que no hay nada guardado -->
+                <ScrollView Orientation="Horizontal"
+                            HorizontalScrollBarVisibility="Never">
+                    <HorizontalStackLayout x:Name="BotonesVisitas"
+                                           Spacing="6" />
+                </ScrollView>
+
                 <Label x:Name="LblPeriodo"
                        FontSize="12"
                        TextColor="{StaticResource TextoSecundario}"
-                       HorizontalTextAlignment="Center" />
+                       HorizontalTextAlignment="Center"
+                       Margin="0,4,0,0" />
             </VerticalStackLayout>
 
 
@@ -88,6 +97,16 @@
                         CornerRadius="9"
                         Padding="12,7" />
 
+                <Button x:Name="TabAnotaciones"
+                        Text="Anotaciones"
+                        Clicked="Tab_Clicked"
+                        CommandParameter="anotaciones"
+                        BackgroundColor="{StaticResource Superficie}"
+                        TextColor="#9CC3F5"
+                        FontSize="12.5"
+                        CornerRadius="9"
+                        Padding="12,7" />
+
                 <Button x:Name="TabInformacion"
                         Text="Información"
                         Clicked="Tab_Clicked"
@@ -122,6 +141,16 @@
                         Text="Contabilidad"
                         Clicked="Tab_Clicked"
                         CommandParameter="contabilidad"
+                        BackgroundColor="{StaticResource Superficie}"
+                        TextColor="#9CC3F5"
+                        FontSize="12.5"
+                        CornerRadius="9"
+                        Padding="12,7" />
+
+                <Button x:Name="TabAgenda"
+                        Text="Agenda"
+                        Clicked="Tab_Clicked"
+                        CommandParameter="agenda"
                         BackgroundColor="{StaticResource Superficie}"
                         TextColor="#9CC3F5"
                         FontSize="12.5"
@@ -1016,6 +1045,87 @@
 
                 </VerticalStackLayout>
 
+                <!-- ANOTACIONES: el texto libre de la semana de la visita, las de este perfil (las mismas del Calendario) -->
+                <VerticalStackLayout x:Name="SeccionAnotaciones"
+                                     IsVisible="False"
+                                     Spacing="8">
+                    <Label x:Name="LblAnotaciones"
+                           Text="Solo las ves tú, en tu perfil. Se guardan al salir del cuadro."
+                           TextColor="{StaticResource TextoSecundario}"
+                           FontSize="12" />
+
+                    <Editor x:Name="TxtAnotaciones"
+                            AutoSize="TextChanges"
+                            MinimumHeightRequest="220"
+                            Placeholder="Lo que quieres hacer esta semana"
+                            PlaceholderColor="{StaticResource TextoTerciario}"
+                            TextColor="{StaticResource TextoPrincipal}"
+                            BackgroundColor="{StaticResource Superficie}"
+                            Unfocused="TxtAnotaciones_Unfocused" />
+
+                    <VerticalStackLayout x:Name="PanelArchivosAnotaciones"
+                                         Spacing="6" />
+                </VerticalStackLayout>
+
+                <!-- AGENDA de la reunión con los ancianos: el Word (se hace en Windows), los puntos y las recomendaciones -->
+                <VerticalStackLayout x:Name="SeccionAgenda"
+                                     IsVisible="False"
+                                     Spacing="10">
+                    <Border BackgroundColor="{StaticResource Superficie}"
+                            Stroke="{StaticResource Borde}"
+                            Padding="12">
+                        <Border.StrokeShape>
+                            <RoundRectangle CornerRadius="10" />
+                        </Border.StrokeShape>
+
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="AGENDA (WORD)"
+                                   TextColor="#80C4FF"
+                                   FontAttributes="Bold"
+                                   FontSize="12" />
+
+                            <VerticalStackLayout x:Name="PanelAgendaWord"
+                                                 Spacing="6" />
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <Border BackgroundColor="{StaticResource Superficie}"
+                            Stroke="{StaticResource Borde}"
+                            Padding="12">
+                        <Border.StrokeShape>
+                            <RoundRectangle CornerRadius="10" />
+                        </Border.StrokeShape>
+
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="PUNTOS A TRATAR"
+                                   TextColor="#80C4FF"
+                                   FontAttributes="Bold"
+                                   FontSize="12" />
+
+                            <VerticalStackLayout x:Name="PanelAgendaPuntos"
+                                                 Spacing="6" />
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <Border BackgroundColor="{StaticResource Superficie}"
+                            Stroke="{StaticResource Borde}"
+                            Padding="12">
+                        <Border.StrokeShape>
+                            <RoundRectangle CornerRadius="10" />
+                        </Border.StrokeShape>
+
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="RECOMENDACIONES DE ESTA VISITA"
+                                   TextColor="#80C4FF"
+                                   FontAttributes="Bold"
+                                   FontSize="12" />
+
+                            <VerticalStackLayout x:Name="PanelAgendaRecomendaciones"
+                                                 Spacing="6" />
+                        </VerticalStackLayout>
+                    </Border>
+                </VerticalStackLayout>
+
                 <VerticalStackLayout x:Name="SeccionTerritorios"
                                      IsVisible="False"
                                      Spacing="7">
@@ -1114,6 +1224,7 @@
                                                Text="Editar"
                                                TextColor="#80C4FF"
                                                FontSize="12"
+                                               IsVisible="{Binding SePuedeEditar}"
                                                VerticalOptions="Center" />
                                     </Grid>
                                 </Border>
@@ -1200,7 +1311,8 @@
                                HorizontalTextAlignment="Center"
                                VerticalTextAlignment="Center" />
 
-                        <Button Grid.Column="2"
+                        <Button x:Name="BtnMesSigContabilidad"
+                                Grid.Column="2"
                                 Text="›"
                                 Clicked="BtnMesSigContabilidad_Clicked"
                                 BackgroundColor="{StaticResource SuperficieAlta}"
@@ -1262,7 +1374,8 @@
                                   RowDefinitions="Auto,Auto"
                                   ColumnSpacing="7"
                                   RowSpacing="7">
-                                <Button Text="Plantilla PDF"
+                                <Button x:Name="BtnPlantillaS303"
+                                        Text="Plantilla PDF"
                                         Clicked="BtnSeleccionarPlantillaS303_Clicked"
                                         BackgroundColor="{StaticResource SuperficieAlta}"
                                         TextColor="{StaticResource TextoPrincipal}"
@@ -1293,7 +1406,9 @@
                         </VerticalStackLayout>
                     </Border>
 
-                    <Border BackgroundColor="{StaticResource Superficie}"
+                    <!-- En una visita pasada no hay pendientes -->
+                    <Border x:Name="PanelPendientesS2"
+                            BackgroundColor="{StaticResource Superficie}"
                             Stroke="{StaticResource Borde}"
                             Padding="12">
                         <Border.StrokeShape>
@@ -1317,7 +1432,30 @@
                         </VerticalStackLayout>
                     </Border>
 
-                    <Border BackgroundColor="{StaticResource Superficie}"
+                    <!-- Lo que ya se ha tramitado en esta visita y sus cartas -->
+                    <Border x:Name="PanelTramitadosS2"
+                            IsVisible="False"
+                            BackgroundColor="{StaticResource Superficie}"
+                            Stroke="{StaticResource Borde}"
+                            Padding="12">
+                        <Border.StrokeShape>
+                            <RoundRectangle CornerRadius="10" />
+                        </Border.StrokeShape>
+
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="NOMBRAMIENTOS Y BAJAS DE ESTA VISITA (S-2)"
+                                   TextColor="#80C4FF"
+                                   FontAttributes="Bold"
+                                   FontSize="12" />
+
+                            <VerticalStackLayout x:Name="PanelTramitadosS2Filas"
+                                                 Spacing="6" />
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <!-- El mensaje: ya enviado, solo se ve; en una visita pasada de la que no consta, no sale -->
+                    <Border x:Name="PanelMensajeS303"
+                            BackgroundColor="{StaticResource Superficie}"
                             Stroke="{StaticResource Borde}"
                             Padding="12">
                         <Border.StrokeShape>
@@ -1330,6 +1468,11 @@
                                    FontAttributes="Bold"
                                    FontSize="12" />
 
+                            <Label x:Name="LblDatosEnvioS303"
+                                   TextColor="{StaticResource TextoPrincipal}"
+                                   FontSize="12"
+                                   IsVisible="False" />
+
                             <Label Text="Asunto"
                                    TextColor="{StaticResource TextoSecundario}"
                                    FontSize="10" />
@@ -1338,7 +1481,7 @@
                                    TextColor="{StaticResource TextoPrincipal}"
                                    BackgroundColor="{StaticResource Superficie}" />
 
-                            <Label Text="Mensaje (HTML mostrado como texto limpio)"
+                            <Label Text="Mensaje"
                                    TextColor="{StaticResource TextoSecundario}"
                                    FontSize="10" />
 
@@ -1348,7 +1491,8 @@
                                     MinimumHeightRequest="130"
                                     AutoSize="TextChanges" />
 
-                            <Grid ColumnDefinitions="*,Auto"
+                            <Grid x:Name="PanelCopiaSRV"
+                                  ColumnDefinitions="*,Auto"
                                   ColumnSpacing="8">
                                 <Label Text="Copia a SRV"
                                        TextColor="{StaticResource TextoSecundario}"
@@ -1357,11 +1501,20 @@
                                         Grid.Column="1" />
                             </Grid>
 
-                            <Button Text="Preparar correo con S-303 y S-2"
+                            <Button x:Name="BtnEnviarS303"
+                                    Text="Preparar correo con S-303 y S-2"
                                     Clicked="BtnEnviarS303_Clicked"
                                     BackgroundColor="{StaticResource AcentoFuerte}"
                                     TextColor="{StaticResource TextoPrincipal}"
                                     FontAttributes="Bold"
+                                    CornerRadius="9" />
+
+                            <Button x:Name="BtnEnviarOtraVezS303"
+                                    Text="Prepararlo otra vez…"
+                                    Clicked="BtnEnviarOtraVezS303_Clicked"
+                                    IsVisible="False"
+                                    BackgroundColor="{StaticResource SuperficieAlta}"
+                                    TextColor="{StaticResource TextoPrincipal}"
                                     CornerRadius="9" />
                         </VerticalStackLayout>
                     </Border>

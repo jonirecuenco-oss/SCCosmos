@@ -488,7 +488,11 @@ public partial class InicioPage : ContentPage, IActualizableMobile
                 false;
 
             BtnVerVisitaSemana.IsVisible =
-                true;
+                await Task.Run(() =>
+                    SCCosmos.Sincro.VisitasGuardadas.ConDatos(
+                        DatabaseHelper.ObtenerVisitasGuardadas(),
+                        semana.Congregacion,
+                        semana.FechaMartes));
 
             PanelVisita.IsVisible = true;
 

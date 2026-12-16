@@ -100,6 +100,8 @@ namespace SCCosmos
 
                 List<SemanaCalendario> todas = DatabaseHelper.ObtenerTodasLasSemanas();
 
+                PonerConDatos(todas);
+
                 foreach (SemanaCalendario semana in todas)
                 {
                     if (semana.FechaMartes.AddDays(-52 * 7) < inicio)
@@ -172,6 +174,8 @@ namespace SCCosmos
         {
             string isoId = fecha.ToString("yyyy-MM-dd");
             List<SemanaCalendario> semanasEnEstaFecha = DatabaseHelper.ObtenerTodasSemanasPorFecha(isoId);
+
+            PonerConDatos(semanasEnEstaFecha);
 
             if (semanasEnEstaFecha.Count == 0)
             {
@@ -337,6 +341,25 @@ namespace SCCosmos
         }
 
         private SemanaCalendario delayEstado(SemanaCalendario s) => s;
+
+        // Las visitas de las que hay algo guardado: solo en esas se puede entrar.
+        private static void PonerConDatos(List<SemanaCalendario> semanas)
+        {
+            try
+            {
+                var visitas = DatabaseHelper.ObtenerVisitasGuardadas();
+
+                foreach (SemanaCalendario semana in semanas)
+                {
+                    semana.ConDatos = SCCosmos.Sincro.VisitasGuardadas.ConDatos(visitas, semana.Congregacion, semana.FechaMartes);
+                }
+            }
+            catch (Exception ex)
+            {
+                // El calendario no deja de cargar por los enlaces.
+                RegistroErrores.Anotar(ex, "Calendario.ConDatos");
+            }
+        }
 
         // El nombre de la congregación: a la página Visitas, en esa visita.
         private void EnlaceVisita_Click(object sender, RoutedEventArgs e)
@@ -1688,6 +1711,7 @@ namespace SCCosmos
             {
                 semanaSeleccionada.TieneDatosImportados = true;
                 DatabaseHelper.GuardarSemana(semanaSeleccionada);
+                PonerConDatos(new List<SemanaCalendario> { semanaSeleccionada });
                 _vistaAgrupada.Refresh();
             }
         }

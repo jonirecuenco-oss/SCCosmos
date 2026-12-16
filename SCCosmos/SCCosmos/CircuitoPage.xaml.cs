@@ -54,9 +54,12 @@ namespace SCCosmos
 
             string diasComidaGenerales = DatabaseHelper.ObtenerConfiguracion(SCCosmos.Sincro.ProgramaWeb.ClaveDiasComida, "");
 
+            var visitas = DatabaseHelper.ObtenerVisitasGuardadas();
+
             foreach (Congregacion congregacion in ListaCongregaciones)
             {
                 PonerTextoComidas(congregacion, diasComidaGenerales);
+                congregacion.ConVisitas = visitas.GetValueOrDefault((congregacion.Nombre ?? "").Trim())?.Any(v => v.ConDatos) == true;
             }
 
             TablaCongregaciones.ItemsSource = ListaCongregaciones;

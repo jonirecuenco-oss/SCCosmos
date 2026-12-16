@@ -149,6 +149,11 @@
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Texto" Property="FontWeight" Value="SemiBold"/>
                         </Trigger>
+                        <!-- Sin ninguna visita en la que entrar, un texto como los demás -->
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Texto" Property="TextDecorations" Value="{x:Null}"/>
+                            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+                        </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>

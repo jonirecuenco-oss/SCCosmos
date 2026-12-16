@@ -31,6 +31,9 @@
     // días que coméis con la congregación y si son los de Configuración.
     public string TextoComidas { get; set; } = "";
     public bool ComidasPorDefecto { get; set; } = true;
+
+    // Si hay alguna visita con algo guardado (su nombre es un enlace a ella).
+    public bool ConVisitas { get; set; }
 }
 
 public class ElementoMapa

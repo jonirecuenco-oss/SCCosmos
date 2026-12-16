@@ -108,12 +108,35 @@
                                        VerticalOptions="Center"
                                        IsVisible="{Binding EsActividadParalela}" />
 
-                                <!-- ACTIVIDAD -->
-                                <Label Grid.Row="1"
-                                       Text="{Binding ActividadVisual}"
-                                       FontSize="15"
-                                       FontAttributes="Bold"
-                                       TextColor="{Binding ColorActividad}" />
+                                <!-- ACTIVIDAD; en una visita de la que hay algo guardado, la congregación es un enlace a ella -->
+                                <Grid Grid.Row="1"
+                                      Grid.ColumnSpan="2"
+                                      ColumnDefinitions="Auto,*"
+                                      ColumnSpacing="5">
+                                    <Label Text="{Binding ActividadVisual}"
+                                           FontSize="15"
+                                           FontAttributes="Bold"
+                                           TextColor="{Binding ColorActividad}"
+                                           VerticalOptions="Center" />
+
+                                    <Label Grid.Column="1"
+                                           Text="{Binding CongregacionEnlace}"
+                                           IsVisible="{Binding EsEnlaceVisita}"
+                                           SemanticProperties.Hint="Abre la visita"
+                                           FontSize="15"
+                                           FontAttributes="Bold"
+                                           TextColor="#80C4FF"
+                                           TextDecorations="Underline"
+                                           LineBreakMode="TailTruncation"
+                                           HorizontalOptions="Start"
+                                           VerticalOptions="Center"
+                                           Padding="0,5,14,5">
+                                        <Label.GestureRecognizers>
+                                            <TapGestureRecognizer Tapped="EnlaceVisita_Tapped"
+                                                                  CommandParameter="{Binding .}" />
+                                        </Label.GestureRecognizers>
+                                    </Label>
+                                </Grid>
 
                                 <!-- CONGREGACIÓN / ASAMBLEA -->
                                 <Label Grid.Row="2"
@@ -173,20 +196,8 @@
                                             CornerRadius="7"
                                             IsVisible="{Binding MostrarBotonEditar}" />
 
-                                    <ImageButton Source="icono_ir.png"
-                                                 Clicked="BtnVerVisita_Clicked"
-                                                 CommandParameter="{Binding .}"
-                                                 SemanticProperties.Description="Ver visita"
-                                                 Padding="6,5"
-                                                 Margin="0"
-                                                 WidthRequest="26"
-                                                 HeightRequest="24"
-                                                 BackgroundColor="#0B6FC2"
-                                                 CornerRadius="7"
-                                                 IsVisible="{Binding MostrarVerVisita}" />
-
                                     <!-- El resto de acciones, en un menú: así cada
-                                         tarjeta crea 3 botones en vez de 6. -->
+                                         tarjeta crea 2 botones en vez de 6. -->
                                     <Button Text="⋯"
                                             Clicked="BtnMenuSemana_Clicked"
                                             CommandParameter="{Binding .}"

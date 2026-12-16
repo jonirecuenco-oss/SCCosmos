@@ -209,6 +209,9 @@ namespace SCCosmos
                 {
                     PanelVisita.Visibility = Visibility.Visible;
                     BtnVerVisita.Visibility = Visibility.Visible;
+                    BtnVerVisita.IsEnabled = SCCosmos.Sincro.VisitasGuardadas.ConDatos(
+                        DatabaseHelper.ObtenerVisitasGuardadas(), _semanaActual.Congregacion, _semanaActual.FechaMartes);
+                    BtnVerVisita.ToolTip = BtnVerVisita.IsEnabled ? "Ver datos de la congregación" : "Aún no hay nada guardado de esta visita";
                     IconoActividad.Visibility = Visibility.Collapsed;
 
                     _codigoCongregacionPrograma =
@@ -904,22 +907,10 @@ namespace SCCosmos
                     && !string.IsNullOrEmpty(
                         semanaActual.Congregacion))
                 {
-                    string congreCodigo =
-                        DatabaseHelper.ObtenerCodigoCongregacion(
-                            semanaActual.Congregacion);
-
-                    VisitasPage.CodigoPendiente = congreCodigo;
-                    VisitasPage.NombrePendiente =
-                        semanaActual.Congregacion;
-                    VisitasPage.MesPendiente =
-                        semanaActual.FechaMartes.ToString("yyyy-MM");
-
-                    var ventanaPrincipal =
-                        Application.Current.MainWindow as MainWindow;
-
-                    ventanaPrincipal
-                        ?.MenuPrincipal
-                        .Navigate(typeof(VisitasPage));
+                    VisitasPage.Abrir(
+                        DatabaseHelper.ObtenerCodigoCongregacion(semanaActual.Congregacion),
+                        semanaActual.Congregacion,
+                        semanaActual.FechaMartes);
                 }
                 else
                 {

@@ -94,9 +94,6 @@ public class SemanaCalendario
     public bool MostrarAsamblea =>
         Actividad == "Asamblea de circuito";
 
-    public bool MostrarVerVisita =>
-        Actividad == "Visita" &&
-        TieneDatosImportados;
 
     public bool EsClonada { get; set; }
 

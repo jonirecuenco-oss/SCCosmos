@@ -131,10 +131,11 @@ public static partial class DatabaseHelper
                     semanaId);
         }
 
-        vista.Territorios =
+        (vista.Territorios, vista.TerritoriosSoloLectura) =
             CargarTerritoriosVistaMobile(
                 connection,
-                vista.CongregacionCodigo);
+                vista.CongregacionCodigo,
+                fechaVisita);
 
         vista.Contabilidad =
             CargarContabilidadVistaMobile(
@@ -1857,181 +1858,62 @@ public static partial class DatabaseHelper
     private static List<VistaNotaVisitaMobile>
         CargarNotasVistaMobile(
             SqliteConnection connection,
-            int semanaId)
-    {
-        var resultado =
-            new List<VistaNotaVisitaMobile>();
-
-        if (!ExisteTabla(
+            int semanaId) =>
+        NotasDeVisita
+            .Leer(
                 connection,
-                "NotasVisita"))
-        {
-            return resultado;
-        }
-
-        using SqliteCommand cmd =
-            connection.CreateCommand();
-
-        cmd.CommandText =
-            """
-            SELECT
-                Id,
-                SemanaId,
-                Cabecera,
-                Pregunta,
-                Respuesta,
-                EsAlerta
-            FROM NotasVisita
-            WHERE SemanaId = $semana
-            ORDER BY Id ASC;
-            """;
-
-        cmd.Parameters.AddWithValue(
-            "$semana",
-            semanaId);
-
-        using SqliteDataReader reader =
-            cmd.ExecuteReader();
-
-        while (reader.Read())
-        {
-            resultado.Add(
-                new VistaNotaVisitaMobile
-                {
-                    Id =
-                        reader.GetInt32(0),
-
-                    SemanaId =
-                        reader.GetInt32(1),
-
-                    Cabecera =
-                        LeerTexto(
-                            reader,
-                            2),
-
-                    Pregunta =
-                        LeerTexto(
-                            reader,
-                            3),
-
-                    Respuesta =
-                        LeerTexto(
-                            reader,
-                            4),
-
-                    EsAlerta =
-                        LeerBool(
-                            reader,
-                            5)
-                });
-        }
-
-        return resultado;
-    }
-
+                semanaId)
+            .Select(n => new VistaNotaVisitaMobile
+            {
+                Id = (int)n.Id,
+                SemanaId = semanaId,
+                Cabecera = n.Cabecera,
+                Pregunta = n.Pregunta,
+                Respuesta = n.Respuesta,
+                EsAlerta = n.EsAlerta
+            })
+            .ToList();
 
     // ========================================================================
     // TERRITORIOS
     // ========================================================================
 
-    private static List<VistaTerritorioMobile>
+    // Los de esa visita (SincroCompartido/TerritoriosImportados): de solo
+    // lectura si ya se ha importado el registro de otra posterior.
+    private static (List<VistaTerritorioMobile> Territorios, bool SoloLectura)
         CargarTerritoriosVistaMobile(
             SqliteConnection connection,
-            string codigo)
+            string codigo,
+            DateTime fechaVisita)
     {
-        var resultado =
-            new List<VistaTerritorioMobile>();
-
-        if (!ExisteTabla(
+        (List<RegistroTerritorio> registros, bool soloLectura) =
+            TerritoriosImportados.DeLaVisita(
                 connection,
-                "TerritoriosVisitaV3"))
-        {
-            return resultado;
-        }
+                codigo,
+                fechaVisita.ToString(
+                    "yyyy-MM",
+                    CultureInfo.InvariantCulture),
+                VisitaGuardada.EsPasada(
+                    fechaVisita,
+                    DateTime.Today));
 
-        using SqliteCommand cmd =
-            connection.CreateCommand();
-
-        cmd.CommandText =
-            """
-            SELECT
-                Id,
-                Nombre,
-                UltimaFechaCompletado,
-                AsignadoA,
-                FechaAsignado,
-                FechaCompletado,
-                NombreVinculado,
-                FechaCreacion,
-                FechaEliminacion
-            FROM TerritoriosVisitaV3
-            WHERE CongregacionCodigo = $codigo
-            ORDER BY Nombre ASC;
-            """;
-
-        cmd.Parameters.AddWithValue(
-            "$codigo",
-            codigo);
-
-        using SqliteDataReader reader =
-            cmd.ExecuteReader();
-
-        while (reader.Read())
-        {
-            string fechaEliminacion =
-                LeerTexto(
-                    reader,
-                    8);
-
-            if (!string.IsNullOrWhiteSpace(
-                    fechaEliminacion))
-            {
-                continue;
-            }
-
-            resultado.Add(
-                new VistaTerritorioMobile
+        return (
+            registros
+                .Where(t => string.IsNullOrWhiteSpace(t.FechaEliminacion))
+                .OrderBy(t => t.Nombre, StringComparer.Ordinal)
+                .Select(t => new VistaTerritorioMobile
                 {
-                    Id =
-                        reader.IsDBNull(0)
-                            ? 0
-                            : reader.GetInt32(0),
-
-                    Nombre =
-                        LeerTexto(
-                            reader,
-                            1),
-
-                    UltimaFechaCompletado =
-                        LeerTexto(
-                            reader,
-                            2),
-
-                    AsignadoA =
-                        LeerTexto(
-                            reader,
-                            3),
-
-                    FechaAsignado =
-                        LeerTexto(
-                            reader,
-                            4),
-
-                    FechaCompletado =
-                        LeerTexto(
-                            reader,
-                            5),
-
-                    NombreVinculado =
-                        LeerTexto(
-                            reader,
-                            6)
-                });
-        }
-
-        return resultado;
+                    Id = t.Id,
+                    Nombre = t.Nombre,
+                    UltimaFechaCompletado = t.UltimaFechaCompletado,
+                    AsignadoA = t.AsignadoA,
+                    FechaAsignado = t.FechaAsignado,
+                    FechaCompletado = t.FechaCompletado,
+                    NombreVinculado = t.NombreVinculado
+                })
+                .ToList(),
+            soloLectura);
     }
-
 
     // ========================================================================
     // CONTABILIDAD - 6 MESES
@@ -2648,6 +2530,10 @@ public sealed class VistaVisitaMobile
     public List<VistaProgramaVisitaMobile>
         Programa
     { get; set; } = new();
+
+    /// <summary>El registro de una visita anterior: se ve, pero ya no se cambia.</summary>
+    public bool TerritoriosSoloLectura
+    { get; set; }
 
     public List<VistaNotaVisitaMobile>
         Notas

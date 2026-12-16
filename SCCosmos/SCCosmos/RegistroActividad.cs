@@ -294,49 +294,6 @@ namespace SCCosmos
         }
 
 
-        private static string FechaSemanaPorId(
-            int semanaId)
-        {
-            try
-            {
-                using var conexion =
-                    new SqliteConnection(
-                        ConnectionString);
-
-                conexion.Open();
-
-                var cmd =
-                    conexion.CreateCommand();
-
-                cmd.CommandText =
-                    "SELECT COALESCE(FechaMartes, '') FROM Semanas WHERE Id = $id LIMIT 1;";
-
-                cmd.Parameters.AddWithValue(
-                    "$id",
-                    semanaId);
-
-                string fecha =
-                    cmd.ExecuteScalar()?
-                        .ToString()
-                    ?? "";
-
-                if (DateTime.TryParse(
-                        fecha,
-                        out DateTime valor))
-                {
-                    return valor.ToString(
-                        "dd/MM/yyyy");
-                }
-
-                return fecha;
-            }
-            catch
-            {
-                return "";
-            }
-        }
-
-
         // =====================================================
         // LEER EL HISTORIAL (PÁGINA ACTIVIDAD)
         // =====================================================

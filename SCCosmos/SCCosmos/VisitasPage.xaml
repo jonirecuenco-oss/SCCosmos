@@ -47,6 +47,7 @@
             <Setter Property="Padding" Value="15,9"/>
             <Setter Property="Margin" Value="0,0,4,0"/>
             <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="ToolTipService.ShowOnDisabled" Value="True"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TabItem">
@@ -69,6 +70,10 @@
                                 <Setter TargetName="BdTabVisita" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}"/>
                                 <Setter TargetName="BdTabVisita" Property="BorderBrush" Value="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
                                 <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+                            </Trigger>
+                            <!-- De una visita pasada no hay nada de esto -->
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Foreground" Value="{DynamicResource TextFillColorDisabledBrush}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -94,8 +99,21 @@
                             </ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
+                            <!-- En gris (y sin poder pulsarla), la visita de la que no hay nada guardado -->
                             <DataTemplate>
-                                <ui:Button Content="{Binding Texto}" Appearance="{Binding Aspecto}" FontWeight="{Binding Grosor}" ToolTip="{Binding Fechas}" Padding="14,7" Margin="0,0,8,6" Cursor="Hand" Click="BtnVisita_Click"/>
+                                <ui:Button Content="{Binding Texto}" ToolTip="{Binding Detalle}" ToolTipService.ShowOnDisabled="True" IsEnabled="{Binding ConDatos}" Padding="14,7" Margin="0,0,8,6" Cursor="Hand" Click="BtnVisita_Click">
+                                    <ui:Button.Style>
+                                        <Style TargetType="ui:Button" BasedOn="{StaticResource {x:Type ui:Button}}">
+                                            <Setter Property="Appearance" Value="Secondary"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Elegida}" Value="True">
+                                                    <Setter Property="Appearance" Value="Primary"/>
+                                                    <Setter Property="FontWeight" Value="Bold"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </ui:Button.Style>
+                                </ui:Button>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
@@ -475,7 +493,7 @@
                                 <Border Background="{DynamicResource ControlFillColorDefaultBrush}" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="6" Padding="15,6" MinWidth="180">
                                     <TextBlock x:Name="TxtAnioReuniones" Text="Año de servicio" Foreground="{DynamicResource TextFillColorPrimaryBrush}" FontSize="14" FontWeight="SemiBold" TextAlignment="Center" VerticalAlignment="Center"/>
                                 </Border>
-                                <ui:Button Icon="{ui:SymbolIcon ChevronRight24}" Appearance="Transparent" Padding="4" Margin="5,0,0,0" Cursor="Hand" Click="BtnAnioSigReuniones_Click"/>
+                                <ui:Button x:Name="BtnAnioSigReuniones" Icon="{ui:SymbolIcon ChevronRight24}" Appearance="Transparent" Padding="4" Margin="5,0,0,0" Cursor="Hand" Click="BtnAnioSigReuniones_Click"/>
                             </StackPanel>
                         </Grid>
 
@@ -965,7 +983,8 @@
                                                VerticalAlignment="Center"/>
                                 </Border>
 
-                                <ui:Button Icon="{ui:SymbolIcon ChevronRight24}"
+                                <ui:Button x:Name="BtnAnioSigTerritorios"
+                                           Icon="{ui:SymbolIcon ChevronRight24}"
                                            Appearance="Transparent"
                                            Padding="4"
                                            Margin="5,0,0,0"
@@ -1151,6 +1170,13 @@
                         </WrapPanel>
 
 
+                        <TextBlock x:Name="TxtTerritoriosGuardados"
+                                   Text="Este es el registro que tenía la congregación en esta visita: ya no cambia."
+                                   Visibility="Collapsed"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                   FontSize="12"
+                                   Margin="0,0,0,8"/>
+
                         <!--
                             Una fila por territorio y, dentro de ella,
                             TODOS los registros que intersectan el año de
@@ -1263,6 +1289,7 @@
                                                                         FontWeight="Bold"
                                                                         Cursor="Hand"
                                                                         ToolTip="Borrar este registro"
+                                                                        Visibility="{Binding VerEdicion}"
                                                                         Content="×"
                                                                         Click="BtnEliminarRegistroTerritorio_Click"/>
 
@@ -1274,7 +1301,15 @@
                                                                 -->
                                                                 <StackPanel Grid.Column="1"
                                                                             VerticalAlignment="Center">
-                                                                    <Border CornerRadius="4">
+                                                                    <!-- En el registro de una visita anterior, solo el nombre -->
+                                                                    <TextBlock Text="{Binding NombreS21}"
+                                                                               Visibility="{Binding VerSoloLectura}"
+                                                                               FontSize="13"
+                                                                               Margin="6,3,2,1"
+                                                                               TextTrimming="CharacterEllipsis"/>
+
+                                                                    <Border CornerRadius="4"
+                                                                            Visibility="{Binding VerEdicion}">
                                                                         <Border.Style>
                                                                             <Style TargetType="Border">
                                                                                 <Setter Property="BorderBrush" Value="Transparent"/>
@@ -1339,7 +1374,8 @@
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
 
-                                <DataGridTemplateColumn Header="Acciones"
+                                <DataGridTemplateColumn x:Name="ColumnaAccionesTerritorios"
+                                                        Header="Acciones"
                                                         Width="9*"
                                                         MinWidth="90">
                                     <DataGridTemplateColumn.CellTemplate>
@@ -1382,7 +1418,7 @@
                                 <Border Background="{DynamicResource ControlFillColorDefaultBrush}" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="6" Padding="15,6" MinWidth="180">
                                     <TextBlock x:Name="TxtMesContabilidad" Text="Año de servicio" Foreground="{DynamicResource TextFillColorPrimaryBrush}" FontSize="14" FontWeight="SemiBold" TextAlignment="Center" VerticalAlignment="Center"/>
                                 </Border>
-                                <ui:Button Icon="{ui:SymbolIcon ChevronRight24}" Appearance="Transparent" Padding="4" Margin="5,0,0,0" Cursor="Hand" Click="BtnMesSigContabilidad_Click"/>
+                                <ui:Button x:Name="BtnAnioSigContabilidad" Icon="{ui:SymbolIcon ChevronRight24}" Appearance="Transparent" Padding="4" Margin="5,0,0,0" Cursor="Hand" Click="BtnMesSigContabilidad_Click"/>
                             </StackPanel>
                         </Grid>
 
@@ -1442,8 +1478,8 @@
                                 <TextBlock Text="Agenda de la reunión con los ancianos" FontWeight="SemiBold" FontSize="14"/>
                                 <TextBlock x:Name="TxtAgendaDatos" Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12" Margin="0,2,0,10" TextWrapping="Wrap"/>
                                 <WrapPanel>
-                                    <ui:Button Content="Abrir / editar agenda" Icon="{ui:SymbolIcon DocumentEdit24}" Appearance="Primary" Click="BtnAbrirAgenda_Click" Cursor="Hand" Margin="0,0,8,0"/>
-                                    <ui:Button Content="Regenerar desde plantilla" Icon="{ui:SymbolIcon ArrowSync24}" Appearance="Secondary" Click="BtnRegenerarAgenda_Click" Cursor="Hand"/>
+                                    <ui:Button x:Name="BtnAbrirAgenda" Content="Abrir / editar agenda" Icon="{ui:SymbolIcon DocumentEdit24}" Appearance="Primary" Click="BtnAbrirAgenda_Click" Cursor="Hand" Margin="0,0,8,0"/>
+                                    <ui:Button x:Name="BtnRegenerarAgenda" Content="Regenerar desde plantilla" Icon="{ui:SymbolIcon ArrowSync24}" Appearance="Secondary" Click="BtnRegenerarAgenda_Click" Cursor="Hand"/>
                                 </WrapPanel>
                                 <TextBlock x:Name="TxtEstadoAgenda" Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="11" Margin="0,9,0,0" TextWrapping="Wrap"/>
                             </StackPanel>
@@ -1464,8 +1500,8 @@
 
                         <Border Style="{StaticResource PanelTarjeta}" Padding="16,12">
                             <StackPanel>
-                                <TextBlock Text="Recomendaciones de esta semana" FontWeight="SemiBold" FontSize="14"/>
-                                <TextBlock x:Name="TxtAgendaSinRecomendaciones" Text="No hay recomendaciones ni bajas pendientes en JW Hub para esta congregación."
+                                <TextBlock Text="Recomendaciones de esta visita" FontWeight="SemiBold" FontSize="14"/>
+                                <TextBlock x:Name="TxtAgendaSinRecomendaciones"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap"/>
                                 <StackPanel x:Name="ListaAgendaRecomendaciones" Margin="0,8,0,0"/>
                             </StackPanel>
@@ -1503,8 +1539,8 @@
                             </StackPanel>
                         </Border>
 
-                        <!-- PARTE 2: S-2 (RECOMENDACIONES) -->
-                        <Border Style="{StaticResource PanelTarjeta}" Margin="0,0,0,16">
+                        <!-- PARTE 2: S-2 (RECOMENDACIONES). En una visita pasada no hay pendientes -->
+                        <Border x:Name="PanelPendientesS303" Style="{StaticResource PanelTarjeta}" Margin="0,0,0,16">
                             <StackPanel>
                                 <TextBlock Text="RECOMENDACIONES Y BAJAS PENDIENTES (S-2)" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Margin="0,0,0,10"/>
 
@@ -1546,7 +1582,7 @@
                                         BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="1">
                                     <StackPanel>
                                         <TextBlock Text="Carta de nombramientos" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}"/>
-                                        <TextBlock Text="Usa la carta subida en Correspondencia → Visitas a congregaciones → Envío de S-303 (apartado «Carta de nombramientos»). La carta incluye únicamente los nombramientos marcados como «Sí»."
+                                        <TextBlock Text="Usa la carta subida en Correspondencia → Visitas a congregaciones → Envío de S-303 (apartado «Carta de nombramientos»). La carta incluye los nombramientos marcados como «Sí» y, si los hay, los ya aprobados que no llegaron a enviarse."
                                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontSize="11" Margin="0,5,0,10" TextWrapping="Wrap"/>
                                         <WrapPanel>
                                             <ui:Button x:Name="BtnAbrirCartaNombramiento" Content="Abrir / editar carta" Icon="{ui:SymbolIcon DocumentEdit24}" Appearance="Secondary" Click="BtnAbrirCartaNombramiento_Click" Cursor="Hand" Margin="0,0,8,0"/>
@@ -1560,10 +1596,64 @@
                             </StackPanel>
                         </Border>
 
-                        <!-- PARTE 3: MENSAJE A LA CONGREGACIÓN -->
-                        <Border Style="{StaticResource PanelTarjeta}">
+                        <!-- LO QUE YA SE HA TRAMITADO EN ESTA VISITA: qué se decidió y sus cartas (para verlo) -->
+                        <Border x:Name="PanelTramitadosS303" Style="{StaticResource PanelTarjeta}" Margin="0,0,0,16" Visibility="Collapsed">
+                            <StackPanel>
+                                <TextBlock Text="NOMBRAMIENTOS Y BAJAS DE ESTA VISITA (S-2)" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Margin="0,0,0,10"/>
+
+                                <DataGrid x:Name="TablaTramitadosS303" PreviewMouseWheel="UIElement_PreviewMouseWheel" AutoGenerateColumns="False" CanUserAddRows="False" HeadersVisibility="Column" SelectionMode="Single"
+                                          IsReadOnly="True" Background="Transparent" RowBackground="Transparent" BorderThickness="0" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{DynamicResource DividerStrokeColorDefaultBrush}">
+                                    <DataGrid.RowStyle>
+                                        <Style TargetType="DataGridRow">
+                                            <Setter Property="Background" Value="Transparent"/>
+                                            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}"/>
+                                            <Setter Property="MinHeight" Value="35"/>
+                                        </Style>
+                                    </DataGrid.RowStyle>
+                                    <DataGrid.Columns>
+                                        <DataGridTextColumn Header="Hermano" Binding="{Binding Hermano}" Width="2*" FontWeight="SemiBold"/>
+                                        <DataGridTextColumn Header="Acción" Binding="{Binding Tipo}" Width="1*"/>
+                                        <DataGridTextColumn Header="Recomendado como" Binding="{Binding RecomendadoComo}" Width="1.5*"/>
+                                        <DataGridTextColumn Header="Resultado" Binding="{Binding Resultado}" Width="1*"/>
+                                        <DataGridTextColumn Header="Fecha" Binding="{Binding Fecha, StringFormat=dd/MM/yyyy}" Width="1*"/>
+                                    </DataGrid.Columns>
+                                </DataGrid>
+
+                                <TextBlock x:Name="TxtSinTramitadosS303" Foreground="{DynamicResource TextFillColorSecondaryBrush}" FontStyle="Italic" TextWrapping="Wrap"/>
+
+                                <StackPanel x:Name="PanelCartasS303" Margin="0,12,0,0">
+                                    <TextBlock Text="Carta de nombramientos y otros archivos de la visita" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" Margin="0,0,0,4"/>
+                                    <ItemsControl x:Name="ListaCartasS303" Focusable="False">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid Margin="0,4">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="{Binding Nombre}" Foreground="{DynamicResource TextFillColorPrimaryBrush}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                                    <ui:Button Grid.Column="1" Content="Ver" Icon="{ui:SymbolIcon DocumentSearch24}" Click="BtnVerCartaS303_Click" Appearance="Secondary" Cursor="Hand" Margin="10,0,0,0"/>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- PARTE 3: MENSAJE A LA CONGREGACIÓN. Ya enviado, solo se ve; en una visita pasada de la que no consta, no sale -->
+                        <Border x:Name="PanelMensajeS303" Style="{StaticResource PanelTarjeta}">
                             <StackPanel>
                                 <TextBlock Text="MENSAJE PARA LA CONGREGACIÓN" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Margin="0,0,0,10"/>
+
+                                <Grid x:Name="PanelDatosEnvioS303" Margin="0,0,0,14" Visibility="Collapsed">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock x:Name="TxtDatosEnvioS303" Foreground="{DynamicResource TextFillColorPrimaryBrush}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                    <ui:Button x:Name="BtnEnviarOtraVezS303" Grid.Column="1" Content="Enviarlo otra vez…" Icon="{ui:SymbolIcon ArrowRepeatAll24}" Appearance="Secondary" Cursor="Hand" Margin="12,0,0,0" VerticalAlignment="Top" Click="BtnEnviarOtraVezS303_Click"/>
+                                </Grid>
 
                                 <TextBlock Text="Asunto del correo:" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,5"/>
                                 <ui:TextBox x:Name="TxtAsuntoEnvio" Margin="0,0,0,15"/>
@@ -1574,7 +1664,7 @@
                                 <Border BorderThickness="1" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" CornerRadius="4" Background="{DynamicResource ControlFillColorDefaultBrush}" Margin="0,0,0,15">
                                     <StackPanel>
                                         <!-- BARRA DE HERRAMIENTAS -->
-                                        <Border Background="{DynamicResource SubtleFillColorSecondaryBrush}" Padding="5">
+                                        <Border x:Name="BarraEditorEnvio" Background="{DynamicResource SubtleFillColorSecondaryBrush}" Padding="5">
                                             <StackPanel Orientation="Horizontal">
                                                 <Button Content="N" FontWeight="Bold" Width="30" Height="30" Margin="0,0,5,0" Tag="bold" Click="BtnFormato_Click" Background="Transparent" Foreground="{DynamicResource TextFillColorPrimaryBrush}" BorderThickness="0" Cursor="Hand"/>
                                                 <Button Content="K" FontStyle="Italic" Width="30" Height="30" Margin="0,0,5,0" Tag="italic" Click="BtnFormato_Click" Background="Transparent" Foreground="{DynamicResource TextFillColorPrimaryBrush}" BorderThickness="0" Cursor="Hand"/>

@@ -82,10 +82,21 @@
 
                                     <VerticalStackLayout Spacing="3"
                                                          VerticalOptions="Center">
+                                        <!-- Su nombre, un enlace a sus visitas (la última hecha de la que hay algo) -->
                                         <Label Text="{Binding Nombre}"
                                                FontSize="16"
                                                FontAttributes="Bold"
-                                               TextColor="{StaticResource TextoPrincipal}" />
+                                               TextColor="{Binding ColorNombre}"
+                                               TextDecorations="{Binding SubrayadoNombre}"
+                                               SemanticProperties.Hint="{Binding AyudaNombre}"
+                                               HorizontalOptions="Start"
+                                               Padding="0,4,14,4">
+                                            <Label.GestureRecognizers>
+                                                <TapGestureRecognizer
+                                                    Tapped="NombreCongregacion_Tapped"
+                                                    CommandParameter="{Binding .}" />
+                                            </Label.GestureRecognizers>
+                                        </Label>
                                         <Label Text="{Binding DetalleLista}"
                                                FontSize="12"
                                                TextColor="{StaticResource TextoSecundario}" />

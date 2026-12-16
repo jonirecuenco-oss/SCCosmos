@@ -123,6 +123,17 @@ public static class NavegacionNotificacion
                             Data.DatabaseHelper.ObtenerSemana(
                                 martes.ToString("yyyy-MM-dd"));
 
+                        // Sin nada guardado de la visita no hay nada que ver: se queda en Inicio.
+                        if (semana is not null
+                            && !SCCosmos.Sincro.VisitasGuardadas.ConDatos(
+                                Data.DatabaseHelper.ObtenerVisitasGuardadas(),
+                                semana.Congregacion,
+                                semana.FechaMartes))
+                        {
+                            _destino = "";
+                            return;
+                        }
+
                         if (semana is not null && Shell.Current is not null)
                         {
                             await MainThread

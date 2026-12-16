@@ -698,7 +698,7 @@ namespace SCCosmos
             DatabaseHelper.GuardarVersionHistoricaJSON(_congreCodigo, _mesReferencia, _listaJson, _fichaPorTarjeta, fichasSinTocar, tarjetaPrincipal);
 
             // GUARDA LOS TERRITORIOS SI EXISTEN
-            if (_listaTerritorios != null) DatabaseHelper.GuardarTerritoriosImportados(_congreCodigo, _listaTerritorios);
+            if (_listaTerritorios != null) DatabaseHelper.GuardarTerritoriosImportados(_congreCodigo, _listaTerritorios, _mesReferencia);
 
             MessageBox.Show("Sincronización finalizada correctamente.", "Éxito", MessageBoxButton.OK, MessageBoxImage.Information);
 

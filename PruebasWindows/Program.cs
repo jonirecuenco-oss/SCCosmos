@@ -64,6 +64,11 @@ internal static class Programa
             NavegadoresParaJwOrg();
             EsquemaDeUnPcNuevo();
             BotonesDeVisitas();
+            CadaVisitaConLoSuyo();
+            TerritoriosDeCadaVisita();
+            S303EnVisitasPasadas();
+            NotasSinCrearlas();
+            AgendaEnLaBase();
             ArchivoDelCircuito();
             ResumenDeDescargas();
             ContactosDeFichaNws();
@@ -1986,7 +1991,7 @@ internal static class Programa
             new() { Nombre = "1 Centro", AsignadoA = "CAMPAÑA", FechaAsignado = "09/10/2026", FechaCompletado = "04/11/2026" },
             new() { Nombre = "1 Centro", AsignadoA = "Ana Prueba Sol", FechaAsignado = "05/11/2026" },
             new() { Nombre = "2 Centro", AsignadoA = "Ana Prueba Sol", FechaAsignado = "06/11/2026" }
-        });
+        }, "2026-12");
         string Vinculos() => Texto("SELECT group_concat(CASE COALESCE(NombreVinculado, '') WHEN '' THEN '(nada)' ELSE NombreVinculado END, ' | ') FROM (SELECT NombreVinculado FROM TerritoriosVisitaV3 WHERE CongregacionCodigo = 'T1' ORDER BY Id)");
         Importar();
         Ver("Territorios: al importar, una campaña queda sin asignar", Vinculos(), "-- Sin Asignar -- | (nada) | (nada)");
@@ -1997,7 +2002,7 @@ internal static class Programa
             var pagina = new VisitasPage();
             const BindingFlags privado = BindingFlags.NonPublic | BindingFlags.Instance;
             typeof(VisitasPage).GetField("_congreCodigo", privado)!.SetValue(pagina, "T1");
-            typeof(VisitasPage).GetField("_mesTerritorios", privado)!.SetValue(pagina, new DateTime(2026, 12, 1));
+            foreach (string campo in new[] { "_mesTerritorios", "_mesMinisterio" }) typeof(VisitasPage).GetField(campo, privado)!.SetValue(pagina, new DateTime(2026, 12, 1));
             ((TabControl)pagina.FindName("TabsVisita")).SelectedItem = pagina.FindName("TabTerritorios");
             typeof(VisitasPage).GetMethod("ActualizarUI_MesTerritorios", privado)!.Invoke(pagina, null);
             return (List<VisitasPage.FilaTablaTerritorio>)typeof(VisitasPage).GetField("_territoriosGlobal", privado)!.GetValue(pagina)!;
@@ -2159,37 +2164,300 @@ internal static class Programa
         Exec("DELETE FROM Documentos WHERE NombreArchivo LIKE 'grande%'");
     }
 
-    // La página Visitas: un botón por visita hecha y cambiar de una a otra.
+    // ---- Cada visita con lo suyo (VisitasGuardadas, EnviosS303, TerritoriosImportados…) ----
+
+    private const BindingFlags Privado = BindingFlags.NonPublic | BindingFlags.Instance;
+
+    // El martes de esta semana, más esas semanas: las visitas pasadas y la de ahora, sin depender del día en que se prueba.
+    private static DateTime Martes(int semanas) => DesplazarSemanas.MartesDe(DateTime.Today).AddDays(7 * semanas);
+
+    private static string MesDe(DateTime martes) => martes.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+
+    private static void ConBase(Action<SqliteConnection> hacer) { using var c = new SqliteConnection(_cadena); c.Open(); hacer(c); }
+
+    private static void Congregacion(string codigo, string nombre, params DateTime[] martes)
+    {
+        Exec($"INSERT INTO Congregaciones (Codigo, Nombre) VALUES ('{codigo}', '{nombre}')");
+        foreach (DateTime dia in martes) Exec($"INSERT INTO Semanas (FechaMartes, Actividad, Congregacion, Tipo) VALUES ('{dia:yyyy-MM-dd} 00:00:00', 'Visita', '{nombre}', 'Visita SC')");
+    }
+
+    private static List<VisitaGuardada> VisitasDe(string nombre) => DatabaseHelper.ObtenerVisitasGuardadas().GetValueOrDefault(nombre) ?? new();
+
+    // La página Visitas, abierta en una visita (como Page_Loaded, sin mostrarla).
+    private static VisitasPage PaginaVisita(string codigo, string nombre, string mes)
+    {
+        VisitasPage.CodigoPendiente = codigo; VisitasPage.NombrePendiente = nombre; VisitasPage.MesPendiente = mes;
+        var pagina = new VisitasPage();
+        typeof(VisitasPage).GetField("_congreCodigo", Privado)!.SetValue(pagina, codigo);
+        typeof(VisitasPage).GetField("_congreNombre", Privado)!.SetValue(pagina, nombre);
+        Llamar(pagina, "CargarVisita");
+        return pagina;
+    }
+
+    private static object Llamar(object objeto, string metodo, params object[] argumentos) => objeto.GetType().GetMethod(metodo, Privado)!.Invoke(objeto, argumentos);
+
+    private static T Control<T>(VisitasPage pagina, string nombre) where T : class => (T)pagina.FindName(nombre);
+
+    private static string Pestanas(VisitasPage pagina) => string.Join(" ", Control<TabControl>(pagina, "TabsVisita").Items.Cast<TabItem>()
+        .Select(p => ReferenceEquals(p, Control<TabControl>(pagina, "TabsVisita").SelectedItem) ? $"[{p.Header}]" : p.IsEnabled ? $"{p.Header}" : $"({p.Header})"));
+
+    private static string BotonesEnPagina(VisitasPage pagina) => string.Join(" ", Control<ItemsControl>(pagina, "BotonesVisitas").Items.Cast<BotonVisita>().Select(b => b.Elegida ? $"[{b.Texto}]" : b.ConDatos ? b.Texto : $"({b.Texto})"));
+
+    private static void PulsarVisita(VisitasPage pagina, int i) => Llamar(pagina, "BtnVisita_Click", new Button { DataContext = Control<ItemsControl>(pagina, "BotonesVisitas").Items[i] }, new RoutedEventArgs());
+
+    // Los botones de las visitas y los enlaces de Calendario y Circuito.
     private static void BotonesDeVisitas()
     {
         var hoy = new DateTime(2026, 12, 16);
-        var visitas = new List<(string Mes, bool DeSustituto, DateTime Martes)> { ("2025-10", false, new(2025, 10, 21)), ("2026-05", true, new(2026, 5, 19)), ("2026-12", false, new(2026, 12, 15)), ("2027-06", false, new(2027, 6, 8)) };
-        string Ver1(string mes, DateTime dia) => string.Join(" ", VisitasPage.Botones(visitas, mes, dia).Select(b => b.Elegida ? $"[{b.Texto}]" : b.Texto));
-        Ver("Visitas: un botón por cada visita hecha, con la que se está viendo resaltada", Ver1("2026-05", hoy), "Visita 1 [Visita 2] Visita 3");
-        Ver("Visitas: si se entra en una que aún no se ha hecho, sale también (con su número)", Ver1("2027-06", hoy), "Visita 1 Visita 2 Visita 3 [Visita 4]");
-        Ver("Visitas: la de esta semana cuenta desde su martes", Ver1("2025-10", new DateTime(2026, 12, 14)), "[Visita 1] Visita 2");
-        Ver("Visitas: las fechas, al pasar el ratón", string.Join(" / ", VisitasPage.Botones(visitas, "2026-12", hoy).Skip(1).Select(b => b.Fechas)), "Del 19 de mayo al 24 de mayo de 2026 · la hizo el sustituto (SCS) / Del 15 de diciembre al 20 de diciembre de 2026");
-        Ver("Circuito: entra en la última hecha; sin ninguna, en la primera que venga; sin visitas, en este mes",
-            string.Join(" ", new[] { VisitasPage.UltimaVisita(visitas, hoy), VisitasPage.UltimaVisita(visitas, new DateTime(2025, 1, 1)), VisitasPage.UltimaVisita(new(), hoy) }.Select(d => d.ToString("yyyy-MM-dd"))), "2026-12-15 2025-10-21 2026-12-16");
-        Ver("Calendario: la congregación es un enlace solo en las visitas",
-            string.Join(" ", new SemanaCalendario[] { new() { Actividad = "Visita", Congregacion = "X" }, new() { Actividad = "Visita", Congregacion = "" }, new() { Actividad = "Asamblea de circuito", SeccionAsamblea = "A" }, new() { Actividad = "Vacaciones" } }.Select(s => $"{s.EsEnlaceVisita}/{s.VisibilidadTextoCongregacion}")),
-            "True/Collapsed False/Visible False/Visible False/Visible");
+        VisitaGuardada Visita(int numero, DateTime martes, bool conDatos = true, bool sustituto = false) => new("X", numero, new VisitaCalendario(numero, MesDe(martes), martes, sustituto, false), PartesVisita.Nada, conDatos);
+        var visitas = new List<VisitaGuardada> { Visita(1, new(2025, 10, 21)), Visita(2, new(2026, 5, 19), false, true), Visita(3, new(2026, 12, 15)), Visita(4, new(2027, 6, 8), false) };
+        string Ver1(string mes, DateTime dia) => string.Join(" ", VisitasGuardadas.Botones(visitas, mes, dia).Select(b => b.Elegida ? $"[{b.Texto}]" : b.ConDatos ? b.Texto : $"({b.Texto})"));
+        Ver("Visitas: un botón por cada visita hecha, con la que se está viendo resaltada y en gris la que no tiene nada", Ver1("2026-12", hoy), "Visita 1 (Visita 2) [Visita 3]");
+        Ver("Visitas: las que vienen, solo si ya tienen algo", Ver1("2025-10", new DateTime(2026, 5, 18)), "[Visita 1] Visita 3");
+        Ver("Visitas: las fechas, al pasar el ratón", string.Join(" / ", VisitasGuardadas.Botones(visitas, "2026-12", hoy).Skip(1).Select(b => b.Detalle)), "Del 19 de mayo al 24 de mayo de 2026 · la hizo el sustituto (SCS) · no hay nada guardado de esta visita / Del 15 de diciembre al 20 de diciembre de 2026");
+        Ver("Circuito: entra en la última hecha con algo; si no, en la primera que venga con algo; sin ninguna, no hay enlace",
+            string.Join(" ", new[] { VisitasGuardadas.Ultima(visitas, hoy), VisitasGuardadas.Ultima(visitas, new DateTime(2026, 6, 1)), VisitasGuardadas.Ultima(visitas, new DateTime(2025, 1, 1)), VisitasGuardadas.Ultima(visitas.Where(v => !v.ConDatos), hoy) }.Select(v => v?.Mes ?? "ninguna")), "2026-12 2025-10 2025-10 ninguna");
+        Ver("Calendario: la congregación es un enlace solo en las visitas con algo guardado",
+            string.Join(" ", new SemanaCalendario[] { new() { Actividad = "Visita", Congregacion = "X", ConDatos = true }, new() { Actividad = "Visita", Congregacion = "X" }, new() { Actividad = "Visita", Congregacion = "", ConDatos = true }, new() { Actividad = "Asamblea de circuito", SeccionAsamblea = "A" }, new() { Actividad = "Vacaciones" } }.Select(s => $"{s.EsEnlaceVisita}/{s.VisibilidadTextoCongregacion}")),
+            "True/Collapsed False/Visible False/Visible False/Visible False/Visible");
+        Ver("Visitas: es pasada una semana después de su domingo", string.Join(" ", new[] { "2026-12-20", "2026-12-27", "2026-12-28" }.Select(d => visitas[2].Pasada(DateTime.Parse(d, CultureInfo.InvariantCulture)))), "False False True");
 
         // De una visita a otra en la página: cambian los datos, se guarda lo anotado y se sigue en la misma pestaña.
-        Exec("INSERT INTO Congregaciones (Codigo, Nombre) VALUES ('V1', 'Visitas Inventadas')");
-        foreach (string fecha in new[] { "2025-09-09", "2026-03-03" }) Exec($"INSERT INTO Semanas (FechaMartes, Actividad, Congregacion, Tipo) VALUES ('{fecha} 00:00:00', 'Visita', 'Visitas Inventadas', 'Visita SC')");
-        using (var c = new SqliteConnection($"Data Source={DatabaseHelper.RutaBaseDatos};Pooling=False")) { c.Open(); ArchivoCircuitoDatos.GuardarArchivo(c, ArchivoCircuitoDatos.CarpetaVisita("V1", "2025-09"), "S-303.pdf", new byte[] { 1 }); }
-        VisitasPage.CodigoPendiente = "V1"; VisitasPage.NombrePendiente = "Visitas Inventadas"; VisitasPage.MesPendiente = "2026-03";
-        var pagina = new VisitasPage(); const BindingFlags privado = BindingFlags.NonPublic | BindingFlags.Instance;
-        foreach (string campo in new[] { "_congreCodigo", "_congreNombre" }) typeof(VisitasPage).GetField(campo, privado)!.SetValue(pagina, campo == "_congreCodigo" ? "V1" : "Visitas Inventadas");
-        typeof(VisitasPage).GetMethod("CargarVisita", privado)!.Invoke(pagina, null);
-        var pestanas = (TabControl)pagina.FindName("TabsVisita"); pestanas.SelectedItem = pagina.FindName("TabS303"); var botones = (ItemsControl)pagina.FindName("BotonesVisitas"); var anotaciones = (TextBox)pagina.FindName("TxtAnotaciones");
-        string Estado() => $"{string.Join(" ", botones.Items.Cast<VisitasPage.BotonVisita>().Select(b => b.Elegida ? $"[{b.Texto}]" : b.Texto))} · S-303 {(((ItemsControl)pagina.FindName("ListaS303")).Items.Cast<VisitasPage.DocumentoS303UI>().FirstOrDefault()?.EsPlantilla == false ? "sí" : "no")} · «{anotaciones.Text}»";
-        void Pulsar(int i) => typeof(VisitasPage).GetMethod("BtnVisita_Click", privado)!.Invoke(pagina, new object[] { new Button { DataContext = botones.Items[i] }, new RoutedEventArgs() });
-        anotaciones.Text = "de marzo"; string segunda = Estado(); Pulsar(0); string primera = Estado(); Pulsar(1);
+        Congregacion("V1", "Visitas Inventadas", Martes(-60), Martes(-30));
+        foreach (int semana in new[] { -60, -30 }) ConBase(c => ArchivoCircuitoDatos.GuardarArchivo(c, ArchivoCircuitoDatos.CarpetaVisita("V1", MesDe(Martes(semana))), semana == -60 ? "S-303.pdf" : "Carta.pdf", new byte[] { 1 }));
+        var pagina = PaginaVisita("V1", "Visitas Inventadas", MesDe(Martes(-30)));
+        var pestanas = Control<TabControl>(pagina, "TabsVisita"); var anotaciones = Control<TextBox>(pagina, "TxtAnotaciones"); pestanas.SelectedItem = pagina.FindName("TabAnotaciones");
+        string Estado() => $"{BotonesEnPagina(pagina)} · S-303 {(Control<ItemsControl>(pagina, "ListaS303").Items.Cast<VisitasPage.DocumentoS303UI>().FirstOrDefault()?.EsPlantilla == false ? "sí" : "no")} · «{anotaciones.Text}»";
+        anotaciones.Text = "de marzo"; string segunda = Estado(); PulsarVisita(pagina, 0); string primera = Estado(); PulsarVisita(pagina, 1);
         Ver("Visitas: al pulsar otra visita cambia todo a ella, y lo anotado se queda en la suya", $"{segunda} → {primera} → {Estado()}",
             "Visita 1 [Visita 2] · S-303 no · «de marzo» → [Visita 1] Visita 2 · S-303 sí · «» → Visita 1 [Visita 2] · S-303 no · «de marzo»");
-        Ver("Visitas: sin salir de la pestaña en la que se estaba", ReferenceEquals(pestanas.SelectedItem, pagina.FindName("TabS303")).ToString(), "True");
+        Ver("Visitas: sin salir de la pestaña en la que se estaba", ReferenceEquals(pestanas.SelectedItem, pagina.FindName("TabAnotaciones")).ToString(), "True");
+
+        // Con la página abierta sin tocar nada, no se pisa lo que se anota mientras tanto en otro dispositivo.
+        string EnLaBase() => Texto($"SELECT Texto FROM AnotacionesSemana a JOIN Semanas s ON s.Id = a.Semana WHERE s.Congregacion = 'Visitas Inventadas' AND s.FechaMartes LIKE '{MesDe(Martes(-30))}%'");
+        Exec("UPDATE AnotacionesSemana SET Texto = 'desde el móvil' WHERE Texto = 'de marzo'"); Llamar(pagina, "GuardarAnotaciones"); string ajeno = EnLaBase(); anotaciones.Text = "cambiado aquí"; Llamar(pagina, "GuardarAnotaciones");
+        Ver("Visitas: las anotaciones solo se guardan si se han cambiado aquí", $"{ajeno} / {EnLaBase()}", "desde el móvil / cambiado aquí");
+    }
+
+    // Qué hay guardado de cada visita: con qué se puede entrar y qué pestañas se ven.
+    private static void CadaVisitaConLoSuyo()
+    {
+        DateTime[] martes = { Martes(-70), Martes(-56), Martes(-40), Martes(-26), Martes(-10), Martes(0), Martes(26), Martes(52) };
+        Congregacion("G9", "Guardadas Inventadas", martes);
+        string M(int i) => MesDe(martes[i]);
+        string Resumen() => string.Join(" | ", VisitasDe("Guardadas Inventadas").Select(v => $"{(v.ConDatos ? "" : "gris ")}{(v.Partes == PartesVisita.Nada ? "nada" : v.Partes.ToString())}"));
+        Ver("Cada visita: sin nada guardado, todas en gris", VisitasDe("Guardadas Inventadas").Count(v => v.ConDatos), 0);
+
+        // 2.ª: solo el S-303. 3.ª: una anotación. 4.ª: importada (personas y territorios). 5.ª: solo el programa. 7.ª: los ancianos están rellenando.
+        ConBase(c => ArchivoCircuitoDatos.GuardarArchivo(c, ArchivoCircuitoDatos.CarpetaVisita("G9", M(1)), "S-303.pdf", new byte[] { 1 }));
+        string tercera = Texto($"SELECT Id FROM Semanas WHERE Congregacion = 'Guardadas Inventadas' AND FechaMartes LIKE '{M(2)}%'");
+        ConBase(c => AnotacionesSemana.Guardar(c, long.Parse(tercera), AnotacionesSemana.PerfilSC, "inventado"));
+        Ficha("G9", "Prueba Uno, Ana"); Guardar("G9", M(3), Tarjeta("Prueba Uno, Ana"));
+        DatabaseHelper.GuardarTerritoriosImportados("G9", new List<TerritorioJSON> { new() { Nombre = "1", AsignadoA = "Ana" } }, M(3));
+        Exec($"INSERT INTO ProgramaVisitaV2 (CongreCodigo, MesReferencia, DiaSemana, Turno, Responsable) VALUES ('G9', '{M(4)}', 'Martes', 'General', 'SC')");
+        DatabaseHelper.GuardarConfiguracion(ProgramaWeb.ClaveRecibido("G9", M(6)), "{\"datos\":1}");
+        Exec($"INSERT INTO ContabilidadMes (CongreCodigo, MesReferencia, Gastos) VALUES ('G9', '{MesDe(martes[3].AddMonths(-2))}', 12)");
+        Ver("Cada visita: lo suyo; las personas, desde la primera importada; las cuentas, si hay en los doce meses de antes", Resumen(),
+            "gris nada | S303 | Anotaciones | Publicadores, Cuentas, Territorios | Publicadores, Programa, Cuentas | gris Publicadores, Cuentas | Publicadores, Programa, Agenda | gris Publicadores");
+        string limitado = "", suyas = "";
+        ConBase(c =>
+        {
+            limitado = string.Join(" ", VisitasGuardadas.Leer(c, "Guardadas Inventadas", false, AnotacionesSemana.PerfilEsposa).Select(v => v.ConDatos ? "sí" : "no"));
+            AnotacionesSemana.Guardar(c, long.Parse(tercera), AnotacionesSemana.PerfilEsposa, "suya");
+            suyas = string.Join(" ", VisitasGuardadas.Leer(c, " guardadas inventadas ", false, AnotacionesSemana.PerfilEsposa).Select(v => v.ConDatos ? "sí" : "no"));
+        });
+        Ver("Cada visita: con acceso limitado, solo cuenta lo que puede ver (y sus anotaciones, no las del otro)", $"{limitado} / {suyas}", "no no no sí sí no sí no / no no sí sí sí no sí no");
+
+        var pagina = PaginaVisita("G9", "Guardadas Inventadas", M(1));
+        Ver("Visita pasada con solo el S-303: lo demás en gris, y se abre por él", $"{BotonesEnPagina(pagina)} · {Pestanas(pagina)}",
+            "(Visita 1) [Visita 2] Visita 3 Visita 4 Visita 5 (Visita 6) Visita 7 · (Ministerio) (Mapa) (Programa) (Reuniones) Notas Anotaciones (Información) (Territorios) (Contabilidad) (Agenda) [S-303]");
+        Ver("Visita pasada: al pasar por una pestaña en gris, por qué", Control<TabItem>(pagina, "TabTerritorios").ToolTip, "De esta visita no hay territorios");
+        Control<TabControl>(pagina, "TabsVisita").SelectedItem = pagina.FindName("TabAnotaciones"); PulsarVisita(pagina, 0);
+        Ver("Visitas: una en gris no se abre", BotonesEnPagina(pagina).Contains("[Visita 2]"), true);
+        PulsarVisita(pagina, 3);
+        Ver("Visita importada: sus personas, sus territorios y sus cuentas", Pestanas(pagina), "Ministerio Mapa (Programa) (Reuniones) Notas [Anotaciones] Información Territorios Contabilidad (Agenda) S-303");
+        List<string> cuentas = Control<DataGrid>(pagina, "TablaContabilidad").Items.Cast<VisitasPage.FilaContabilidad>().Select(f => f.MesReferencia).ToList();
+        Ver("Visita pasada: las cuentas, por el año de servicio que tiene y sin pasar de su mes", $"{cuentas.Contains(MesDe(martes[3].AddMonths(-2)))} {cuentas.All(m => string.CompareOrdinal(m, M(3)) <= 0)}", "True True");
+        Ver("La visita de esta semana: todo abierto, aunque aún no haya nada", Pestanas(PaginaVisita("G9", "Guardadas Inventadas", M(5))), "[Ministerio] Mapa Programa Reuniones Notas Anotaciones Información Territorios Contabilidad Agenda S-303");
+
+        // Quien llegó después no sale en las visitas de antes (aunque no tenga cuenta de JW Hub).
+        Ficha("G9", "Prueba Dos, Eva"); Exec($"UPDATE Personas SET FechaCreacion = '{martes[5]:dd/MM/yyyy}' WHERE Nombre = 'Prueba Dos, Eva'");
+        string Personas(int visita) => string.Join("/", DatabaseHelper.ObtenerPersonasHistoricasPorMes("G9", M(visita)).Select(p => p.Nombre));
+        string antes = Personas(3); Guardar("G9", M(5), Tarjeta("Prueba Uno, Ana"), Tarjeta("Prueba Dos, Eva"));
+        Ver("Visita anterior: quien llegó después de ella no sale al importar la siguiente", $"{antes} → {Personas(3)} → {Personas(5)}", "Prueba Dos, Eva/Prueba Uno, Ana → Prueba Uno, Ana → Prueba Dos, Eva/Prueba Uno, Ana");
+    }
+
+    // El registro de territorios (S-13) de cada visita.
+    private static void TerritoriosDeCadaVisita()
+    {
+        DateTime[] martes = { Martes(-56), Martes(-30), Martes(0) };
+        Congregacion("R1", "Registros Inventados", martes);
+        string M(int i) => MesDe(martes[i]);
+        Ficha("R1", "Prueba Sol, Ana");
+        string Dia(int i, int dias) => martes[i].AddDays(dias).ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+        void Importar(int visita, params string[] nombres) => DatabaseHelper.GuardarTerritoriosImportados("R1", nombres.Select(n => new TerritorioJSON { Nombre = n, AsignadoA = "Ana Prueba Sol", FechaAsignado = Dia(visita, -60), FechaCompletado = Dia(visita, -20) }).ToList(), M(visita));
+        string De(int visita, bool pasada = true) { var (registros, soloLectura) = DatabaseHelper.ObtenerTerritoriosDeVisita("R1", M(visita), pasada); return registros.Count == 0 ? "nada" : string.Join(",", registros.Select(t => t.Nombre)) + (soloLectura ? " fijo" : ""); }
+
+        // Lo importado con una versión anterior no dice de qué visita es: de la última importada.
+        Guardar("R1", M(1), Tarjeta("Prueba Sol, Ana")); Importar(1, "1", "2");
+        Exec($"DELETE FROM Configuracion WHERE Clave = '{TerritoriosImportados.ClaveVisita("R1")}'");
+        Exec("UPDATE TerritoriosVisitaV3 SET NombreVinculado = 'Prueba Sol, Ana' WHERE CongregacionCodigo = 'R1' AND Nombre = '1'");
+        Ver("Territorios de cada visita: los que había son de la última importada; en la de esta semana, los que hay hasta que se importen los suyos", $"{De(0)} / {De(1)} / {De(2)} / {De(2, false)}", "nada / 1,2 / nada / 1,2");
+
+        // Primero las personas de la visita nueva y después sus territorios, como en la ventana de importar.
+        Guardar("R1", M(2), Tarjeta("Prueba Sol, Ana")); string entreMedias = $"{De(1)} / {De(2)}"; Importar(2, "1", "3", "4");
+        Ver("Territorios de cada visita: al importar los de otra posterior, los de antes se quedan en la suya", $"{entreMedias} → {De(1)} / {De(2)}", "1,2 / nada → 1,2 fijo / 1,3,4");
+        Importar(0, "7"); Importar(1, "1", "2", "9");
+        Ver("Territorios de cada visita: los de una anterior no tocan los de la última", $"{De(0)} / {De(1)} / {De(2)}", "7 fijo / 1,2,9 fijo / 1,3,4");
+        Ver("Territorios de cada visita: con la persona que tenía cada uno", DatabaseHelper.ObtenerTerritoriosDeVisita("R1", M(1), true).Registros.First().NombreVinculado, "Prueba Sol, Ana");
+
+        // En la página: los de la visita anterior, solo para verlos, y contados a su fecha.
+        Exec("UPDATE TerritoriosVisitaV3 SET NombreVinculado = '' WHERE CongregacionCodigo = 'R1'");
+        var pagina = PaginaVisita("R1", "Registros Inventados", M(1));
+        Control<TabControl>(pagina, "TabsVisita").SelectedItem = pagina.FindName("TabTerritorios"); Llamar(pagina, "ActualizarUI_MesTerritorios");
+        var filas = (List<VisitasPage.FilaTablaTerritorio>)typeof(VisitasPage).GetField("_territoriosGlobal", Privado)!.GetValue(pagina)!;
+        var celda = filas.SelectMany(f => f.RegistrosAnioServicio).FirstOrDefault();
+        Ver("Territorios de una visita anterior: la persona en texto, sin selector ni botones", $"{filas.Count} · {celda?.NombreS21} · {celda?.VerEdicion}/{celda?.VerSoloLectura} · {Control<DataGridColumn>(pagina, "ColumnaAccionesTerritorios").Visibility} · {Control<TextBlock>(pagina, "TxtTerritoriosGuardados").Visibility} · 6 meses: {Control<TextBlock>(pagina, "TxtTerritoriosTrabajados").Text}",
+            "3 · Prueba Sol, Ana · Collapsed/Visible · Collapsed · Visible · 6 meses: 3");
+        Ver("Territorios de una visita anterior: verlos no cambia los de ahora", Texto("SELECT group_concat(COALESCE(NombreVinculado, ''), '|') FROM TerritoriosVisitaV3 WHERE CongregacionCodigo = 'R1'"), "||");
+        Exec("DELETE FROM TerritoriosVisitaV3 WHERE CongregacionCodigo = 'R1'"); string borrados = $"{De(1)} / {De(2)}"; Importar(1, "5");
+        Ver("Territorios: si se borran los de la última visita y se vuelven a importar los de la anterior, son los de ahora", $"{borrados} → {De(0)} / {De(1)} / {De(2)}", "1,2,9 fijo / nada → 7 fijo / 5 / nada");
+    }
+
+    // La pestaña S-303: en una visita pasada no hay mensaje que enviar ni pendientes; sí lo que se tramitó y lo enviado.
+    private static void S303EnVisitasPasadas()
+    {
+        DateTime[] martes = { Martes(-56), Martes(-30), Martes(0), Martes(26) };
+        Congregacion("S1", "Enviadas Inventadas", martes);
+        string M(int i) => MesDe(martes[i]); var es = new CultureInfo("es-ES");
+        ConBase(c => { for (int i = 0; i < 3; i++) ArchivoCircuitoDatos.GuardarArchivo(c, ArchivoCircuitoDatos.CarpetaVisita("S1", M(i)), "S-303.pdf", new byte[] { 1 }); });
+        foreach (var (hermano, dia) in new[] { ("Adán Deahora", martes[2]), ("Juan Delasiguiente", martes[3]), ("Luis Deotrodia", martes[2].AddDays(40)) })
+            Exec($"INSERT INTO RecomendacionesNombramientos (Hermano, Tipo, Congregacion, Fecha, UrlDetalle, RecomendadoComo) VALUES ('{hermano}', 'Nombramiento', 'Enviadas Inventadas (S1)', '{dia.ToString("d 'de' MMMM 'de' yyyy", es)}', 'https://x/{hermano.Length}', 'Anciano')");
+        string Visto(VisitasPage p)
+        {
+            bool V(string nombre) => Control<FrameworkElement>(p, nombre).Visibility == Visibility.Visible;
+            return $"pendientes {(V("PanelPendientesS303") ? string.Join(",", Control<DataGrid>(p, "TablaS2").Items.Cast<VisitasPage.RecomendacionS2UI>().Select(r => r.Hermano.Split(' ')[0])) : "no")}"
+                + $" · tramitados {(V("PanelTramitadosS303") ? string.Join(",", Control<DataGrid>(p, "TablaTramitadosS303").Items.Cast<DecisionS2>().Select(d => $"{d.Hermano.Split(' ')[0]} {d.Resultado}")) + (V("TxtSinTramitadosS303") ? Control<TextBlock>(p, "TxtSinTramitadosS303").Text[..18] : "") : "no")}"
+                + $" · cartas {(V("PanelTramitadosS303") && V("PanelCartasS303") ? string.Join(",", Control<ItemsControl>(p, "ListaCartasS303").Items.Cast<VisitasPage.CartaS303UI>().Select(x => x.Nombre)) : "no")}"
+                + $" · mensaje {(V("PanelMensajeS303") ? Control<Wpf.Ui.Controls.TextBox>(p, "TxtAsuntoEnvio").Text + (Control<Wpf.Ui.Controls.TextBox>(p, "TxtAsuntoEnvio").IsReadOnly ? " fijo" : " editable") : "no")}"
+                + $" · enviar {(V("PanelControlesEnvio") ? "sí" : V("PanelMensajeS303") && V("BtnEnviarOtraVezS303") ? "otra vez" : "no")}";
+        }
+        var pagina = PaginaVisita("S1", "Enviadas Inventadas", M(2));
+        Ver("S-303 de la visita de ahora: sus pendientes (los de la siguiente, no) y el mensaje para enviarlo", Visto(pagina), "pendientes Adán,Luis · tramitados no · cartas no · mensaje Informe S-303 editable · enviar sí");
+        PulsarVisita(pagina, 1);
+        Ver("S-303 de una visita pasada: ni pendientes ni mensaje", Visto(pagina), "pendientes no · tramitados De esta visita no  · cartas no · mensaje no · enviar no");
+        ConBase(c => ArchivoCircuitoDatos.GuardarArchivo(c, ArchivoCircuitoDatos.CarpetaVisita("S1", M(0)), "Carta de Pedro.pdf", new byte[] { 2 })); PulsarVisita(pagina, 0);
+        Ver("S-303 de una visita pasada sin más datos: la carta que haya en el Archivo del circuito", Visto(pagina), "pendientes no · tramitados No consta qué se a · cartas Carta de Pedro.pdf · mensaje no · enviar no");
+
+        // Lo que se anota al enviarlo.
+        var cuando = new DateTime(2026, 12, 20, 19, 5, 0); EnvioS303 leido = null;
+        ConBase(c =>
+        {
+            for (int i = 1; i <= 2; i++)
+            {
+                EnviosS303.AnotarDecision(c, "S1", M(i), new DecisionS2("Adán Deahora", "Nombramiento", "Anciano", true, cuando));
+                EnviosS303.GuardarCarta(c, "S1", M(i), new byte[] { 3 }); EnviosS303.GuardarCarta(c, "S1", M(i), new byte[] { 4 });
+                EnviosS303.AnotarMensaje(c, "S1", M(i), cuando, "inventada@example.com", "S-303 de «prueba»", "<b>Queridos hermanos:</b>", new[] { "S-303.pdf", "Carta de nombramientos.pdf" });
+                EnviosS303.AnotarDecision(c, "S1", M(i), new DecisionS2("Pedro Ejemplo", "Baja", "", false, cuando));
+            }
+            leido = EnviosS303.Leer(c, "S1", M(1));
+        });
+        Ver("S-303 enviado: se guarda entero, y las decisiones se suman", $"{leido.Enviado:dd/MM/yyyy HH:mm} · {leido.Para} · {leido.Asunto} · {leido.Cuerpo} · {string.Join("+", leido.Adjuntos)} · {string.Join(", ", leido.Decisiones.Select(d => $"{d.Hermano}/{d.Tipo}/{d.RecomendadoComo}/{d.Resultado}/{d.Fecha:HH:mm}"))}",
+            "20/12/2026 19:05 · inventada@example.com · S-303 de «prueba» · <b>Queridos hermanos:</b> · S-303.pdf+Carta de nombramientos.pdf · Adán Deahora/Nombramiento/Anciano/Aprobado/19:05, Pedro Ejemplo/Baja//Cancelado/19:05");
+        PulsarVisita(pagina, 1);
+        Ver("S-303 de una visita pasada enviado: se ve, sin poder cambiarlo ni enviarlo", Visto(pagina) + " · " + Control<TextBlock>(pagina, "TxtDatosEnvioS303").Text.Replace("\n", " | "),
+            "pendientes no · tramitados Adán Aprobado,Pedro Cancelado · cartas Carta de nombramientos.pdf · mensaje S-303 de «prueba» fijo · enviar no · Enviado el 20 de diciembre de 2026 a las 19:05 a inventada@example.com | Con: S-303.pdf, Carta de nombramientos.pdf");
+        PulsarVisita(pagina, 2); string enviada = Visto(pagina); Llamar(pagina, "BtnEnviarOtraVezS303_Click", null, null);
+        Ver("S-303 de la visita de ahora ya enviado: se ve y, si hace falta, se puede enviar otra vez", $"{enviada} → {Visto(pagina)}",
+            "pendientes Adán,Luis · tramitados Adán Aprobado,Pedro Cancelado · cartas Carta de nombramientos.pdf · mensaje S-303 de «prueba» fijo · enviar otra vez → pendientes Adán,Luis · tramitados Adán Aprobado,Pedro Cancelado · cartas Carta de nombramientos.pdf · mensaje Informe S-303 editable · enviar sí");
+        Ver("Agenda: las recomendaciones de la visita, con lo que ya se ha decidido", string.Join(" ", Control<StackPanel>(pagina, "ListaAgendaRecomendaciones").Children.Cast<TextBlock>().Select(t => t.Text)),
+            "• Adán Deahora: Nombramiento (Anciano) • Luis Deotrodia: Nombramiento (Anciano) • Adán Deahora: Nombramiento (Anciano) — aprobado • Pedro Ejemplo: Baja — cancelado");
+        Exec("DELETE FROM RecomendacionesNombramientos WHERE Congregacion LIKE 'Enviadas%'");
+        Llamar(pagina, "RefrescarTablaRecomendacionesS2");
+        Ver("S-303: sin pendientes, la tabla queda vacía (al enviar otra vez no se tramita de nuevo lo ya tramitado)", Control<DataGrid>(pagina, "TablaS2").Items.Count, 0);
+
+        // Si JW Hub se para a medias o el correo no llega a salir, al enviarlo después la carta lleva lo que quedó pendiente de enviar.
+        string pasos = "";
+        ConBase(c =>
+        {
+            void Aprobar(string hermano, int minuto) => EnviosS303.AnotarDecision(c, "S4", "2026-12", new DecisionS2(hermano, "Entre visitas", "Anciano", true, cuando.AddMinutes(minuto)));
+            void Anota(string paso) => pasos += $"{paso}: {EnviosS303.Leer(c, "S4", "2026-12").AprobadasSinEnviar.Count} sin enviar, {(EnviosS303.CartaHecha(c, "S4", "2026-12") is { } carta ? $"{carta.Nombre}={ArchivoCircuitoDatos.LeerArchivo(c, carta.Id)[0]}" : "hacerla")} · ";
+            ArchivoCircuitoDatos.GuardarArchivo(c, ArchivoCircuitoDatos.CarpetaVisita("S4", "2026-12"), EnviosS303.NombreCarta, new byte[] { 1 });
+            Aprobar("Adán", 0); Anota("Hub a medias");
+            Aprobar("Luis", 1); EnviosS303.GuardarCarta(c, "S4", "2026-12", new byte[] { 2 }); Anota("sin correo");
+            Aprobar("Juan", 2); Anota("otro más"); EnviosS303.GuardarCarta(c, "S4", "2026-12", new byte[] { 3 }); Anota("rehecha");
+            EnviosS303.AnotarMensaje(c, "S4", "2026-12", cuando.AddMinutes(5), "x", "x", "x", new[] { "S-303.pdf", "Carta de nombramientos (2).pdf" }); Anota("enviada");
+            Aprobar("José", 9); string nueva = EnviosS303.GuardarCarta(c, "S4", "2026-12", new byte[] { 4 }); Anota("otro después");
+            pasos += string.Join(", ", EnviosS303.Cartas(c, "S4", "2026-12").Select(x => $"{x.Nombre}={ArchivoCircuitoDatos.LeerArchivo(c, x.Id)[0]}"));
+        });
+        Ver("S-303: la carta que va con el mensaje, si se para a medias, si no sale el correo o al enviarlo otra vez", pasos,
+            "Hub a medias: 1 sin enviar, hacerla · sin correo: 2 sin enviar, Carta de nombramientos (2).pdf=2 · otro más: 3 sin enviar, hacerla · rehecha: 3 sin enviar, Carta de nombramientos (2).pdf=3"
+            + " · enviada: 0 sin enviar, Carta de nombramientos (2).pdf=3 · otro después: 1 sin enviar, Carta de nombramientos (3).pdf=4 · Carta de nombramientos.pdf=1, Carta de nombramientos (2).pdf=3, Carta de nombramientos (3).pdf=4");
+        pagina = PaginaVisita("S1", "Enviadas Inventadas", M(2)); ConBase(c => EnviosS303.AnotarDecision(c, "S1", M(2), new DecisionS2("Adán Deahora", "Nombramiento", "Anciano", true, cuando.AddMinutes(3))));
+        var pendiente = new VisitasPage.RecomendacionS2UI { Original = new RecomendacionHub { Hermano = "Luis Deotrodia", Tipo = "Nombramiento", RecomendadoComo = "Anciano", UrlDetalle = "https://x/1" }, Decision = "Sí" };
+        var yaAprobado = new VisitasPage.RecomendacionS2UI { Original = new RecomendacionHub { Hermano = "Adán Deahora", Tipo = "Nombramiento", RecomendadoComo = "Anciano", UrlDetalle = "https://x/2" }, Decision = "Sí" };
+        string Firma(params VisitasPage.RecomendacionS2UI[] filas) => (string)Llamar(pagina, "FirmaSeleccionCarta", filas.ToList()); string antesDeHub = Firma(yaAprobado, pendiente);
+        Llamar(pagina, "RefrescarTablaRecomendacionesS2");
+        Ver("Carta de nombramientos: al reintentar lleva también lo ya aprobado, y es la misma (no se pierde lo que se cambió en ella)",
+            $"{string.Join(", ", ((List<RecomendacionHub>)Llamar(pagina, "AprobadasParaCarta", new List<VisitasPage.RecomendacionS2UI> { pendiente })).Select(r => r.Hermano))} {Firma(pendiente) == antesDeHub}", "Adán Deahora, Luis Deotrodia True");
+
+        // Si la visita cambia de mes al desplazar las semanas, todo lo suyo va con ella.
+        DateTime nueva = Martes(60); while (MesDe(nueva.AddDays(7)) == MesDe(nueva)) nueva = nueva.AddDays(7);
+        Congregacion("S2", "Desplazada Inventada", nueva); string de = MesDe(nueva), a = MesDe(nueva.AddDays(7)), movido = "";
+        ConBase(c =>
+        {
+            ArchivoCircuitoDatos.GuardarArchivo(c, ArchivoCircuitoDatos.CarpetaVisita("S2", de), "S-303.pdf", new byte[] { 1 }); ArchivoCircuitoDatos.GuardarArchivo(c, ArchivoCircuitoDatos.CarpetaVisita("S2", de), "Carta.pdf", new byte[] { 2 });
+            AgendasVisita.Guardar(c, "S2", de, "Agenda.docx", new byte[] { 3 }); EnviosS303.AnotarDecision(c, "S2", de, new DecisionS2("Adán", "Baja", "", true, cuando));
+        });
+        DatabaseHelper.GuardarTerritoriosImportados("S2", new List<TerritorioJSON> { new() { Nombre = "1" } }, de); string partesAntes = VisitasDe("Desplazada Inventada")[0].Partes.ToString();
+        ConBase(c => { var r = DesplazarSemanas.Aplicar(c, nueva, nueva, 1, DateTime.Today); movido = r.Posible ? $"{EnviosS303.Leer(c, "S2", de) is null} {VisitasGuardadas.Leer(c, "Desplazada Inventada")[0].Mes == a} {EnviosS303.Leer(c, "S2", a)?.Decisiones.Count} {EnviosS303.Cartas(c, "S2", a).Count}" : r.Motivo; });
+        Ver("Desplazar semanas: si la visita cambia de mes, su S-303, sus archivos, su agenda y sus territorios van con ella", $"{movido} · {partesAntes == VisitasDe("Desplazada Inventada")[0].Partes.ToString()} · {partesAntes}", "True True 1 1 · True · Territorios, Agenda, S303");
+        Exec("DELETE FROM Semanas WHERE Congregacion = 'Desplazada Inventada'");
+    }
+
+    // Las notas de la visita: verlas no crea sus preguntas en blanco.
+    private static void NotasSinCrearlas()
+    {
+        Congregacion("N1", "Notas Inventadas", Martes(0)); int semana = int.Parse(Texto("SELECT Id FROM Semanas WHERE Congregacion = 'Notas Inventadas'"));
+        string Guardadas() => Texto($"SELECT COUNT(*) || '/' || SUM(CASE WHEN COALESCE(Respuesta, '') <> '' THEN 1 ELSE 0 END) FROM NotasVisita WHERE SemanaId = {semana}");
+        List<NotaVisita> notas = DatabaseHelper.ObtenerNotasVisita(semana); DatabaseHelper.ActualizarNotaVisitaUnica(notas[3]);
+        Ver("Notas: verlas, o entrar y salir de un cuadro, no guarda nada", $"{notas.Count} {Texto($"SELECT COUNT(*) FROM NotasVisita WHERE SemanaId = {semana}")}", "112 0");
+        notas[3].Respuesta = "uno"; DatabaseHelper.ActualizarNotaVisitaUnica(notas[3]); string primera = Guardadas(); notas[7].Respuesta = "dos"; notas[7].EsAlerta = true; DatabaseHelper.ActualizarNotaVisitaUnica(notas[7]);
+        List<NotaVisita> otraVez = DatabaseHelper.ObtenerNotasVisita(semana);
+        Ver("Notas: al escribir la primera se guardan todas, en su orden, y las demás van a la suya", $"{primera} {Guardadas()} · {otraVez[3].Respuesta} {otraVez[7].Respuesta} {otraVez[7].EsAlerta} · {otraVez.Select(n => n.Pregunta).SequenceEqual(notas.Select(n => n.Pregunta))} {otraVez[3].Id == notas[3].Id}", "112/1 112/2 · uno dos True · True True");
+        notas[3].Respuesta = ""; DatabaseHelper.ActualizarNotaVisitaUnica(notas[3]);
+        Ver("Notas: también se puede borrar lo escrito", Guardadas(), "112/1");
+        PaginaVisita("N1", "Notas Inventadas", "2020-01");
+        Ver("Notas: abrir un mes sin visita no crea una semana en el Calendario", Texto("SELECT COUNT(*) FROM Semanas WHERE Congregacion = 'Notas Inventadas'"), "1");
+    }
+
+    // La agenda de cada visita, en la base.
+    private static void AgendaEnLaBase()
+    {
+        Congregacion("D1", "Agendas Inventadas", Martes(-40), Martes(0)); string pasada = MesDe(Martes(-40)), ahora = MesDe(Martes(0)); var es = new CultureInfo("es-ES");
+        string carpeta = Path.Combine(Path.GetTempPath(), "sccosmos_agendas_" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(carpeta);
+        File.WriteAllText(Path.Combine(carpeta, $"Agenda - Agendas Inventadas - {Martes(-40).ToString("MMMM yyyy", es)}.docx"), "antigua"); File.WriteAllText(Path.Combine(carpeta, "Agenda - Desconocida - enero 2026.docx"), "otra");
+        int pasadas = VisitasPage.PasarAgendasAntiguas(carpeta), otraVez = VisitasPage.PasarAgendasAntiguas(carpeta); string guardada = "";
+        ConBase(c => guardada = System.Text.Encoding.UTF8.GetString(ArchivoCircuitoDatos.LeerArchivo(c, AgendasVisita.Buscar(c, "D1", pasada)!.Value.Id)));
+        Ver("Agenda: las de antes (archivos del PC) pasan a la base una vez, y el archivo se conserva", $"{pasadas} {otraVez} {guardada} {string.Join(",", Directory.GetFiles(carpeta).Select(Path.GetExtension).OrderBy(x => x))}", "1 0 antigua .docx,.pasado");
+        Directory.Delete(carpeta, true);
+
+        string plantilla = Path.Combine(Path.GetTempPath(), "sccosmos_plantilla_" + Guid.NewGuid().ToString("N") + ".docx");
+        using (var word = Xceed.Words.NET.DocX.Create(plantilla)) { word.InsertParagraph("Reunión en $_CONGREGACION ($_CODIGO)"); word.Save(); }
+        DatabaseHelper.InsertarDocumento("Agenda", "Plantilla.docx", plantilla); File.Delete(plantilla);
+        var pagina = PaginaVisita("D1", "Agendas Inventadas", ahora); var hecha = ((int Id, string Nombre))Llamar(pagina, "HacerAgenda"); string texto = "";
+        ConBase(c => { using var memoria = new MemoryStream(ArchivoCircuitoDatos.LeerArchivo(c, hecha.Id)); using var word = Xceed.Words.NET.DocX.Load(memoria); texto = word.Text.Trim(); });
+        var repetida = ((int Id, string Nombre))Llamar(pagina, "HacerAgenda");
+        Ver("Agenda: con los datos de la visita, en la base; rehacerla no deja dos", $"{texto} · {hecha.Nombre == $"Agenda - Agendas Inventadas - {Martes(0).ToString("MMMM yyyy", es)}.docx"} · {hecha == repetida}", "Reunión en Agendas Inventadas (D1) · True · True");
+        string Botones(VisitasPage p) => $"{Control<FrameworkElement>(p, "BtnAbrirAgenda").Visibility}/{Control<FrameworkElement>(p, "BtnRegenerarAgenda").Visibility}";
+        string deAhora = Botones(pagina); PulsarVisita(pagina, 0);
+        Ver("Agenda de una visita pasada: se puede ver, no rehacer", $"{deAhora} → {Botones(pagina)} {Control<TextBlock>(pagina, "TxtAgendaDatos").Text}", "Visible/Visible → Visible/Collapsed La que se hizo para esta visita.");
+        Exec("DELETE FROM Documentos WHERE Categoria = 'Agenda'");
+
+        string Puntos() { string puntos = ""; ConBase(c => puntos = string.Join("+", AgendasVisita.Puntos(c, "D1", ahora))); return puntos.Length == 0 ? "ninguno" : puntos; }
+        string sinNada = Puntos(); DatabaseHelper.GuardarConfiguracion(ProgramaWeb.ClaveRecibido("D1", ahora), "{\"recibido\":\"2026-12-01T10:00:00\",\"completo\":true,\"datos\":{\"asuntos\":[\"Limpieza\",\"Acomodadores\"]}}"); string suyos = Puntos();
+        DatabaseHelper.GuardarConfiguracion(ProgramaWeb.ClaveAgendaPuntos("D1", ahora), "[\"Limpieza\",\"Visitas de pastoreo\"]");
+        Ver("Agenda (móvil): los puntos de los ancianos o, si se han cambiado, los cambiados", $"{sinNada} / {suyos} / {Puntos()}", "ninguno / Limpieza+Acomodadores / Limpieza+Visitas de pastoreo");
     }
 
     // Programa de la visita: en pantalla, los nombres de Configuración; en la base, «SC», «Esposa» o «Ambos».

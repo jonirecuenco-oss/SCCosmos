@@ -18,7 +18,9 @@ namespace SCCosmos.Sincro;
 // no se modifica.
 //
 // Quien ya no está en la congregación sigue apareciendo en la visita en
-// la que estuvo, con lo que tenía entonces.
+// la que estuvo, con lo que tenía entonces. Y quien llegó después (su
+// ficha se creó más tarde y solo está en las instantáneas siguientes) no
+// sale en las anteriores.
 // =============================================================
 
 public static class InstantaneasVisita
@@ -55,7 +57,27 @@ public static class InstantaneasVisita
             WHERE x.CongregacionCodigo = $codigo
               AND
               (
-                  x.MesHistorico IS NULL
+                  (
+                      x.MesHistorico IS NULL
+                      AND NOT
+                      (
+                          CASE
+                              WHEN COALESCE(x.FechaCreacion, '') LIKE '__/__/____%'
+                              THEN substr(x.FechaCreacion, 7, 4) || '-' || substr(x.FechaCreacion, 4, 2)
+                              ELSE substr(COALESCE(x.FechaCreacion, ''), 1, 7)
+                          END > $mes
+                          AND x.Id IN
+                          (
+                              SELECT s.PersonaRaizId
+                              FROM Personas s
+                              WHERE s.CongregacionCodigo = $codigo
+                                AND s.PersonaRaizId > 0
+                                AND s.MesHistorico IS NOT NULL
+                              GROUP BY s.PersonaRaizId
+                              HAVING MIN(s.MesHistorico) > $mes
+                          )
+                      )
+                  )
                   OR
                   (
                       x.MesHistorico <= $mes
@@ -114,6 +136,12 @@ public static class InstantaneasVisita
             ultima =
                 consulta.ExecuteScalar() as string;
         }
+
+        // El registro de territorios que hay es el de esa última visita.
+        TerritoriosImportados.AnotarVisita(
+            conexion,
+            transaccion,
+            congregacion);
 
         if (string.IsNullOrEmpty(ultima)
             || string.CompareOrdinal(ultima, mesNuevo) >= 0)

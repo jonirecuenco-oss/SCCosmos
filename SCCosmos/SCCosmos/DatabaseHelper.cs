@@ -3595,247 +3595,45 @@ namespace SCCosmos
             }
         }
 
-        private static List<NotaVisita> GenerarPlantillaNotas(int semanaId)
-        {
-            return new List<NotaVisita>
-            {
-                new NotaVisita { SemanaId = semanaId, Cabecera = "REGISTROS", Pregunta = "¿Están ordenados y al día?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "REGISTROS", Pregunta = "¿Se están aplicando las medidas de retención de documentos? (sfl-a)", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "REGISTROS", Pregunta = "¿Se indica en las tarjetas de publicadores inactivos (bautizados) la fecha en la que empezaron a serlo?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "REGISTROS", Pregunta = "¿Tienen los nombres de publicadores la structure correcta?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "REGISTROS", Pregunta = "¿Están todos los datos de contacto de los publicadores (incluidos inactivos)?", Respuesta = "" },
-
-                new NotaVisita { SemanaId = semanaId, Cabecera = "REUNIÓN CON CCA", Pregunta = "Apunta aquí los deberes para el CCA", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "REUNIÓN CON CCA", Pregunta = "¿Quién hace la oración final?", Respuesta = "" },
-
-                new NotaVisita { SemanaId = semanaId, Cabecera = "REUNIÓN DE ANCIANOS", Pregunta = "Información sobre cada una de las recomendaciones. ¿Son unánimes?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "REUNIÓN DE ANCIANOS", Pregunta = "Si hay recomendaciones de baja, ¿qué requisitos bíblicos no cumple el hermano?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "REUNIÓN DE ANCIANOS", Pregunta = "Comentarios sobre los puntos a tratar", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "REUNIÓN DE ANCIANOS", Pregunta = "¿Hay algún otro problema grave que requiera atención?", Respuesta = "" },
-
-                new NotaVisita { SemanaId = semanaId, Cabecera = "PASTOREO", Pregunta = "Comentarios sobre las visitas de pastoreo y llamadas programadas para la semana", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "PASTOREO", Pregunta = "¿Cómo se está llevando a cabo el pastoreo en general?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "PASTOREO", Pregunta = "¿A qué publicadores podríamos llamar durante la semana?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "PASTOREO", Pregunta = "Si existe un grupo, ¿están recibiendo pastoreo sus miembros? ¿Muestran los A vivo interés en el progreso del grupo?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "PASTOREO", Pregunta = "¿Se ha hecho la visita anual a aquellos que cumplen un año bautizados?", Respuesta = "" },
-
-                new NotaVisita { SemanaId = semanaId, Cabecera = "PRECURSOR", Pregunta = "¿Hay algún PR que esté pasando por dificultades o necesite ayuda (horario, eficacia, desánimo, invisible, etc.)?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "PRECURSOR", Pregunta = "¿Hay algún PR que resulta obvio que no puede continuar? Comenta el asunto con el CSC", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "PRECURSOR", Pregunta = "¿Hay algún PR de salud delicada o que podría encajar en tal perfil?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "PRECURSOR", Pregunta = "¿Hay algún precursor especial o misionero? ¿Necesita ayuda/consejo? ¿Está apuntado para predicar?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "PRECURSOR", Pregunta = "¿Hay graduados de la EER? ¿Cómo están? ¿Cómo se les usa? ¿Se les podría usar más plenamente?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "PRECURSOR", Pregunta = "¿Hay alguien a quien podría animarse a servir como PR o PAux?", Respuesta = "" },
-
-                new NotaVisita { SemanaId = semanaId, Cabecera = "PUBLICADORES", Pregunta = "¿Hay publicadores que se hayan mudado a la congregación? Pregunta por ellos", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "PUBLICADORES", Pregunta = "¿Hay publicadores en prisión que no estén recibiendo ayuda espiritual? ¿Se ha informado a la cong de contacto?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "PUBLICADORES", Pregunta = "¿Hay algún hermano con dificultades para obtener las cosas básicas? ¿Sirvió en el pasado como SETC?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "PUBLICADORES", Pregunta = "¿Cómo se puede ayudar a los publicadores irregulares?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "PUBLICADORES", Pregunta = "Los publicadores inactivos, ¿permiten que se les contacte? ¿Hay posibilidad de ayudarles?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "PUBLICADORES", Pregunta = "¿Hay algún sacado/desasociado reciente? ¿O algún comité/investigación en curso? ¿Por qué motivo bíblico?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "PUBLICADORES", Pregunta = "¿Hay hermanos que no sean ejemplares? ¿Hay hermanos con restricciones? ¿Se les van alzando paulatinamente?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "PUBLICADORES", Pregunta = "¿Hay algún noviazgo en vigor o matrimonio reciente? Si hay algún caso de libertad bíblica, informar a la sucursal", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "PUBLICADORES", Pregunta = "¿Hay algún extranjero indocumentado? ¿Ha dado pasos en firme para obtener la residencia legal?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "PUBLICADORES", Pregunta = "¿Hay algún hermano/a que solo puede salir el fin de semana y que se beneficiaría especialmente de salir juntos?", Respuesta = "" },
-
-                new NotaVisita { SemanaId = semanaId, Cabecera = "CAPACITACIÓN", Pregunta = "¿Se trata este punto en las reuniones trimestrales?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "CAPACITACIÓN", Pregunta = "¿Están los jóvenes bien integrados y progresando? ¿Cómo se les usa? ¿Alguno que preocupe?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "CAPACITACIÓN", Pregunta = "Pregunta por algunos varones, quizás con posibilidad de asumir más responsabilidades", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "CAPACITACIÓN", Pregunta = "Los varones, ¿presentan asignaciones aparte de lecturas y discursos? ¿Presentan discursos los pub no bautizados?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "CAPACITACIÓN", Pregunta = "¿Qué trabajos hacen los SM? (Dptos, partes en VyMC, pastoreo, discursos públicos, etc.)", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "CAPACITACIÓN", Pregunta = "¿Se ha capacitado al siervo de publicaciones para cumplir con su asignación?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "CAPACITACIÓN", Pregunta = "¿Quién se encarga del mantenimiento? ¿Se capacita a padres e hijos en labores de mantenimiento y limpieza?", Respuesta = "" },
-
-                new NotaVisita { SemanaId = semanaId, Cabecera = "REUNIONES", Pregunta = "¿Qué tal la asistencia presencial a las reuniones?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "REUNIONES", Pregunta = "¿Cómo se muestra hospitalidad a los oradores? ¿Se les ofrece dinero y comidas?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "REUNIONES", Pregunta = "Si existe un grupo, ¿hay hermanos con posibilidad de apoyarlo? ¿Se organizan salidas con este? ¿Y durante la semana?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "REUNIONES", Pregunta = "Si existe un grupo, ¿celebra las reuniones en el mismo horario o diferente de la congregación anfitriona?", Respuesta = "" },
-
-                new NotaVisita { SemanaId = semanaId, Cabecera = "MINISTERIO", Pregunta = "¿Qué tal la asistencia presencial al ministerio?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "MINISTERIO", Pregunta = "¿Quién es el SS? ¿Cómo hace las visitas a los grupos?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "MINISTERIO", Pregunta = "¿Cómo se lleva a cabo la predicación como grupo?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "MINISTERIO", Pregunta = "¿Apoyan la predicación semanalmente los varones nombrados? ¿Y sus familias?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "MINISTERIO", Pregunta = "¿En qué aspectos del ministerio están obteniendo los publicadores buenos resultados?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "MINISTERIO", Pregunta = "¿Cómo se organizan las reuniones para la predicación? ¿Se habilitará zoom durante la visita? ¿Quién lo organiza?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "MINISTERIO", Pregunta = "¿Hay un calendario para la PPOC? ¿Cómo funciona?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "MINISTERIO", Pregunta = "¿Habrá suficiente territorio para cada día de la visita?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "MINISTERIO", Pregunta = "¿Se motiva a los publicadores a servir como precursores auxiliares en meses clave?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "MINISTERIO", Pregunta = "¿Hay PR con asignaciones teocráticas adicionales? (Betel, RTO, LDC, CEH, etc.)", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "MINISTERIO", Pregunta = "¿Se ha abarcado todo el territorio en el último año de servicio?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "MINISTERIO", Pregunta = "¿Hay territorios más de 2 años sin trabajar?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "MINISTERIO", Pregunta = "¿Hay suficientes territorios en manos de los hermanos?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "MINISTERIO", Pregunta = "¿Se aprovechan bien las campañas?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "MINISTERIO", Pregunta = "¿Están equilibrados los grupos de predicación?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "MINISTERIO", Pregunta = "¿Hay existencias de las publicaciones que mejor encajan en el territorio?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "MINISTERIO", Pregunta = "Pregunta a un miembro del CSC sobre las tendencias que haya detectado, aspectos que merezcan elogio o consejo", Respuesta = "" },
-
-                new NotaVisita { SemanaId = semanaId, Cabecera = "OBSERVACIONES DE LA PREDICACIÓN", Pregunta = "¿Han recibido los hermanos capacitación para la predicación pública basada en el S-148?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "OBSERVACIONES DE LA PREDICACIÓN", Pregunta = "El programa de PPOC, ¿es eficaz? ¿Podría hacerse algún ajuste (horario, lugar, etc.)? ¿Está el equipo en buen estado?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "OBSERVACIONES DE LA PREDICACIÓN", Pregunta = "¿Existen residencias de ancianos o universidades en las que se pueda dar testimonio?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "OBSERVACIONES DE LA PREDICACIÓN", Pregunta = "Si hay personas que han pedido que no se les visite, ¿está la anotación en la tarjeta? ¿Se les contacta cada 2-3 años?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "OBSERVACIONES DE LA PREDICACIÓN", Pregunta = "¿Están progresando los CB?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "OBSERVACIONES DE LA PREDICACIÓN", Pregunta = "Los CB, ¿son mayoritariamente familiares de hermanos, o más bien del territorio?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "OBSERVACIONES DE LA PREDICACIÓN", Pregunta = "¿Hay personas que dependan de otro idioma diferente de la congregación?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "OBSERVACIONES DE LA PREDICACIÓN", Pregunta = "¿Saben los publicadores usar bien el kit de enseñanza?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "OBSERVACIONES DE LA PREDICACIÓN", Pregunta = "En general, cumplen los PR con el requisito de horas?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "OBSERVACIONES DE LA PREDICACIÓN", Pregunta = "¿Se ha formado algún campamento de refugiados en la zona? En tal caso habrá que avisar a SRV", Respuesta = "" },
-
-                new NotaVisita { SemanaId = semanaId, Cabecera = "CONTABILIDAD", Pregunta = "¿Se están indicando correctamente los fondos enviados a la sucursal?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "CONTABILIDAD", Pregunta = "Las auditorías, ¿se llevan a cabo regularmente?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "CONTABILIDAD", Pregunta = "Los fondos de la congregación, ¿superan el máximo establecido?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "CONTABILIDAD", Pregunta = "¿Se está enviando la cantidad acordada a la cuenta de mantenimiento?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "CONTABILIDAD", Pregunta = "¿Se han detectado irregularidades en las auditorías?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "CONTABILIDAD", Pregunta = "¿Se ha conciliado correctamente el último estado de cuentas siguiendo las Instrucciones de contabilidad (S-27)?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "CONTABILIDAD", Pregunta = "¿Pone el CCA sus iniciales en las facturas?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "CONTABILIDAD", Pregunta = "¿Se hacen los ingresos semanalmente o hay una resolución aprobada para hacerlos con menos regularidad?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "CONTABILIDAD", Pregunta = "¿Se han detectado otros puntos a mejorar?", Respuesta = "" },
-
-                new NotaVisita { SemanaId = semanaId, Cabecera = "SALÓN DEL REINO Y SEGURIDAD", Pregunta = "¿Se ciñe la organización de las reuniones a las pautas de audio y video?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "SALÓN DEL REINO Y SEGURIDAD", Pregunta = "¿Hay un programa de limpieza establecido y colgado en el tablero de anuncios?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "SALÓN DEL REINO Y SEGURIDAD", Pregunta = "¿Está el cartel de aviso transmisión colgado?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "SALÓN DEL REINO Y SEGURIDAD", Pregunta = "¿Se hace uso de los programas grabados en JW Stream? ¿Con qué frecuencia se presentan discursos por zoom?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "SALÓN DEL REINO Y SEGURIDAD", Pregunta = "¿Cómo es la asistencia en reference al número de publicadores?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "SALÓN DEL REINO Y SEGURIDAD", Pregunta = "¿Ha habido algún incidente, quasi accidente, incendio, robo o allanamiento? ¿Se ha enviado el TO-5?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "SALÓN DEL REINO Y SEGURIDAD", Pregunta = "¿Se presentan las necesidades relacionadas con la seguridad cada año?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "SALÓN DEL REINO Y SEGURIDAD", Pregunta = "¿Cómo funciona el plan de emergencia para proteger a los publicadores con necesidades especiales y los registros?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "SALÓN DEL REINO Y SEGURIDAD", Pregunta = "¿Entienden los A cómo proceder en caso de desastre? ¿Convendría recordárselo?", Respuesta = "" },
-
-                new NotaVisita { SemanaId = semanaId, Cabecera = "CUERPO DE ANCIANOS", Pregunta = "¿Están equilibradas las responsabilidades? ¿Cumplen bien los ancianos con ellas?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "CUERPO DE ANCIANOS", Pregunta = "¿Cómo es la relación entre los varones nombrados?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "CUERPO DE ANCIANOS", Pregunta = "¿Han animado a todos los publicadores a rellenar su DPA? ¿Conocen el procedimiento para contactar con el CEH?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "CUERPO DE ANCIANOS", Pregunta = "¿Qué tal la calidad de la enseñanza? Puedes valorar a quienes han tenido participación. Si algún anciano califica para tener una asignación en la AC, también se puede indicar", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "CUERPO DE ANCIANOS", Pregunta = "¿Saben los ancianos redactar cartas claras y concisas? ¿Convendría capacitarles en este aspecto?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "CUERPO DE ANCIANOS", Pregunta = "¿Conviene recordarles la importancia de ser juzgar con justicia, discernimiento y sabiduría?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "CUERPO DE ANCIANOS", Pregunta = "¿Ponen normas innecesarias?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "CUERPO DE ANCIANOS", Pregunta = "En las RA, ¿toman nota solo de las decisiones? ¿O hacen informes demasiado detallados? (sfl 1:8)", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "CUERPO DE ANCIANOS", Pregunta = "¿Dedican tiempo a predicar con los PR en diversas facetas? Comenta en la RA la actividad y circunstancias de los PR", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "CUERPO DE ANCIANOS", Pregunta = "¿Están al tanto de las pautas sobre información pública? (sfl cap. 30)", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "CUERPO DE ANCIANOS", Pregunta = "¿Tienen los ancianos la costumbre de elogiar de forma específica y sincera?", Respuesta = "" },
-
-                new NotaVisita { SemanaId = semanaId, Cabecera = "OTRAS ANOTACIONES", Pregunta = "Hasta donde se sabe, ¿tienen los hermanos buenas rutinas de estudio?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "OTRAS ANOTACIONES", Pregunta = "¿Comentan los hermanos ejemplarmente en las reuniones?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "OTRAS ANOTACIONES", Pregunta = "¿Celebran las familias la NAF regularmente? ¿Invitan a otros hermanos?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "OTRAS ANOTACIONES", Pregunta = "¿Hay algún hermano/a con habilidades en un oficio que todavía no haya rellenado el A-2?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "OTRAS ANOTACIONES", Pregunta = "¿Podría animarse a alguien a rellenar la solicitud A-19?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "OTRAS ANOTACIONES", Pregunta = "¿Hermanos con potencial para servir como SM, A, PR, CEH, Betel, LDC, etc?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "OTRAS ANOTACIONES", Pregunta = "¿Es la congregación hospitalaria? ¿Hacen actividades sanas juntos? ¿Llevan los varones nombrados la delantera?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "OTRAS ANOTACIONES", Pregunta = "¿Necesita ayuda la congregación de algún tipo? ¿Convendría enviar un S-310?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "OTRAS ANOTACIONES", Pregunta = "¿Hay que enviar algún S-326? Si merece consideración especial, indícalo en una carta a SRV - Ministros en el Campo", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "OTRAS ANOTACIONES", Pregunta = "¿Hay alguna solicitud G-8 para atender? ¿Hay alguien excepcional a quien se pueda invitar a rellenarla?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "OTRAS ANOTACIONES", Pregunta = "¿Sigue reuniendo la entidad las condiciones expuestas en sfl apéndice B?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "OTRAS ANOTACIONES", Pregunta = "¿Convendría dividir, disolver, proponer un grupo/pregrupo o hacer algún otro cambio ahora o a corto plazo?", Respuesta = "" },
-                new NotaVisita { SemanaId = semanaId, Cabecera = "OTRAS ANOTACIONES", Pregunta = "Anotaciones para próximas visitas:", Respuesta = "" }
-            };
-        }
-
+        // Las notas personales de la visita (SincroCompartido/NotasDeVisita): hasta que se escribe algo, las
+        // preguntas en blanco, sin guardarlas.
         public static List<NotaVisita> ObtenerNotasVisita(int semanaId)
         {
-            var lista = new List<NotaVisita>();
             using (var connection = new SqliteConnection(ConnectionString))
             {
                 connection.Open();
-                var cmd = connection.CreateCommand();
-                cmd.CommandText = "SELECT Id, SemanaId, Cabecera, Pregunta, Respuesta, EsAlerta FROM NotasVisita WHERE SemanaId = @SemanaId ORDER BY Id ASC";
-                cmd.Parameters.AddWithValue("@SemanaId", semanaId);
 
-                using (var reader = cmd.ExecuteReader())
-                {
-                    while (reader.Read())
-                    {
-                        lista.Add(new NotaVisita
-                        {
-                            Id = reader.GetInt32(0),
-                            SemanaId = reader.GetInt32(1),
-                            Cabecera = reader.IsDBNull(2) ? "" : reader.GetString(2),
-                            Pregunta = reader.IsDBNull(3) ? "" : reader.GetString(3),
-                            Respuesta = reader.IsDBNull(4) ? "" : reader.GetString(4),
-                            EsAlerta = !reader.IsDBNull(5) && reader.GetInt32(5) == 1
-                        });
-                    }
-                }
-            }
-
-            if (lista.Count == 0)
-            {
-                lista = GenerarPlantillaNotas(semanaId);
-                GuardarNotasVisita(semanaId, lista);
-
-                // La plantilla recién creada contiene objetos con Id = 0.
-                // Antes de volver a leer desde SQLite hay que vaciar la lista;
-                // de lo contrario se devuelven duplicadas las notas y las primeras
-                // no se pueden actualizar porque ActualizarNotaVisitaUnica ignora Id = 0.
-                lista.Clear();
-
-                using (var connection = new SqliteConnection(ConnectionString))
-                {
-                    connection.Open();
-                    var cmd = connection.CreateCommand();
-                    cmd.CommandText = "SELECT Id, SemanaId, Cabecera, Pregunta, Respuesta, EsAlerta FROM NotasVisita WHERE SemanaId = @SemanaId ORDER BY Id ASC";
-                    cmd.Parameters.AddWithValue("@SemanaId", semanaId);
-                    using (var reader = cmd.ExecuteReader())
-                    {
-                        while (reader.Read())
-                        {
-                            lista.Add(new NotaVisita
-                            {
-                                Id = reader.GetInt32(0),
-                                SemanaId = reader.GetInt32(1),
-                                Cabecera = reader.IsDBNull(2) ? "" : reader.GetString(2),
-                                Pregunta = reader.IsDBNull(3) ? "" : reader.GetString(3),
-                                Respuesta = reader.IsDBNull(4) ? "" : reader.GetString(4),
-                                EsAlerta = !reader.IsDBNull(5) && reader.GetInt32(5) == 1
-                            });
-                        }
-                    }
-                }
-            }
-            return lista;
-        }
-
-        public static void GuardarNotasVisita(int semanaId, List<NotaVisita> notas)
-        {
-            AnotarActividad(
-                "Visitas",
-                "Guardó las notas de la visita (semana del " +
-                FechaSemanaPorId(semanaId) + ")");
-
-            using (var connection = new SqliteConnection(ConnectionString))
-            {
-                connection.Open();
-                using (var transaction = connection.BeginTransaction())
-                {
-                    var cmdInsert = connection.CreateCommand();
-                    cmdInsert.Transaction = transaction;
-                    cmdInsert.CommandText = "INSERT INTO NotasVisita (SemanaId, Cabecera, Pregunta, Respuesta, EsAlerta) VALUES (@SemanaId, @Cabecera, @Pregunta, @Respuesta, @EsAlerta)";
-
-                    foreach (var nota in notas)
-                    {
-                        cmdInsert.Parameters.Clear();
-                        cmdInsert.Parameters.AddWithValue("@SemanaId", semanaId);
-                        cmdInsert.Parameters.AddWithValue("@Cabecera", nota.Cabecera ?? "");
-                        cmdInsert.Parameters.AddWithValue("@Pregunta", nota.Pregunta ?? "");
-                        cmdInsert.Parameters.AddWithValue("@Respuesta", nota.Respuesta ?? "");
-                        cmdInsert.Parameters.AddWithValue("@EsAlerta", nota.EsAlerta ? 1 : 0);
-                        cmdInsert.ExecuteNonQuery();
-                    }
-                    transaction.Commit();
-                }
+                return SCCosmos.Sincro.NotasDeVisita.Leer(connection, semanaId)
+                    .Select(n => new NotaVisita { Id = (int)n.Id, SemanaId = semanaId, Cabecera = n.Cabecera, Pregunta = n.Pregunta, Respuesta = n.Respuesta, EsAlerta = n.EsAlerta })
+                    .ToList();
             }
         }
 
         public static void ActualizarNotaVisitaUnica(NotaVisita nota)
         {
-            if (nota.Id == 0) return;
-
-            AnotarActividad("Visitas", "Editó una nota de la visita");
             using (var connection = new SqliteConnection(ConnectionString))
             {
                 connection.Open();
-                var cmd = connection.CreateCommand();
-                cmd.CommandText = "UPDATE NotasVisita SET Respuesta = @Respuesta, EsAlerta = @EsAlerta WHERE Id = @Id";
-                cmd.Parameters.AddWithValue("@Respuesta", nota.Respuesta ?? "");
-                cmd.Parameters.AddWithValue("@EsAlerta", nota.EsAlerta ? 1 : 0);
-                cmd.Parameters.AddWithValue("@Id", nota.Id);
-                cmd.ExecuteNonQuery();
+
+                long? id = SCCosmos.Sincro.NotasDeVisita.Guardar(connection, nota.SemanaId,
+                    new SCCosmos.Sincro.NotaDeVisita(nota.Id, nota.Cabecera ?? "", nota.Pregunta ?? "", nota.Respuesta ?? "", nota.EsAlerta));
+
+                // Sin cambios (se ha entrado y salido del cuadro), nada que guardar ni que anotar.
+                if (id is null) return;
+
+                nota.Id = (int)id.Value;
+            }
+
+            AnotarActividad("Visitas", "Editó una nota de la visita");
+        }
+
+        /// <summary>Las visitas de cada congregación (por su nombre), con lo que hay guardado de cada una.</summary>
+        public static Dictionary<string, List<SCCosmos.Sincro.VisitaGuardada>> ObtenerVisitasGuardadas()
+        {
+            using (var connection = new SqliteConnection(ConnectionString))
+            {
+                connection.Open();
+                return SCCosmos.Sincro.VisitasGuardadas.Leer(connection, PerfilAcceso.AccesoCompleto);
             }
         }
 
@@ -5116,7 +4914,8 @@ namespace SCCosmos
 
         #region 9. GESTIÓN DE TERRITORIOS
 
-        public static void GuardarTerritoriosImportados(string congreCodigo, List<TerritorioJSON> territorios)
+        /// <param name="mesVisita">La visita de la que es el S-13 («yyyy-MM»): el de otra anterior se conserva con ella.</param>
+        public static void GuardarTerritoriosImportados(string congreCodigo, List<TerritorioJSON> territorios, string mesVisita)
         {
             AnotarActividad(
                 "Visitas",
@@ -5139,7 +4938,8 @@ namespace SCCosmos
                             AsignadoA = t.AsignadoA,
                             FechaAsignado = t.FechaAsignado,
                             FechaCompletado = t.FechaCompletado
-                        }));
+                        }),
+                        mesVisita);
 
                     transaction.Commit();
                 }
@@ -5175,6 +4975,32 @@ namespace SCCosmos
                 }
             }
             return lista;
+        }
+
+        /// <summary>
+        /// El registro de territorios de una visita. De solo lectura si es el que se guardó al importar el de otra
+        /// posterior; vacío si de esa visita no hay.
+        /// </summary>
+        public static (List<TerritorioJSON> Registros, bool SoloLectura) ObtenerTerritoriosDeVisita(string congreCodigo, string mes, bool pasada)
+        {
+            using (var connection = new SqliteConnection(ConnectionString))
+            {
+                connection.Open();
+                var (registros, soloLectura) = SCCosmos.Sincro.TerritoriosImportados.DeLaVisita(connection, congreCodigo ?? "", mes, pasada);
+
+                return (registros.Select(r => new TerritorioJSON
+                {
+                    Id = r.Id,
+                    Nombre = r.Nombre,
+                    UltimaFechaCompletado = r.UltimaFechaCompletado,
+                    AsignadoA = r.AsignadoA,
+                    FechaAsignado = r.FechaAsignado,
+                    FechaCompletado = r.FechaCompletado,
+                    NombreVinculado = r.NombreVinculado,
+                    FechaCreacion = r.FechaCreacion,
+                    FechaEliminacion = r.FechaEliminacion
+                }).ToList(), soloLectura);
+            }
         }
 
         public static void EliminarRegistroTerritorio(int idRegistro)

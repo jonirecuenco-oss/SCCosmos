@@ -21,7 +21,7 @@ namespace SCCosmos.Mobile.Views;
 public partial class VisitaDetallePage
     : ContentPage
 {
-    private readonly SemanaCalendario _semana;
+    private SemanaCalendario _semana;
 
     private VistaVisitaMobile? _vista;
 
@@ -35,7 +35,7 @@ public partial class VisitaDetallePage
     private int _paginaTerritorios;
     private List<RecomendacionS2Ui> _s2Ui = new();
 
-    private readonly Dictionary<int, CancellationTokenSource>
+    private readonly Dictionary<VistaNotaVisitaMobile, CancellationTokenSource>
         _guardadosNotaPendientes = new();
 
     private DateTime _mesMinisterio;
@@ -110,6 +110,7 @@ public partial class VisitaDetallePage
         TabTerritorios.IsVisible = false;
         TabMapa.IsVisible = false;
         TabContabilidad.IsVisible = false;
+        TabAgenda.IsVisible = false;
         TabS303.IsVisible = false;
     }
 
@@ -134,14 +135,23 @@ public partial class VisitaDetallePage
 
     private async Task MostrarPestanaAsync(string clave)
     {
+        if (_pestana == "anotaciones")
+        {
+            GuardarAnotaciones();
+        }
+
+        _pestana = clave;
+
         SeccionMinisterio.IsVisible = clave == "ministerio";
         SeccionMapa.IsVisible = clave == "mapa";
         SeccionPrograma.IsVisible = clave == "programa";
         SeccionNotas.IsVisible = clave == "notas";
+        SeccionAnotaciones.IsVisible = clave == "anotaciones";
         SeccionInformacion.IsVisible = clave == "informacion";
         SeccionGrupos.IsVisible = clave == "grupos";
         SeccionTerritorios.IsVisible = clave == "territorios";
         SeccionContabilidad.IsVisible = clave == "contabilidad";
+        SeccionAgenda.IsVisible = clave == "agenda";
         SeccionS303.IsVisible = clave == "s303";
 
         // Ministerio va fuera de los ScrollView (así su lista se
@@ -197,6 +207,14 @@ public partial class VisitaDetallePage
                 await PrepararNotasAsync();
                 break;
 
+            case "anotaciones":
+                PrepararAnotaciones();
+                break;
+
+            case "agenda":
+                await PrepararAgendaAsync();
+                break;
+
             case "territorios":
                 if (!_territoriosPreparados)
                 {
@@ -230,24 +248,27 @@ public partial class VisitaDetallePage
     }
 
 
+    private (string Clave, Button Boton)[] BotonesPestanas() =>
+        new[]
+        {
+            ("ministerio", TabMinisterio),
+            ("mapa", TabMapa),
+            ("programa", TabPrograma),
+            ("notas", TabNotas),
+            ("anotaciones", TabAnotaciones),
+            ("informacion", TabInformacion),
+            ("grupos", TabGrupos),
+            ("territorios", TabTerritorios),
+            ("contabilidad", TabContabilidad),
+            ("agenda", TabAgenda),
+            ("s303", TabS303)
+        };
+
+
     private void PintarPestanaSeleccionada(
         string clave)
     {
-        var botones =
-            new (string Clave, Button Boton)[]
-            {
-                ("ministerio", TabMinisterio),
-                ("mapa", TabMapa),
-                ("programa", TabPrograma),
-                ("notas", TabNotas),
-                ("informacion", TabInformacion),
-                ("grupos", TabGrupos),
-                ("territorios", TabTerritorios),
-                ("contabilidad", TabContabilidad),
-                ("s303", TabS303)
-            };
-
-        foreach ((string claveBoton, Button boton) in botones)
+        foreach ((string claveBoton, Button boton) in BotonesPestanas())
         {
             bool activa =
                 claveBoton == clave;
@@ -307,9 +328,15 @@ public partial class VisitaDetallePage
 
             _vista =
                 await Task.Run(() =>
-                    DatabaseHelper.ObtenerVistaVisitaMobile(
+                {
+                    LeerVisitas();
+
+                    return DatabaseHelper.ObtenerVistaVisitaMobile(
                         _semana.Congregacion ?? "",
-                        _semana.FechaMartes));
+                        _semana.FechaMartes);
+                });
+
+            PintarBotonesVisitas();
 
             Services.Perf.Registrar(
                 "Visita.Vista",
@@ -400,14 +427,6 @@ public partial class VisitaDetallePage
             var relojPintar =
                 System.Diagnostics.Stopwatch.StartNew();
 
-            // Por defecto, el mes de Ministerio es el último con
-            // actividad (no el mes de la visita si aún no hay datos).
-            if (_maxMesActividad.HasValue
-                && _mesMinisterio > _maxMesActividad.Value)
-            {
-                _mesMinisterio = _maxMesActividad.Value;
-            }
-
             PintarGrupos();
             PintarPersonas();
             PrepararPrograma();
@@ -427,6 +446,8 @@ public partial class VisitaDetallePage
 
             BtnS303.Text =
                 "S-303 y S-2";
+
+            await PintarPestanasAsync();
 
             Services.Perf.Registrar(
                 "Visita.Pintar",
@@ -1860,7 +1881,7 @@ public partial class VisitaDetallePage
 
             _vista.Notas =
                 await Task.Run(() =>
-                    DatabaseHelper.ObtenerOCrearNotasVisitaMobile(
+                    DatabaseHelper.ObtenerNotasVisitaMobile(
                         _vista.SemanaId));
 
             List<string> categorias =
@@ -2022,13 +2043,8 @@ public partial class VisitaDetallePage
     private void ProgramarGuardadoNota(
         VistaNotaVisitaMobile nota)
     {
-        if (nota.Id <= 0)
-        {
-            return;
-        }
-
         if (_guardadosNotaPendientes.TryGetValue(
-                nota.Id,
+                nota,
                 out CancellationTokenSource? anterior))
         {
             anterior.Cancel();
@@ -2036,7 +2052,7 @@ public partial class VisitaDetallePage
         }
 
         var cts = new CancellationTokenSource();
-        _guardadosNotaPendientes[nota.Id] = cts;
+        _guardadosNotaPendientes[nota] = cts;
 
         _ = GuardarNotaDebounceAsync(
             nota,
@@ -2078,12 +2094,12 @@ public partial class VisitaDetallePage
         VistaNotaVisitaMobile nota)
     {
         if (_guardadosNotaPendientes.TryGetValue(
-                nota.Id,
+                nota,
                 out CancellationTokenSource? pendiente))
         {
             pendiente.Cancel();
             pendiente.Dispose();
-            _guardadosNotaPendientes.Remove(nota.Id);
+            _guardadosNotaPendientes.Remove(nota);
         }
 
         try
@@ -2154,17 +2170,30 @@ public partial class VisitaDetallePage
             LblMapaEstado.Text =
                 "Preparando el mapa…";
 
+            // En una visita pasada, las personas de entonces, donde vivían.
             List<Persona> personas =
-                await Task.Run(
-                    () =>
-                        DatabaseHelper
-                            .ObtenerPersonas()
-                            .Where(p =>
-                                string.Equals(
-                                    p.CongregacionCodigo,
-                                    codigo,
-                                    StringComparison.OrdinalIgnoreCase))
-                            .ToList());
+                EsPasada
+                    ? _vista.Personas
+                        .Select(p => new Persona
+                        {
+                            Id = p.PersonaActividadId,
+                            Nombre = p.Nombre,
+                            NombreComun = p.NombreComun,
+                            Direccion = p.Direccion,
+                            Latitud = p.Latitud,
+                            Longitud = p.Longitud
+                        })
+                        .ToList()
+                    : await Task.Run(
+                        () =>
+                            DatabaseHelper
+                                .ObtenerPersonas()
+                                .Where(p =>
+                                    string.Equals(
+                                        p.CongregacionCodigo,
+                                        codigo,
+                                        StringComparison.OrdinalIgnoreCase))
+                                .ToList());
 
             Congregacion? congregacion =
                 (await Task.Run(
@@ -2183,11 +2212,13 @@ public partial class VisitaDetallePage
                 congregacion);
 
             // 2. Geocodificamos las direcciones que aún no tienen
-            //    coordenadas (con un límite por visita para no eternizar).
+            //    coordenadas (con un límite por visita para no eternizar;
+            //    en una visita pasada, ninguna: puede que ya no vivan ahí).
             List<Persona> pendientes =
                 personas
                     .Where(p =>
-                        !string.IsNullOrWhiteSpace(
+                        !EsPasada
+                        && !string.IsNullOrWhiteSpace(
                             p.Direccion)
                         && p.Latitud == 0
                         && p.Longitud == 0)
@@ -2197,8 +2228,8 @@ public partial class VisitaDetallePage
             if (pendientes.Count == 0)
             {
                 LblMapaEstado.Text =
-                    $"{personas.Count} publicadores · " +
-                    "todas las direcciones están geocodificadas.";
+                    $"{personas.Count} publicadores" +
+                    (EsPasada ? " en esta visita" : " · todas las direcciones están geocodificadas.");
 
                 return;
             }
@@ -2523,6 +2554,7 @@ public partial class VisitaDetallePage
                     new TerritorioUi
                     {
                         Original = t,
+                        SePuedeEditar = !_vista.TerritoriosSoloLectura,
                         Nombre = t.Nombre,
                         Estado = CrearEstadoTerritorio(t),
                         Ultima =
@@ -2574,7 +2606,10 @@ public partial class VisitaDetallePage
                 .ToList();
 
         LblTotalTerritorios.Text =
-            $"{total} territorios";
+            $"{total} territorios"
+            + (total > 0 && _vista?.TerritoriosSoloLectura == true
+                ? " · el registro que tenía en esta visita: ya no cambia"
+                : "");
 
         int desde =
             total == 0
@@ -2719,15 +2754,27 @@ public partial class VisitaDetallePage
                 return;
             }
 
+            string codigo =
+                _vista.CongregacionCodigo;
+
+            string mes =
+                _vista.MesReferencia;
+
+            // Los de esta visita: si los que hay son de una anterior, se conservan con ella.
             int existentes =
-                _vista.Territorios.Count;
+                await Task.Run(() =>
+                    DatabaseHelper.EnArchivo(c =>
+                        SCCosmos.Sincro.TerritoriosImportados
+                            .DeLaVisita(c, codigo, mes, pasada: true)
+                            .Registros
+                            .Count));
 
             if (existentes > 0)
             {
                 bool continuar =
                     await DisplayAlert(
                         "Importar S-13",
-                        "Esta congregación ya tiene " +
+                        "Esta visita ya tiene " +
                         existentes + " territorios. " +
                         "Se sustituirán por los " +
                         territorios.Count +
@@ -2741,15 +2788,13 @@ public partial class VisitaDetallePage
                 }
             }
 
-            string codigo =
-                _vista.CongregacionCodigo;
-
             await Task.Run(
                 () =>
                     DatabaseHelper
                         .GuardarTerritoriosImportadosMobile(
                             codigo,
-                            territorios));
+                            territorios,
+                            mes));
 
             await RecargarTerritoriosAsync();
 
@@ -2835,7 +2880,9 @@ public partial class VisitaDetallePage
         if (e.Parameter is not
                 TerritorioUi territorio
             ||
-            _vista is null)
+            _vista is null
+            ||
+            !territorio.SePuedeEditar)
         {
             return;
         }
@@ -2966,6 +3013,13 @@ public partial class VisitaDetallePage
 
         LblMesContabilidad.Text =
             "Hasta " + FormatearMesCompleto(_mesContabilidad);
+
+        // En una visita pasada, sin pasar de su mes.
+        BtnMesSigContabilidad.IsEnabled =
+            !EsPasada || _mesContabilidad < _mesMinisterio;
+
+        BtnMesSigContabilidad.Opacity =
+            BtnMesSigContabilidad.IsEnabled ? 1 : 0.4;
 
         List<VistaContabilidadMobile> filas =
             await Task.Run(() =>
@@ -3225,48 +3279,14 @@ public partial class VisitaDetallePage
             await Task.Run(() =>
                 DatabaseHelper.ObtenerPlantillaS303VisitaMobile());
 
-        _s2Ui =
-            (await Task.Run(() =>
-                DatabaseHelper.ObtenerRecomendacionesS2VisitaMobile(
-                    _vista.CongregacionNombre,
-                    _vista.CongregacionCodigo)))
-            .Select(r =>
-                new RecomendacionS2Ui
-                {
-                    Original = r
-                })
-            .ToList();
-
         PintarEstadoS303();
-        PintarS2();
+
+        // Las pendientes de esta visita, lo que ya se ha tramitado y sus cartas.
+        await CargarTablaS2Async();
 
         if (!_s303Preparado)
         {
-            string asunto =
-                await Task.Run(() =>
-                    DatabaseHelper.ObtenerConfiguracionVisitaMobile(
-                        "Asunto_Envío de S-303",
-                        "Informe S-303"));
-
-            string cuerpo =
-                await Task.Run(() =>
-                    DatabaseHelper.ObtenerConfiguracionVisitaMobile(
-                        "Email_Envío de S-303",
-                        "Queridos hermanos,<br><br>Adjunto el informe S-303 de la visita.<br><br>Un saludo cariñoso."));
-
-            TxtAsuntoS303.Text =
-                asunto.Replace(
-                    "[Congregacion]",
-                    _vista.CongregacionNombre);
-
-            string cuerpoHtml =
-                cuerpo.Replace(
-                    "[Congregacion]",
-                    _vista.CongregacionNombre);
-
-            TxtCuerpoS303.Text =
-                HtmlATextoPlano(
-                    cuerpoHtml);
+            await PintarMensajeS303Async();
 
             _s303Preparado = true;
         }
@@ -3280,6 +3300,13 @@ public partial class VisitaDetallePage
             LblEstadoS303.Text =
                 "S-303 de esta visita disponible: " +
                 _documentoS303.NombreArchivo;
+            return;
+        }
+
+        if (EsPasada)
+        {
+            LblEstadoS303.Text =
+                "Esta visita no tiene S-303.";
             return;
         }
 
@@ -3706,27 +3733,63 @@ public partial class VisitaDetallePage
             }
         }
 
+        string codigo = _vista.CongregacionCodigo;
+        string mes = _vista.MesReferencia;
         string? rutaCarta = null;
+        string nombreCarta = SCCosmos.Sincro.EnviosS303.NombreCarta;
+        (int Id, string Nombre)? cartaHecha = null;
+
+        // Lo que lleva la carta: lo que se aprueba ahora y lo aprobado antes que no llegó a ir en ningún
+        // mensaje (JW Hub se paró a medias o el correo no salió).
+        List<RecomendacionS2Mobile> enCarta =
+            (_envioS303?.AprobadasSinEnviar ?? new List<SCCosmos.Sincro.DecisionS2>())
+                .Select(d => new RecomendacionS2Mobile
+                {
+                    Hermano = d.Hermano,
+                    Tipo = d.Tipo,
+                    RecomendadoComo = d.RecomendadoComo
+                })
+                .Concat(aprobadas.Select(x => x.Original))
+                .ToList();
 
         // La carta se prepara ANTES de tocar JW Hub: si fallara, no se
         // cambia ninguna recomendación ni se envía una carta incompleta.
-        if (aprobadas.Count > 0)
+        try
         {
-            try
+            // Si ahora no se aprueba nada, la que ya está hecha: la que se quedó sin enviar o, al prepararlo
+            // otra vez, la del último mensaje.
+            if (aprobadas.Count == 0)
+            {
+                cartaHecha =
+                    await Task.Run(() =>
+                        DatabaseHelper.EnArchivo(c =>
+                            SCCosmos.Sincro.EnviosS303.CartaHecha(c, codigo, mes)));
+            }
+
+            if (cartaHecha is { } hecha)
+            {
+                nombreCarta = hecha.Nombre;
+                rutaCarta =
+                    await GuardarCartaEnCacheAsync(
+                        await Task.Run(() =>
+                            DatabaseHelper.EnArchivo(c =>
+                                SCCosmos.Sincro.ArchivoCircuitoDatos.LeerArchivo(c, hecha.Id))));
+            }
+            else if (enCarta.Count > 0)
             {
                 rutaCarta =
-                    await GenerarCartaNombramientosAsync(aprobadas);
+                    await GenerarCartaNombramientosAsync(enCarta);
             }
-            catch (Exception exCarta)
-            {
-                await DisplayAlert(
-                    "Carta de nombramientos",
-                    "No se pudo preparar la carta en PDF. No se ha " +
-                    "modificado JW Hub ni preparado el correo.\n\n" +
-                    exCarta.Message,
-                    "Aceptar");
-                return;
-            }
+        }
+        catch (Exception exCarta)
+        {
+            await DisplayAlert(
+                "Carta de nombramientos",
+                "No se pudo preparar la carta en PDF. No se ha " +
+                "modificado JW Hub ni preparado el correo.\n\n" +
+                exCarta.Message,
+                "Aceptar");
+            return;
         }
 
         if (_s2Ui.Count > 0)
@@ -3741,6 +3804,7 @@ public partial class VisitaDetallePage
                         $"No se pudo abrir la recomendación de {item.Original.Hermano}.\n\n" +
                         "Sincroniza de nuevo con JW Hub y vuelve a intentarlo.",
                         "Aceptar");
+                    await CargarTablaS2Async();
                     return;
                 }
 
@@ -3758,6 +3822,7 @@ public partial class VisitaDetallePage
                         $"{item.Original.Hermano}:\n\n{resultado.Mensaje}\n\n" +
                         "No se ha preparado el correo.",
                         "Aceptar");
+                    await CargarTablaS2Async();
                     return;
                 }
 
@@ -3767,6 +3832,18 @@ public partial class VisitaDetallePage
                     await Task.Run(() =>
                         DatabaseHelper.EliminarRecomendacionNombramientoMobile(id));
                 }
+
+                await AnotarEnEnvioAsync(c =>
+                    SCCosmos.Sincro.EnviosS303.AnotarDecision(
+                        c,
+                        codigo,
+                        mes,
+                        new SCCosmos.Sincro.DecisionS2(
+                            item.Original.Hermano,
+                            item.Original.Tipo,
+                            item.Original.RecomendadoComo,
+                            item.Aprobar,
+                            DateTime.Now)));
             }
 #else
             await DisplayAlert(
@@ -3776,6 +3853,26 @@ public partial class VisitaDetallePage
             return;
 #endif
         }
+
+        // La carta, a la carpeta de la visita en el Archivo del circuito: también si después el correo no sale.
+        if (rutaCarta is not null
+            && cartaHecha is null)
+        {
+            byte[] carta =
+                await File.ReadAllBytesAsync(
+                    rutaCarta);
+
+            await AnotarEnEnvioAsync(c =>
+                nombreCarta =
+                    SCCosmos.Sincro.EnviosS303.GuardarCarta(
+                        c,
+                        codigo,
+                        mes,
+                        carta));
+        }
+
+        // Lo tramitado ya no está pendiente: si se vuelve a preparar el correo, no se tramita otra vez.
+        await CargarTablaS2Async();
 
         try
         {
@@ -3788,23 +3885,23 @@ public partial class VisitaDetallePage
                 TextoPlanoAHtml(
                     TxtCuerpoS303.Text ?? "");
 
-            if (aprobadas.Count > 0)
+            if (enCarta.Count > 0)
             {
                 cuerpo +=
                     "<br><br><b>S-2 aprobados:</b><br>" +
                     string.Join(
                         "<br>",
-                        aprobadas.Select(x =>
+                        enCarta.Select(x =>
                             "• " +
-                            WebUtility.HtmlEncode(x.Original.Hermano) +
+                            WebUtility.HtmlEncode(x.Hermano) +
                             " — " +
                             WebUtility.HtmlEncode(
                                 string.Join(
                                     " / ",
                                     new[]
                                     {
-                                        x.Original.Tipo,
-                                        x.Original.RecomendadoComo
+                                        x.Tipo,
+                                        x.RecomendadoComo
                                     }
                                     .Where(v => !string.IsNullOrWhiteSpace(v))))));
             }
@@ -3835,12 +3932,41 @@ public partial class VisitaDetallePage
 
             // Gmail (con la cuenta JW) o, si no está, la app de correo del
             // dispositivo, como en el resto de la app.
+            string asunto =
+                TxtAsuntoS303.Text ?? "Informe S-303";
+
             await Services.CorreoService.ComponerAsync(
-                TxtAsuntoS303.Text ?? "Informe S-303",
+                asunto,
                 cuerpo,
                 new List<string> { _vista.EmailCongregacion ?? "" },
                 adjuntos,
                 copias);
+
+            // El correo se envía en la otra aplicación: al volver, se pregunta.
+            if (await DisplayAlert(
+                    "S-303",
+                    "¿Has enviado el correo? Si es así, se guarda en la visita para volver a verlo.",
+                    "Sí, enviado",
+                    "Todavía no"))
+            {
+                await AnotarEnEnvioAsync(c =>
+                    SCCosmos.Sincro.EnviosS303.AnotarMensaje(
+                        c,
+                        codigo,
+                        mes,
+                        DateTime.Now,
+                        string.Join(
+                            ", ",
+                            copias.Prepend(_vista.EmailCongregacion ?? "").Where(x => !string.IsNullOrWhiteSpace(x))),
+                        asunto,
+                        cuerpo,
+                        adjuntos.Select((a, i) => i == 0 ? Path.GetFileName(a) : nombreCarta)));
+
+                _enviarOtraVez = false;
+                _s303Preparado = false;
+            }
+
+            await CargarS303yS2Async();
         }
         catch (FeatureNotSupportedException)
         {
@@ -3860,11 +3986,11 @@ public partial class VisitaDetallePage
 
 
     /// <summary>
-    /// Genera la carta de nombramientos (PDF) con las recomendaciones
-    /// marcadas como «Sí», antes de aprobar/cancelar en JW Hub.
+    /// Genera la carta de nombramientos (PDF) con esas recomendaciones,
+    /// antes de aprobar/cancelar en JW Hub.
     /// </summary>
     private async Task<string> GenerarCartaNombramientosAsync(
-        List<RecomendacionS2Ui> seleccionadas)
+        List<RecomendacionS2Mobile> aprobadas)
     {
         if (_vista is null)
         {
@@ -3923,14 +4049,21 @@ public partial class VisitaDetallePage
                                 ? partesCarta[1]
                                 : "",
                             DateTime.Today,
-                            seleccionadas.Select(
-                                x => x.Original)));
+                            aprobadas));
 
+        return await GuardarCartaEnCacheAsync(
+            carta);
+    }
+
+
+    private async Task<string> GuardarCartaEnCacheAsync(
+        byte[] carta)
+    {
         string ruta =
             Path.Combine(
                 FileSystem.CacheDirectory,
                 "Carta_nombramientos_" +
-                _vista.CongregacionCodigo +
+                _vista?.CongregacionCodigo +
                 ".pdf");
 
         await File.WriteAllBytesAsync(
@@ -4352,6 +4485,10 @@ public sealed class TerritorioUi
     public string Nombre { get; set; } = "";
     public string Estado { get; set; } = "";
     public string Ultima { get; set; } = "";
+
+    /// <summary>No, en el registro de una visita anterior.</summary>
+    public bool SePuedeEditar { get; set; } = true;
+
     public bool MostrarUltima =>
         !string.IsNullOrWhiteSpace(Ultima);
 }

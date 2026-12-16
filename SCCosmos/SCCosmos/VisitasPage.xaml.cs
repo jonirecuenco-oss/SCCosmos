@@ -125,6 +125,7 @@ namespace SCCosmos
             _congreNombre = NombrePendiente;
             TxtTitulo.Text = _congreNombre;
 
+            PasarAgendasAntiguas();
             CargarVisita();
             AjustarVisibilidadColumnas(this.ActualWidth);
 
@@ -134,87 +135,101 @@ namespace SCCosmos
         // Todo lo de la visita de MesPendiente.
         private void CargarVisita()
         {
-            PintarBotonesVisitas();
+            _visitas = DatabaseHelper.ObtenerVisitasGuardadas().GetValueOrDefault((_congreNombre ?? "").Trim()) ?? new();
+            _visita = _visitas.FirstOrDefault(v => v.Mes == MesPendiente);
+            _enviarOtraVez = false;
+
+            // Otra visita, otras personas en el mapa.
+            _mapaCargado = false;
+
+            BotonesVisitas.ItemsSource = VisitasGuardadas.Botones(_visitas, MesPendiente, DateTime.Today);
+            PintarPestanas();
             InicializarMeses();
             CargarS303yS2();
             CargarAnotaciones(_mesMinisterio);
         }
 
         // --- LAS VISITAS DE LA CONGREGACIÓN ---
+        // Qué hay guardado de cada una y desde cuándo es «pasada»: SincroCompartido/VisitasGuardadas.
+        private List<VisitaGuardada> _visitas = new();
+
+        // La que se está viendo; null si no está en el Calendario.
+        private VisitaGuardada _visita;
+
+        private bool EsPasada => _visita?.Pasada(DateTime.Today) == true;
+
+        // El día al que se refieren sus datos (las edades, los territorios caducados…): hoy o, en una pasada, su domingo.
+        private DateTime DiaReferencia => _visita?.Referencia(DateTime.Today) ?? DateTime.Today;
+
+        private bool SeVe(PartesVisita parte) => _visita?.SeVe(parte, DateTime.Today) != false;
+
+        // «yyyy-MM»: el mes de la visita.
+        private string MesVisita => _mesMinisterio.ToString("yyyy-MM", CultureInfo.InvariantCulture);
 
         /// <summary>
         /// Abre la página en una visita de esa congregación (la de ese martes) o, sin martes, en la última
-        /// que se ha hecho.
+        /// hecha de la que haya algo guardado.
         /// </summary>
         public static void Abrir(string codigo, string nombre, DateTime? martes)
         {
-            if (string.IsNullOrEmpty(codigo)) return;
+            string mes = martes?.ToString("yyyy-MM", CultureInfo.InvariantCulture)
+                ?? VisitasGuardadas.Ultima(DatabaseHelper.ObtenerVisitasGuardadas().GetValueOrDefault((nombre ?? "").Trim()) ?? new(), DateTime.Today)?.Mes;
+
+            if (string.IsNullOrEmpty(codigo) || mes is null) return;
 
             CodigoPendiente = codigo;
             NombrePendiente = nombre;
-            MesPendiente = (martes ?? UltimaVisita(VisitasDe(nombre), DateTime.Today)).ToString("yyyy-MM", CultureInfo.InvariantCulture);
+            MesPendiente = mes;
 
             (Application.Current.MainWindow as MainWindow)?.MenuPrincipal.Navigate(typeof(VisitasPage));
         }
 
-        // Todas las del calendario, por orden: las mismas «Visita 1, 2, 3…» del Archivo del circuito.
-        private static List<(string Mes, bool DeSustituto, DateTime Martes)> VisitasDe(string congregacion)
+        // En una visita pasada, en gris las pestañas de lo que no hay nada de entonces.
+        private void PintarPestanas()
         {
-            using var conn = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={DatabaseHelper.RutaBaseDatos};Pooling=True");
-            conn.Open();
-            return ArchivoCircuitoDatos.Visitas(conn).GetValueOrDefault((congregacion ?? "").Trim()) ?? new();
+            var partes = new (TabItem Pestana, PartesVisita Parte, string Que)[]
+            {
+                (TabMinisterio, PartesVisita.Publicadores, "publicadores"),
+                (TabPrograma, PartesVisita.Programa, "programa"),
+                (TabTerritorios, PartesVisita.Territorios, "territorios"),
+                (TabContabilidad, PartesVisita.Cuentas, "cuentas"),
+                (TabReuniones, PartesVisita.Reuniones, "asistencia"),
+                (TabAgenda, PartesVisita.Agenda, "agenda"),
+                (TabNotas, PartesVisita.Notas, "notas"),
+                (TabAnotaciones, PartesVisita.Anotaciones, "anotaciones"),
+                (TabS303, PartesVisita.S303, "S-303"),
+                (TabMapa, PartesVisita.Publicadores, "publicadores"),
+                (TabInformacion, PartesVisita.Publicadores, "publicadores")
+            };
+
+            foreach (var (pestana, parte, que) in partes)
+            {
+                pestana.IsEnabled = SeVe(parte);
+                pestana.ToolTip = pestana.IsEnabled ? null : $"De esta visita no hay {que}";
+            }
+
+            if (TabsVisita.SelectedItem is TabItem { IsEnabled: true }) return;
+
+            // Si de lo que se estaba viendo no hay nada en esta visita, la primera pestaña que tenga algo.
+            var visibles = partes.Where(p => p.Pestana.Visibility == Visibility.Visible && p.Pestana.IsEnabled).ToList();
+            TabsVisita.SelectedItem = (visibles.FirstOrDefault(p => (_visita.Partes & p.Parte) != 0).Pestana ?? visibles[0].Pestana);
         }
 
-        /// <summary>La última hecha (o la de esta semana); si aún no se ha hecho ninguna, la primera que venga; sin visitas, hoy.</summary>
-        public static DateTime UltimaVisita(List<(string Mes, bool DeSustituto, DateTime Martes)> visitas, DateTime hoy) =>
-            visitas.Where(v => v.Martes <= hoy).Select(v => (DateTime?)v.Martes).LastOrDefault()
-            ?? visitas.Select(v => (DateTime?)v.Martes).FirstOrDefault()
-            ?? hoy;
-
-        public class BotonVisita
-        {
-            public string Texto { get; init; }
-            public string Mes { get; init; }
-            public string Fechas { get; init; }
-            public bool Elegida { get; init; }
-            public Wpf.Ui.Controls.ControlAppearance Aspecto => Elegida ? Wpf.Ui.Controls.ControlAppearance.Primary : Wpf.Ui.Controls.ControlAppearance.Secondary;
-            public FontWeight Grosor => Elegida ? FontWeights.Bold : FontWeights.Normal;
-        }
-
-        /// <summary>Un botón por cada visita hecha (y la que se está viendo, aunque aún no haya llegado su semana).</summary>
-        public static List<BotonVisita> Botones(List<(string Mes, bool DeSustituto, DateTime Martes)> visitas, string mesElegido, DateTime hoy)
-        {
-            var es = CultureInfo.GetCultureInfo("es-ES");
-
-            return visitas
-                .Select((v, i) => (Visita: v, Numero: i + 1))
-                .Where(v => v.Visita.Martes <= hoy || v.Visita.Mes == mesElegido)
-                .Select(v => new BotonVisita
-                {
-                    Texto = $"Visita {v.Numero}",
-                    Mes = v.Visita.Mes,
-                    Elegida = v.Visita.Mes == mesElegido,
-                    Fechas = $"Del {v.Visita.Martes.ToString("d 'de' MMMM", es)} al {v.Visita.Martes.AddDays(5).ToString("d 'de' MMMM 'de' yyyy", es)}{(v.Visita.DeSustituto ? " · la hizo el sustituto (SCS)" : "")}"
-                })
-                .ToList();
-        }
-
-        private void PintarBotonesVisitas() =>
-            BotonesVisitas.ItemsSource = Botones(VisitasDe(_congreNombre), MesPendiente, DateTime.Today);
-
-        // A otra visita, sin salir de la pestaña en la que se está.
+        // A otra visita, sin salir de la pestaña en la que se está (si de ella hay algo).
         private void BtnVisita_Click(object sender, RoutedEventArgs e)
         {
-            if (sender is not FrameworkElement { DataContext: BotonVisita { Elegida: false } boton }) return;
+            if (sender is not FrameworkElement { DataContext: BotonVisita { Elegida: false, ConDatos: true } boton }) return;
 
             GuardarAnotaciones();
 
-            MesPendiente = boton.Mes;
+            MesPendiente = boton.Visita.Mes;
             _mesesAtrasMinisterio = 0;
             _paginaActual = 1;
             _paginaAntesFiltroTerritorios = 1;
 
             CargarVisita();
+
+            if (ReferenceEquals(TabsVisita.SelectedItem, TabMapa)) TabMapa_Selected(TabMapa, new RoutedEventArgs());
         }
 
         // --- ANOTACIONES ---
@@ -223,6 +238,10 @@ namespace SCCosmos
         private DateTime? _semanaAnotaciones;
 
         private long _idSemanaAnotaciones;
+
+        // Lo que había al leerlas: solo se guardan si se han cambiado aquí (si no, se pisaría lo escrito
+        // mientras tanto en otro dispositivo).
+        private string _anotacionesLeidas = "";
 
         private void CargarAnotaciones(DateTime mesVisita)
         {
@@ -255,6 +274,7 @@ namespace SCCosmos
 
             var es = CultureInfo.GetCultureInfo("es-ES");
             TxtAnotaciones.Text = texto;
+            _anotacionesLeidas = TxtAnotaciones.Text;
             TxtAnotaciones.IsEnabled = _semanaAnotaciones is not null;
             TxtSemanaAnotaciones.Text = _semanaAnotaciones is DateTime semana
                 ? $"Semana del {semana.ToString("d 'de' MMMM", es)} al {semana.AddDays(5).ToString("d 'de' MMMM 'de' yyyy", es)}"
@@ -263,7 +283,7 @@ namespace SCCosmos
 
         private void GuardarAnotaciones()
         {
-            if (_idSemanaAnotaciones <= 0)
+            if (_idSemanaAnotaciones <= 0 || TxtAnotaciones.Text == _anotacionesLeidas)
             {
                 return;
             }
@@ -271,6 +291,7 @@ namespace SCCosmos
             using var conn = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={DatabaseHelper.RutaBaseDatos};Pooling=True");
             conn.Open();
             AnotacionesSemana.Guardar(conn, _idSemanaAnotaciones, AnotacionesSemana.PerfilSC, TxtAnotaciones.Text);
+            _anotacionesLeidas = TxtAnotaciones.Text;
         }
 
         private void TxtAnotaciones_LostFocus(object sender, RoutedEventArgs e) => GuardarAnotaciones();
@@ -333,6 +354,7 @@ namespace SCCosmos
             TabNotas.Visibility = Visibility.Collapsed;
             TabTerritorios.Visibility = Visibility.Collapsed;
             TabContabilidad.Visibility = Visibility.Collapsed;
+            TabAgenda.Visibility = Visibility.Collapsed;
             TabS303.Visibility = Visibility.Collapsed;
 
             // Tampoco mueve los meses del Ministerio (el arrastre lo comprueba).
@@ -478,8 +500,11 @@ namespace SCCosmos
             _mesPrograma = mesBase;
             _mesNotas = mesBase;
             _mesTerritorios = mesBase;
-            _mesContabilidad = mesBase;
-            _mesReuniones = mesBase;
+
+            // En una visita pasada, el último año de servicio con datos hasta entonces (en septiembre aún no hay del nuevo).
+            DateTime Ultimo(string mes) => EsPasada && mes is not null ? DateTime.ParseExact(mes, "yyyy-MM", CultureInfo.InvariantCulture) : mesBase;
+            _mesContabilidad = Ultimo(_visita?.UltimasCuentas);
+            _mesReuniones = Ultimo(_visita?.UltimaAsistencia);
             _mesS303 = mesBase;
 
             ActualizarUI_MesMinisterio();
@@ -488,8 +513,12 @@ namespace SCCosmos
             ActualizarUI_MesTerritorios();
             ActualizarUI_MesContabilidad();
             ActualizarUI_MesReuniones();
-            ActualizarUI_MesS303();
         }
+
+        // Los datos que van por meses (cuentas, asistencia, territorios), en una visita pasada, hasta su mes.
+        private bool EsPosteriorALaVisita(DateTime mes) => EsPasada && mes > _mesMinisterio;
+
+        private bool HayAnioSiguiente(DateTime mes) => !EsPasada || ObtenerAnioServicio(mes) < ObtenerAnioServicio(_mesMinisterio);
 
         private string FormatearMes(DateTime d)
         {
@@ -506,6 +535,8 @@ namespace SCCosmos
 
         private async void ActualizarUI_MesMinisterio()
         {
+            if (!SeVe(PartesVisita.Publicadores)) return;
+
             // Si ya se está cargando (al arrastrar llegan pasos seguidos), se
             // vuelve a cargar al terminar, con los últimos meses.
             if (_cargandoDatos) { _recargarMinisterio = true; return; }
@@ -683,6 +714,7 @@ namespace SCCosmos
                 {
                     TxtMesTerritorios.Text =
                         $"Año de servicio {anioServicio}";
+                    BtnAnioSigTerritorios.IsEnabled = HayAnioSiguiente(_mesTerritorios);
                 }
 
                 // El selector de Territorios debe partir del MISMO conjunto
@@ -931,16 +963,20 @@ namespace SCCosmos
         {
             try
             {
+                // Los de esta visita: si los que hay son de una anterior, se conservan con ella.
                 int existentes = DatabaseHelper
-                    .ObtenerTerritoriosPorCongregacion(
-                        _congreCodigo)
+                    .ObtenerTerritoriosDeVisita(
+                        _congreCodigo,
+                        MesVisita,
+                        pasada: true)
+                    .Registros
                     .GroupBy(t => t.Nombre)
                     .Count();
 
                 if (existentes > 0)
                 {
                     var respuesta = MessageBox.Show(
-                        "Esta congregación ya tiene " + existentes +
+                        "Esta visita ya tiene " + existentes +
                         " territorios. Se sustituirán por los " +
                         TerritoriosDe(lista) + " del archivo.\n\n¿Continuar?",
                         "Importar S-13",
@@ -955,7 +991,8 @@ namespace SCCosmos
 
                 DatabaseHelper.GuardarTerritoriosImportados(
                     _congreCodigo,
-                    lista);
+                    lista,
+                    MesVisita);
 
                 ActualizarUI_MesTerritorios();
 
@@ -986,6 +1023,7 @@ namespace SCCosmos
             if (TxtMesContabilidad != null)
             {
                 TxtMesContabilidad.Text = $"Año de servicio {anioServicio}";
+                BtnAnioSigContabilidad.IsEnabled = HayAnioSiguiente(_mesContabilidad);
             }
 
             // Contabilidad es independiente de la carga asíncrona de Ministerio.
@@ -1012,6 +1050,7 @@ namespace SCCosmos
             if (TxtAnioReuniones != null)
             {
                 TxtAnioReuniones.Text = $"Año de servicio {ObtenerAnioServicio(_mesReuniones)}";
+                BtnAnioSigReuniones.IsEnabled = HayAnioSiguiente(_mesReuniones);
             }
 
             CargarReunionesList(_mesReuniones);
@@ -1426,28 +1465,31 @@ namespace SCCosmos
             PintarOrigenPuntosAgenda(false);
         }
 
-        // Las recomendaciones pendientes de la congregación (las mismas de S-303).
-        private void PintarRecomendacionesAgenda(List<RecomendacionS2UI> recomendaciones)
+        // Las recomendaciones de la visita: las pendientes y las que ya se han tramitado (las mismas de S-303).
+        private void PintarRecomendacionesAgenda(List<RecomendacionS2UI> pendientes)
         {
+            static string Linea(string hermano, string tipo, string como) =>
+                $"• {hermano}: {tipo}" + (string.IsNullOrWhiteSpace(como) ? "" : $" ({como.Trim()})");
+
+            List<string> lineas = pendientes.Select(r => Linea(r.Hermano, r.Tipo, r.RecomendadoComo))
+                .Concat((_envio?.Decisiones ?? new()).Select(d => Linea(d.Hermano, d.Tipo, d.RecomendadoComo) + " — " + d.Resultado.ToLowerInvariant()))
+                .ToList();
+
             ListaAgendaRecomendaciones.Children.Clear();
-            TxtAgendaSinRecomendaciones.Visibility = recomendaciones.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            TxtAgendaSinRecomendaciones.Visibility = lineas.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            TxtAgendaSinRecomendaciones.Text = EsPasada
+                ? "De esta visita no consta ninguna recomendación."
+                : "No hay recomendaciones ni bajas pendientes en JW Hub para esta visita.";
 
-            foreach (var recomendacion in recomendaciones)
+            foreach (string linea in lineas)
             {
-                string como = (recomendacion.RecomendadoComo ?? "").Trim();
-
-                ListaAgendaRecomendaciones.Children.Add(new TextBlock
-                {
-                    Text = $"• {recomendacion.Hermano}: {recomendacion.Tipo}" + (como.Length > 0 ? $" ({como})" : ""),
-                    TextWrapping = TextWrapping.Wrap,
-                    Margin = new Thickness(0, 2, 0, 2)
-                });
+                ListaAgendaRecomendaciones.Children.Add(new TextBlock { Text = linea, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 2) });
             }
         }
 
-        // La agenda (Word) de Correspondencia → Visitas a congregaciones → Agenda, con las
-        // variables de esta visita. La copia de cada visita se guarda en los datos de
-        // SCCosmos, así que lo que se edite en Word se queda.
+        // La agenda (Word) de Correspondencia → Visitas a congregaciones → Agenda, con las variables de
+        // esta visita. La de cada visita se guarda en la base (AgendasVisita) y lo que se cambie en Word,
+        // también (DocumentosAbiertos).
         private const string CategoriaAgenda = "Agenda";
 
         private static ArchivoDocumento ObtenerPlantillaAgenda() =>
@@ -1502,27 +1544,21 @@ namespace SCCosmos
             };
         }
 
-        private string RutaAgenda()
-        {
-            string nombre = string.Concat(
+        private string NombreAgenda() =>
+            "Agenda - " + string.Concat(
                 ((_congreNombre ?? _congreCodigo ?? "") + " - " + _mesPrograma.ToString("MMMM yyyy", new CultureInfo("es-ES")))
-                    .Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c));
+                    .Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c)) + ".docx";
 
-            string carpeta = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SCCosmos", "Agendas");
-            Directory.CreateDirectory(carpeta);
-
-            return Path.Combine(carpeta, "Agenda - " + nombre + ".docx");
+        private (int Id, string Nombre)? AgendaDeLaVisita()
+        {
+            using var conn = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={DatabaseHelper.RutaBaseDatos};Pooling=True");
+            conn.Open();
+            return AgendasVisita.Buscar(conn, _congreCodigo, _mesPrograma.ToString("yyyy-MM"));
         }
 
-        private string PrepararAgenda(bool rehacer)
+        // Hace la agenda de la visita desde la plantilla y la guarda en la base.
+        private (int Id, string Nombre) HacerAgenda()
         {
-            string ruta = RutaAgenda();
-
-            if (!rehacer && File.Exists(ruta))
-            {
-                return ruta;
-            }
-
             ArchivoDocumento plantilla = ObtenerPlantillaAgenda()
                 ?? throw new FileNotFoundException("No hay ninguna agenda en Word (.docx) en Correspondencia → Visitas a congregaciones → Agenda.");
 
@@ -1533,34 +1569,53 @@ namespace SCCosmos
                 throw new IOException("La agenda no tiene contenido accesible en la base de datos.");
             }
 
-            File.Copy(origen, ruta, true);
+            using var memoria = new MemoryStream();
 
-            // Si la plantilla no se puede leer, no se deja la copia a medias (se abriría así la próxima vez).
             try
             {
-                using (var documento = Xceed.Words.NET.DocX.Load(ruta))
-                {
-                    foreach (var kv in VariablesAgenda().OrderByDescending(kv => kv.Key.Length))
-                    {
-                        documento.ReplaceText(kv.Key, kv.Value ?? "");
-                    }
+                using var documento = Xceed.Words.NET.DocX.Load(origen);
 
-                    documento.Save();
+                foreach (var kv in VariablesAgenda().OrderByDescending(kv => kv.Key.Length))
+                {
+                    documento.ReplaceText(kv.Key, kv.Value ?? "");
                 }
+
+                documento.SaveAs(memoria);
             }
             catch (Exception ex) when (ex is not IOException)
             {
-                File.Delete(ruta);
                 throw new InvalidDataException("No se ha podido leer la agenda subida en Correspondencia (¿es un Word .docx?): " + ex.Message, ex);
             }
 
-            return ruta;
+            // La que hubiera, si está abierta en Word: lo que se guarde allí ya no es de esta.
+            if (AgendaDeLaVisita() is { } anterior) DocumentosAbiertos.Olvidar(anterior.Id);
+
+            using (var conn = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={DatabaseHelper.RutaBaseDatos};Pooling=True"))
+            {
+                conn.Open();
+                AgendasVisita.Guardar(conn, _congreCodigo, _mesPrograma.ToString("yyyy-MM"), NombreAgenda(), memoria.ToArray());
+            }
+
+            return AgendaDeLaVisita().Value;
         }
 
         private void PintarDatosAgenda()
         {
             try
             {
+                bool hecha = AgendaDeLaVisita() is not null;
+
+                // De una visita pasada se ve la que se hizo; ya no se hace otra.
+                BtnAbrirAgenda.Visibility = hecha || !EsPasada ? Visibility.Visible : Visibility.Collapsed;
+                BtnRegenerarAgenda.Visibility = EsPasada ? Visibility.Collapsed : Visibility.Visible;
+
+                if (EsPasada)
+                {
+                    TxtAgendaDatos.Text = hecha ? "La que se hizo para esta visita." : "De esta visita no hay agenda en Word.";
+                    TxtEstadoAgenda.Text = "";
+                    return;
+                }
+
                 var (fecha, hora, direccion) = ReunionConLosAncianos();
 
                 string reunion = fecha is { } f
@@ -1573,7 +1628,7 @@ namespace SCCosmos
                     ? "Sube la agenda (Word) en Correspondencia → Visitas a congregaciones → Agenda."
                     : $"Con los datos de esta visita: {_congreNombre} ({_congreCodigo}); reunión con los ancianos y siervos ministeriales el {reunion}.";
 
-                TxtEstadoAgenda.Text = File.Exists(RutaAgenda())
+                TxtEstadoAgenda.Text = hecha
                     ? "Esta visita ya tiene su agenda: al abrirla, salen tus cambios."
                     : "";
             }
@@ -1587,14 +1642,14 @@ namespace SCCosmos
         {
             try
             {
-                bool yaEstaba = File.Exists(RutaAgenda());
-                string ruta = PrepararAgenda(false);
+                var hecha = AgendaDeLaVisita();
+                var (id, nombre) = hecha ?? HacerAgenda();
 
-                Process.Start(new ProcessStartInfo(ruta) { UseShellExecute = true });
+                DocumentosAbiertos.Abrir(id, nombre);
 
-                TxtEstadoAgenda.Text = yaEstaba
-                    ? "Abierta la agenda de esta visita, con tus cambios. Guárdala en Word al terminar."
-                    : "Agenda preparada con los datos de esta visita. Edítala y guárdala en Word: los cambios se quedan.";
+                TxtEstadoAgenda.Text = hecha is not null
+                    ? "Abierta la agenda de esta visita, con tus cambios. Guárdala en Word al terminar, con SCCosmos abierto."
+                    : "Agenda preparada con los datos de esta visita. Edítala y guárdala en Word, con SCCosmos abierto: los cambios se quedan.";
             }
             catch (Exception ex)
             {
@@ -1604,7 +1659,7 @@ namespace SCCosmos
 
         private void BtnRegenerarAgenda_Click(object sender, RoutedEventArgs e)
         {
-            if (File.Exists(RutaAgenda())
+            if (AgendaDeLaVisita() is not null
                 && MessageBox.Show("Se vuelve a hacer desde la plantilla y se pierden los cambios hechos en la agenda de esta visita. ¿Seguir?",
                        "Agenda", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
             {
@@ -1613,15 +1668,15 @@ namespace SCCosmos
 
             try
             {
-                string ruta = PrepararAgenda(true);
+                var (id, nombre) = HacerAgenda();
 
-                Process.Start(new ProcessStartInfo(ruta) { UseShellExecute = true });
+                DocumentosAbiertos.Abrir(id, nombre);
 
                 TxtEstadoAgenda.Text = "Agenda rehecha desde la plantilla, con los datos de esta visita.";
             }
             catch (IOException ex) when (ex is not FileNotFoundException)
             {
-                MessageBox.Show("No se puede rehacer: cierra la agenda en Word y vuelve a probar.\n\n" + ex.Message, "Agenda", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show("No se puede abrir la nueva: cierra la agenda en Word y vuelve a abrirla desde aquí.\n\n" + ex.Message, "Agenda", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
             catch (Exception ex)
             {
@@ -1629,6 +1684,55 @@ namespace SCCosmos
             }
         }
 
+        private static void PasarAgendasAntiguas()
+        {
+            if (DatabaseHelper.RutaParaPruebas != null) return;
+
+            try
+            {
+                PasarAgendasAntiguas(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SCCosmos", "Agendas"));
+            }
+            catch (Exception ex)
+            {
+                RegistroErrores.Anotar(ex, "Agendas antiguas");
+            }
+        }
+
+        /// <summary>
+        /// Hasta la v2.1.146 la agenda de cada visita era un archivo de este PC («Agenda - {congregación} - {mes año}.docx»):
+        /// pasa a la base, si la visita aún no tiene ahí la suya. El archivo se conserva, con «.pasado». Devuelve cuántas pasan.
+        /// </summary>
+        public static int PasarAgendasAntiguas(string carpeta)
+        {
+            if (!Directory.Exists(carpeta)) return 0;
+
+            using var conn = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={DatabaseHelper.RutaBaseDatos};Pooling=True");
+            conn.Open();
+            var congregaciones = DatabaseHelper.ObtenerCongregaciones();
+            int pasadas = 0;
+
+            foreach (string archivo in Directory.GetFiles(carpeta, "Agenda - *.docx"))
+            {
+                var partes = System.Text.RegularExpressions.Regex.Match(Path.GetFileNameWithoutExtension(archivo), @"^Agenda - (.+) - (\p{L}+ \d{4})$");
+
+                if (!partes.Success
+                    || !DateTime.TryParseExact(partes.Groups[2].Value, "MMMM yyyy", new CultureInfo("es-ES"), DateTimeStyles.None, out DateTime mes)
+                    || congregaciones.FirstOrDefault(c => string.Equals(c.Nombre?.Trim(), partes.Groups[1].Value, StringComparison.CurrentCultureIgnoreCase))?.Codigo is not { Length: > 0 } codigo)
+                {
+                    continue;
+                }
+
+                if (AgendasVisita.Buscar(conn, codigo, mes.ToString("yyyy-MM")) is null)
+                {
+                    AgendasVisita.Guardar(conn, codigo, mes.ToString("yyyy-MM"), Path.GetFileName(archivo), File.ReadAllBytes(archivo));
+                    pasadas++;
+                }
+
+                File.Move(archivo, archivo + ".pasado", true);
+            }
+
+            return pasadas;
+        }
         // Llega desde el hilo del servidor: si es de esta visita, se repinta el resumen.
         private void AlRecibirArchivosWeb(string congregacion, string mes)
         {
@@ -2068,43 +2172,29 @@ namespace SCCosmos
 
         private void CargarNotas(DateTime mesReferencia)
         {
-            string mesRefStr = mesReferencia.ToString("yyyy-MM");
-            int idVisita = DatabaseHelper.ObtenerIdSemanaVisita(_congreNombre, mesRefStr);
+            // Van por la semana de la visita en el Calendario: sin ella no hay dónde guardarlas.
+            int idVisita = DatabaseHelper.ObtenerIdSemanaVisita(_congreNombre, mesReferencia.ToString("yyyy-MM"));
 
-            if (idVisita == 0)
-            {
-                var nuevaSemana = new SemanaCalendario { FechaMartes = new DateTime(mesReferencia.Year, mesReferencia.Month, 1), Congregacion = _congreNombre, Actividad = "Visita" };
-                DatabaseHelper.GuardarSemana(nuevaSemana);
-                idVisita = DatabaseHelper.ObtenerIdSemanaVisita(_congreNombre, mesRefStr);
-            }
-
-            if (idVisita > 0)
-            {
-                var notasPlanas = DatabaseHelper.ObtenerNotasVisita(idVisita)
-                    .Where(n =>
-                    {
-                        string pregunta = n.Pregunta?.Trim() ?? "";
-                        return !pregunta.Equals(
-                                   "¿Tienen los nombres de publicadores la structure correcta?",
-                                   StringComparison.OrdinalIgnoreCase)
-                               && !pregunta.Equals(
-                                   "¿Tienen los nombres de publicadores la estructura correcta?",
-                                   StringComparison.OrdinalIgnoreCase);
-                    })
-                    .ToList();
-
-                MisNotasAgrupadas = notasPlanas.GroupBy(n => n.Cabecera)
-                    .Select(g => new CategoriaNotas { Cabecera = g.Key, Preguntas = g.ToList() }).ToList();
-
-                var panelNotas = this.FindName("PanelNotas") as FrameworkElement;
-                if (panelNotas != null)
+            var notasPlanas = DatabaseHelper.ObtenerNotasVisita(idVisita)
+                .Where(n =>
                 {
-                    // La página no notifica cambios de MisNotasAgrupadas.
-                    // Forzamos que el binding se reevalúe también al cambiar de visita/mes.
-                    panelNotas.DataContext = null;
-                    panelNotas.DataContext = this;
-                }
-            }
+                    string pregunta = n.Pregunta?.Trim() ?? "";
+                    return !pregunta.Equals(
+                               "¿Tienen los nombres de publicadores la structure correcta?",
+                               StringComparison.OrdinalIgnoreCase)
+                           && !pregunta.Equals(
+                               "¿Tienen los nombres de publicadores la estructura correcta?",
+                               StringComparison.OrdinalIgnoreCase);
+                })
+                .ToList();
+
+            MisNotasAgrupadas = notasPlanas.GroupBy(n => n.Cabecera)
+                .Select(g => new CategoriaNotas { Cabecera = g.Key, Preguntas = g.ToList() }).ToList();
+
+            // La página no notifica cambios de MisNotasAgrupadas.
+            // Forzamos que el binding se reevalúe también al cambiar de visita/mes.
+            PanelNotas.DataContext = null;
+            PanelNotas.DataContext = this;
         }
 
         private void TxtNotaRespuesta_LostFocus(object sender, RoutedEventArgs e)
@@ -2830,7 +2920,7 @@ namespace SCCosmos
 
             AjustarVisibilidadColumnas(this.ActualWidth);
 
-            var territoriosBD = DatabaseHelper.ObtenerTerritoriosPorCongregacion(_congreCodigo);
+            var territoriosBD = DatabaseHelper.ObtenerTerritoriosDeVisita(_congreCodigo, MesVisita, EsPasada).Registros;
             var filasGrid = new List<FilaVisitaPublisher>();
 
             _idsInactivos.Clear();
@@ -2945,7 +3035,10 @@ namespace SCCosmos
 
                 foreach (var t in territoriosBD)
                 {
-                    if (string.Equals(t.NombreVinculado?.Trim(), nombreLimpio, StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(t.FechaCompletado))
+                    // En el registro de una visita anterior, con el nombre que tenía entonces.
+                    if ((string.Equals(t.NombreVinculado?.Trim(), nombreLimpio, StringComparison.OrdinalIgnoreCase)
+                            || string.Equals(t.NombreVinculado?.Trim(), h.Nombre?.Trim(), StringComparison.OrdinalIgnoreCase))
+                        && !string.IsNullOrWhiteSpace(t.FechaCompletado))
                     {
                         DateTime? fechaComp = ParsearFecha(t.FechaCompletado);
                         if (fechaComp.HasValue && fechaComp.Value >= mesInicioVisualizado && fechaComp.Value <= mesFinVisualizado) conteoDevueltos++;
@@ -2954,8 +3047,8 @@ namespace SCCosmos
 
                 DateTime? fn = ParsearFecha(h.FechaNacimiento);
                 DateTime? fb = ParsearFecha(h.FechaBautismo);
-                double edadNumerica = fn.HasValue ? Math.Round((DateTime.Today - fn.Value).TotalDays / 365.2425, 1) : 0;
-                double bautNumerica = fb.HasValue ? Math.Round((DateTime.Today - fb.Value).TotalDays / 365.2425, 1) : 0;
+                double edadNumerica = fn.HasValue ? Math.Round((DiaReferencia - fn.Value).TotalDays / 365.2425, 1) : 0;
+                double bautNumerica = fb.HasValue ? Math.Round((DiaReferencia - fb.Value).TotalDays / 365.2425, 1) : 0;
 
                 // ── PUBLICADOR INACTIVO ────────────────────────────
                 // Se considera inactivo quien lleva 6 meses seguidos sin
@@ -3432,10 +3525,16 @@ namespace SCCosmos
             DateTime finAnioServicio,
             List<Persona> personasMes)
         {
-            var listaPlana =
+            // Los de esta visita. De solo lectura si ya se ha importado el registro de otra posterior.
+            var (listaPlana, soloLectura) =
                 DatabaseHelper
-                    .ObtenerTerritoriosPorCongregacion(
-                        _congreCodigo);
+                    .ObtenerTerritoriosDeVisita(
+                        _congreCodigo,
+                        MesVisita,
+                        EsPasada);
+
+            TxtTerritoriosGuardados.Visibility = soloLectura && listaPlana.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            ColumnaAccionesTerritorios.Visibility = soloLectura ? Visibility.Collapsed : Visibility.Visible;
 
             // Los territorios se muestran por orden de alta en la BBDD.
             // Como cada territorio puede tener varias asignaciones, usamos el
@@ -3550,16 +3649,16 @@ namespace SCCosmos
 
             // Para un año pasado, las estadísticas se calculan
             // al 31 de agosto. Para el año de servicio actual,
-            // se calculan hasta hoy.
+            // se calculan hasta hoy (en una visita pasada, hasta ella).
             DateTime fechaCorte;
 
-            if (DateTime.Today <
+            if (DiaReferencia <
                 inicioAnioServicio)
             {
                 fechaCorte =
                     inicioAnioServicio;
             }
-            else if (DateTime.Today >
+            else if (DiaReferencia >
                      finAnioServicio)
             {
                 fechaCorte =
@@ -3568,7 +3667,7 @@ namespace SCCosmos
             else
             {
                 fechaCorte =
-                    DateTime.Today;
+                    DiaReferencia;
             }
 
 
@@ -3763,7 +3862,8 @@ namespace SCCosmos
                                         CrearCeldaVuelta(
                                             a,
                                             personasS21Disponibles,
-                                            cacheFuzzy))
+                                            cacheFuzzy,
+                                            soloLectura))
                                 .ToList()
                     };
 
@@ -4398,9 +4498,12 @@ namespace SCCosmos
                 return;
             }
 
-            var personasActivas = DatabaseHelper.ObtenerPersonasPorCongregacion(_congreCodigo);
+            // En una visita pasada, las personas de entonces, donde vivían (sin buscar ubicaciones nuevas).
+            var personasActivas = EsPasada
+                ? DatabaseHelper.ObtenerPersonasHistoricasPorMes(_congreCodigo, MesVisita).Where(p => PersonaVisibleEnMesMinisterio(p, _mesMinisterio)).ToList()
+                : DatabaseHelper.ObtenerPersonasPorCongregacion(_congreCodigo);
             // Si la latitud es 999, es que ya la buscamos y no existe, no la volvemos a buscar
-            var pendientes = personasActivas.Where(p => !string.IsNullOrWhiteSpace(p.Direccion) && p.Latitud == 0 && p.Longitud == 0).ToList();
+            var pendientes = personasActivas.Where(p => !EsPasada && !string.IsNullOrWhiteSpace(p.Direccion) && p.Latitud == 0 && p.Longitud == 0).ToList();
 
             if (pendientes.Count > 0)
             {
@@ -4481,7 +4584,7 @@ namespace SCCosmos
             // Nombre, su congregación (si es de otra) y dirección, con el botón para abrir su ficha.
             string PopupPersona(Persona p, string? congregacion) =>
                 $"'<b>{Html(p.Nombre)}</b><br>{(congregacion is null ? "" : Html(congregacion) + "<br>")}{Html(p.Direccion)}"
-                + $"<br><button class=\"editar\" onclick=\"editar({p.Id})\">Editar</button>'";
+                + $"<br><button class=\"editar\" onclick=\"editar({(p.PersonaRaizId > 0 ? p.PersonaRaizId : p.Id)})\">Editar</button>'";
 
             // El botón «Editar» de cada publicador llama a SCCosmos (window.external).
             MapaWebBrowser.ObjectForScripting ??= new PuenteMapa(this);
@@ -5755,6 +5858,8 @@ namespace SCCosmos
             for (int i = 0; i < 12; i++)
             {
                 DateTime m = inicioAnioServicio.AddMonths(i);
+                if (EsPosteriorALaVisita(m)) break;
+
                 string mStr = m.ToString("yyyy-MM");
                 string mVisual = char.ToUpper(nombresMesesJson[m.Month - 1][0]) + nombresMesesJson[m.Month - 1].Substring(1) + " " + m.Year;
 
@@ -5963,6 +6068,8 @@ namespace SCCosmos
             for (int i = 0; i < 12; i++)
             {
                 DateTime m = inicio.AddMonths(i);
+                if (EsPosteriorALaVisita(m)) break;
+
                 string mes = m.ToString("yyyy-MM");
                 guardada.TryGetValue((mes, ConvertidorS88.EntreSemana), out DatabaseHelper.AsistenciaMes? entreSemana);
                 guardada.TryGetValue((mes, ConvertidorS88.FinDeSemana), out DatabaseHelper.AsistenciaMes? finDeSemana);
@@ -6220,7 +6327,8 @@ namespace SCCosmos
         private CeldaVuelta CrearCeldaVuelta(
             TerritorioJSON asig,
             List<OpcionPersonaTerritorio> personasS21,
-            Dictionary<string, string> cacheFuzzy)
+            Dictionary<string, string> cacheFuzzy,
+            bool soloLectura)
         {
             var celda =
                 new CeldaVuelta();
@@ -6228,6 +6336,27 @@ namespace SCCosmos
             if (asig == null || string.IsNullOrWhiteSpace(asig.AsignadoA))
             {
                 celda.ListaPersonasS21 = personasS21;
+                return celda;
+            }
+
+            celda.EsVisible = Visibility.Visible;
+            celda.RegistroId = asig.Id;
+            celda.NombreS13 = asig.AsignadoA;
+            celda.Fechas =
+                $"{(string.IsNullOrWhiteSpace(asig.FechaAsignado) ? "--" : asig.FechaAsignado)} " +
+                $"al {(string.IsNullOrWhiteSpace(asig.FechaCompletado) ? "--" : asig.FechaCompletado)}";
+
+            // El de una visita anterior: la persona que se le puso entonces, sin proponer ni guardar nada.
+            if (soloLectura)
+            {
+                string persona = (asig.NombreVinculado ?? "").Trim();
+
+                celda.SoloLectura = true;
+                celda.NombreS21 = VinculoTerritorio.EsSinAsignar(persona)
+                    ? VinculoTerritorio.TextoSinAsignar
+                    : persona.Length == 0
+                        ? "—"
+                        : personasS21.FirstOrDefault(p => string.Equals(p.NombreS21, persona, StringComparison.OrdinalIgnoreCase))?.NombreVisible ?? persona;
                 return celda;
             }
 
@@ -6239,13 +6368,6 @@ namespace SCCosmos
                 OrdenarPersonasTerritorioPorSimilitud(
                     personasS21,
                     asig.AsignadoA);
-
-            celda.EsVisible = Visibility.Visible;
-            celda.RegistroId = asig.Id;
-            celda.NombreS13 = asig.AsignadoA;
-            celda.Fechas =
-                $"{(string.IsNullOrWhiteSpace(asig.FechaAsignado) ? "--" : asig.FechaAsignado)} " +
-                $"al {(string.IsNullOrWhiteSpace(asig.FechaCompletado) ? "--" : asig.FechaCompletado)}";
 
             if (VinculoTerritorio.EsSinAsignar(asig.NombreVinculado))
             {
@@ -6722,8 +6844,8 @@ namespace SCCosmos
                 {
                     listaUI.Add(new DocumentoS303UI
                     {
-                        NombreVisual = $"Plantilla detectada: {plantilla.NombreArchivo}",
-                        TextoBoton = "📄 Crear para este mes",
+                        NombreVisual = EsPasada ? "Esta visita no tiene S-303." : $"Plantilla detectada: {plantilla.NombreArchivo}",
+                        TextoBoton = EsPasada ? "📄 Crear" : "📄 Crear para este mes",
                         EsPlantilla = true,
                         DocumentoOriginal = plantilla
                     });
@@ -6745,35 +6867,94 @@ namespace SCCosmos
                 TxtSinS303.Visibility = Visibility.Visible;
             }
 
-            // 2. Cargar S-2 (Recomendaciones y bajas pendientes)
+            // 2. Cargar S-2: los nombramientos y bajas pendientes y los que ya se han tramitado, con sus cartas
             RefrescarTablaRecomendacionesS2();
 
-            // 3. Cargar la plantilla de correo por defecto
-            string asuntoPlantilla = DatabaseHelper.ObtenerConfiguracion("Asunto_Envío de S-303", "Informe S-303");
-            string cuerpoPlantilla = DatabaseHelper.ObtenerConfiguracion("Email_Envío de S-303", "Queridos hermanos,<br><br>Adjunto el informe S-303 de la visita.<br><br>Un saludo cariñoso.");
+            // 3. El mensaje a la congregación
+            PintarMensajeS303();
+        }
 
-            // Reemplazamos etiquetas dinámicas
-            asuntoPlantilla = asuntoPlantilla.Replace("[Congregacion]", _congreNombre);
-            cuerpoPlantilla = cuerpoPlantilla.Replace("[Congregacion]", _congreNombre);
+        // Lo que se envió y se decidió en esta visita (EnviosS303); null si no consta nada.
+        private EnvioS303 _envio;
 
-            TxtAsuntoEnvio.Text = asuntoPlantilla;
+        // El mensaje ya se envió, pero se está preparando otra vez.
+        private bool _enviarOtraVez;
+
+        // El mensaje: si se envió, se ve sin poder cambiarlo; si no, se escribe aquí y se envía. En una visita
+        // pasada de la que no consta ninguno, no sale nada.
+        private void PintarMensajeS303()
+        {
+            bool enviado = _envio?.Enviado is not null && (EsPasada || !_enviarOtraVez);
+            bool porEnviar = !enviado && !EsPasada;
+
+            PanelMensajeS303.Visibility = enviado || porEnviar ? Visibility.Visible : Visibility.Collapsed;
+            PanelDatosEnvioS303.Visibility = enviado ? Visibility.Visible : Visibility.Collapsed;
+            BtnEnviarOtraVezS303.Visibility = enviado && !EsPasada ? Visibility.Visible : Visibility.Collapsed;
+            BarraEditorEnvio.Visibility = porEnviar ? Visibility.Visible : Visibility.Collapsed;
+            PanelControlesEnvio.Visibility = porEnviar ? Visibility.Visible : Visibility.Collapsed;
+            TxtAsuntoEnvio.IsReadOnly = !porEnviar;
+
+            if (enviado)
+            {
+                TxtDatosEnvioS303.Text = $"Enviado el {_envio.Enviado.Value.ToString("d 'de' MMMM 'de' yyyy 'a las' H:mm", new CultureInfo("es-ES"))} a {_envio.Para}"
+                    + (_envio.Adjuntos.Count > 0 ? "\nCon: " + string.Join(", ", _envio.Adjuntos) : "");
+            }
+
+            TxtAsuntoEnvio.Text = enviado
+                ? _envio.Asunto
+                : DatabaseHelper.ObtenerConfiguracion("Asunto_Envío de S-303", "Informe S-303").Replace("[Congregacion]", _congreNombre);
+
+            string cuerpo = enviado
+                ? _envio.Cuerpo
+                : DatabaseHelper.ObtenerConfiguracion("Email_Envío de S-303", "Queridos hermanos,<br><br>Adjunto el informe S-303 de la visita.<br><br>Un saludo cariñoso.").Replace("[Congregacion]", _congreNombre);
 
             // Inyectamos el HTML directamente en el editor visual
-            WbEditorHelper.SetHtml(WbEditorEnvio, cuerpoPlantilla);
+            WbEditorHelper.SetSoloLectura(WbEditorEnvio, enviado);
+            WbEditorHelper.SetHtml(WbEditorEnvio, cuerpo);
+        }
+
+        private void BtnEnviarOtraVezS303_Click(object sender, RoutedEventArgs e)
+        {
+            _enviarOtraVez = true;
+            PintarMensajeS303();
         }
 
         private void RefrescarTablaRecomendacionesS2()
         {
+            using (var conn = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={DatabaseHelper.RutaBaseDatos};Pooling=True"))
+            {
+                conn.Open();
+                string mes = _mesS303.ToString("yyyy-MM");
+                _envio = EnviosS303.Leer(conn, _congreCodigo ?? "", mes);
+                ListaCartasS303.ItemsSource = EnviosS303.Cartas(conn, _congreCodigo ?? "", mes).Select(c => new CartaS303UI { Id = c.Id, Nombre = c.Nombre }).ToList();
+            }
+
             var recomendaciones = DatabaseHelper.ObtenerRecomendaciones()
                 // Incluir tanto nombramientos como bajas. Hub puede devolver
                 // congregación con código, por lo que no se exige igualdad literal.
-                .Where(r => EsRecomendacionDeCongregacionActual(r.Congregacion))
+                // Las de otra visita, en la suya (y en una pasada ya no hay pendientes).
+                .Where(r => EsRecomendacionDeCongregacionActual(r.Congregacion) && EnviosS303.EsDeLaVisita(r.Fecha, _visita, _visitas, DateTime.Today))
                 .Select(r => new RecomendacionS2UI { Original = r, Decision = "No" })
                 .ToList();
 
+            PanelPendientesS303.Visibility = EsPasada ? Visibility.Collapsed : Visibility.Visible;
+
+            // Lo tramitado: en una visita pasada, siempre (también para decir que no consta nada).
+            var decisiones = _envio?.Decisiones ?? new List<DecisionS2>();
+            PanelTramitadosS303.Visibility = EsPasada || decisiones.Count > 0 || ListaCartasS303.Items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            TablaTramitadosS303.ItemsSource = decisiones;
+            TablaTramitadosS303.Visibility = decisiones.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            PanelCartasS303.Visibility = ListaCartasS303.Items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            TxtSinTramitadosS303.Visibility = decisiones.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            TxtSinTramitadosS303.Text = ListaCartasS303.Items.Count > 0
+                ? "No consta qué se aprobó o se canceló (se anota desde la versión 2.1.147). Está lo que hay en el Archivo del circuito:"
+                : "De esta visita no consta ningún nombramiento ni baja.";
+
+            // También si no queda ninguna: al enviar se procesa lo que haya en la tabla, y las de antes ya están tramitadas.
+            TablaS2.ItemsSource = recomendaciones;
+
             if (recomendaciones.Count > 0)
             {
-                TablaS2.ItemsSource = recomendaciones;
                 TablaS2.Visibility = Visibility.Visible;
                 TxtSinS2.Visibility = Visibility.Collapsed;
             }
@@ -6787,7 +6968,43 @@ namespace SCCosmos
             PanelCartaNombramientos.Visibility = recomendaciones.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
             PintarRecomendacionesAgenda(recomendaciones);
+        }
 
+        // Una carta de la visita: solo para verla (no se vigila: lo que se cambie allí no vuelve a la base).
+        private void BtnVerCartaS303_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is not FrameworkElement { DataContext: CartaS303UI carta }) return;
+
+            try
+            {
+                string ruta = DatabaseHelper.ExtraerDocumentoDesdeBD(carta.Id, carta.Nombre);
+
+                if (string.IsNullOrWhiteSpace(ruta) || !File.Exists(ruta))
+                {
+                    throw new FileNotFoundException("No se ha podido recuperar el archivo desde la base de datos.");
+                }
+
+                Process.Start(new ProcessStartInfo(ruta) { UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("No se puede abrir.\n\n" + ex.Message, "S-303", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+
+        // Guarda en la base lo que se acaba de hacer fuera (JW Hub, el correo). Si no se puede, no para el envío: se anota.
+        private static void AnotarEnEnvio(Action<Microsoft.Data.Sqlite.SqliteConnection> anotar)
+        {
+            try
+            {
+                using var conn = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={DatabaseHelper.RutaBaseDatos};Pooling=True");
+                conn.Open();
+                anotar(conn);
+            }
+            catch (Exception ex)
+            {
+                RegistroErrores.Anotar(ex, "S303.Anotar");
+            }
         }
 
         private bool EsRecomendacionDeCongregacionActual(string congregacionHub)
@@ -6829,11 +7046,20 @@ namespace SCCosmos
                    || texto.Contains("dejar de servir") || texto.Contains("deja de servir");
         }
 
+        // Lo que lleva la carta: lo que se aprueba ahora y lo aprobado antes que no llegó a ir en ningún mensaje
+        // (JW Hub se paró a medias o el correo no salió).
+        private List<RecomendacionHub> AprobadasParaCarta(IEnumerable<RecomendacionS2UI> decisiones) =>
+            (_envio?.AprobadasSinEnviar ?? new List<DecisionS2>())
+                .Select(d => new RecomendacionHub { Hermano = d.Hermano, Tipo = d.Tipo, RecomendadoComo = d.RecomendadoComo })
+                .Concat(decisiones.Where(d => d.Aprobar).Select(d => d.Original))
+                .ToList();
+
+        // Con los mismos aprobados es la misma carta: se conserva lo que se haya cambiado en ella.
         private string FirmaSeleccionCarta(IEnumerable<RecomendacionS2UI> decisiones)
         {
             return (_congreCodigo ?? "") + "|" + _mesS303.ToString("yyyy-MM") + "|" + DateTime.Today.ToString("yyyy-MM-dd") + "|" +
-                   string.Join("|", decisiones.Where(d => d.Aprobar)
-                       .Select(d => d.Original.UrlDetalle + ":" + d.Original.Hermano + ":" + d.Original.Tipo + ":" + d.Original.RecomendadoComo)
+                   string.Join("|", AprobadasParaCarta(decisiones)
+                       .Select(r => r.Hermano + ":" + r.Tipo + ":" + r.RecomendadoComo)
                        .OrderBy(x => x, StringComparer.OrdinalIgnoreCase));
         }
 
@@ -6871,7 +7097,7 @@ namespace SCCosmos
             string ruta = Path.Combine(directorio, "Carta_nombramiento_" + _mesS303.ToString("yyyy-MM") + "_" + Guid.NewGuid().ToString("N") + ".docx");
             File.Copy(rutaOrigen, ruta, true);
 
-            var aprobadas = decisiones.Where(d => d.Aprobar).Select(d => d.Original).ToList();
+            var aprobadas = AprobadasParaCarta(decisiones);
             string nombresSiervos = string.Join(", ", aprobadas.Where(r => !EsBajaDeNombramiento(r) &&
                 ((r.RecomendadoComo ?? "") + " " + (r.Tipo ?? "")).IndexOf("siervo", StringComparison.OrdinalIgnoreCase) >= 0)
                 .Select(r => r.Hermano).Distinct(StringComparer.OrdinalIgnoreCase));
@@ -7020,6 +7246,12 @@ namespace SCCosmos
             var recomendacionesAAprobar = recomendacionesS2.Where(r => r.Aprobar).Select(r => r.Original).ToList();
             var recomendacionesACancelar = recomendacionesS2.Where(r => !r.Aprobar).Select(r => r.Original).ToList();
 
+            // Si ahora no se aprueba nada, la carta que ya está hecha: la que se quedó sin enviar o, al enviarlo otra
+            // vez, la del último mensaje.
+            (int Id, string Nombre)? cartaHecha = null;
+            if (recomendacionesAAprobar.Count == 0) AnotarEnEnvio(c => cartaHecha = EnviosS303.CartaHecha(c, _congreCodigo, mesRef));
+            bool conCarta = cartaHecha != null || AprobadasParaCarta(recomendacionesS2).Count > 0;
+
             if (recomendacionesS2.Count > 0)
             {
                 var confirmacion = MessageBox.Show(
@@ -7032,7 +7264,8 @@ namespace SCCosmos
                 if (confirmacion != MessageBoxResult.Yes) return;
             }
             else if (MessageBox.Show(
-                "No hay recomendaciones pendientes para esta congregación. ¿Enviar solo el S-303?",
+                "No hay recomendaciones pendientes para esta congregación. " +
+                (conCarta ? "¿Enviar el S-303 con la carta de nombramientos de lo que ya está aprobado?" : "¿Enviar solo el S-303?"),
                 "Confirmar envío", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
             {
                 return;
@@ -7042,12 +7275,16 @@ namespace SCCosmos
             // de ninguna recomendación en Hub. Si falla Word/LibreOffice, no se
             // altera Hub ni se envía una carta incompleta.
             string rutaCartaPdf = null;
-            if (recomendacionesAAprobar.Count > 0)
+            string nombreGuardada = cartaHecha?.Nombre ?? EnviosS303.NombreCarta;
+            if (conCarta)
             {
                 try
                 {
-                    string rutaDocx = PrepararCartaNombramientos(recomendacionesS2, false);
-                    rutaCartaPdf = ConvertirCartaNombramientosAPdf(rutaDocx);
+                    rutaCartaPdf = cartaHecha is { } hecha
+                        ? DatabaseHelper.ExtraerDocumentoDesdeBD(hecha.Id, hecha.Nombre)
+                        : ConvertirCartaNombramientosAPdf(PrepararCartaNombramientos(recomendacionesS2, false));
+
+                    if (!File.Exists(rutaCartaPdf)) throw new FileNotFoundException("No se ha podido recuperar la carta desde la base de datos.");
                 }
                 catch (Exception ex)
                 {
@@ -7068,6 +7305,7 @@ namespace SCCosmos
                 // se elimina de la bandeja local: una interrupción no debe provocar
                 // que se repitan automáticamente aprobaciones ya ejecutadas.
                 var decisiones = recomendacionesS2.ToList();
+                string codigo = _congreCodigo;
                 await Task.Run(() =>
                 {
                     foreach (var fila in decisiones)
@@ -7084,6 +7322,14 @@ namespace SCCosmos
                         }
 
                         DatabaseHelper.EliminarRecomendacionProcesada(fila.Original);
+                        AnotarEnEnvio(c => EnviosS303.AnotarDecision(c, codigo, mesRef,
+                            new DecisionS2(fila.Hermano ?? "", fila.Tipo ?? "", fila.RecomendadoComo ?? "", fila.Aprobar, DateTime.Now)));
+                    }
+
+                    // La carta, a la carpeta de la visita en el Archivo del circuito: también si después el correo no sale.
+                    if (rutaCartaPdf != null && cartaHecha == null)
+                    {
+                        AnotarEnEnvio(c => nombreGuardada = EnviosS303.GuardarCarta(c, codigo, mesRef, File.ReadAllBytes(rutaCartaPdf)));
                     }
                 });
 
@@ -7216,7 +7462,13 @@ namespace SCCosmos
 
                 });
 
-                RefrescarTablaRecomendacionesS2();
+                AnotarEnEnvio(c => EnviosS303.AnotarMensaje(c, codigo, mesRef, DateTime.Now,
+                    emailDestino + (copiaSrv ? ", " + DatabaseHelper.ObtenerConfiguracion("EmailSRV", "srv.es@jwpub.org") : ""),
+                    asunto, cuerpoHtml,
+                    new[] { docEspecifico.NombreArchivo }.Concat(rutaCartaPdf != null ? new[] { nombreGuardada } : Array.Empty<string>())));
+
+                _enviarOtraVez = false;
+                CargarS303yS2();
                 MessageBox.Show("El S-303 se ha enviado. Las aprobaciones y cancelaciones de JW Hub se han procesado. " +
                                 (rutaCartaPdf != null ? "Se adjuntó la carta de nombramientos en PDF." : "No se adjuntó carta porque no hubo aprobaciones."),
                                 "Envío completado", MessageBoxButton.OK, MessageBoxImage.Information);
@@ -7237,6 +7489,9 @@ namespace SCCosmos
         }
 
         public class MesSelectorVisita { public DateTime FechaBase { get; set; } public string NombreVisual { get; set; } }
+
+        /// <summary>Una carta (u otro archivo) de la visita, del Archivo del circuito.</summary>
+        public class CartaS303UI { public int Id { get; set; } public string Nombre { get; set; } }
 
         public class RecomendacionS2UI : INotifyPropertyChanged
         {
@@ -7367,6 +7622,11 @@ namespace SCCosmos
                 string.IsNullOrWhiteSpace(NombreS13) ? "(sin nombre en el S-13)" : NombreS13.Trim();
 
             public string AyudaNombreS13 => "En el registro S-13: " + TextoNombreS13;
+
+            /// <summary>De una visita anterior: se ve la persona, sin el selector ni el botón de borrar.</summary>
+            public bool SoloLectura { get; set; }
+            public Visibility VerEdicion => SoloLectura ? Visibility.Collapsed : Visibility.Visible;
+            public Visibility VerSoloLectura => SoloLectura ? Visibility.Visible : Visibility.Collapsed;
 
             public List<OpcionPersonaTerritorio> ListaPersonasS21 { get; set; } =
                 new List<OpcionPersonaTerritorio>();

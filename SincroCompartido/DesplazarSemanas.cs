@@ -22,7 +22,8 @@ namespace SCCosmos.Sincro;
 // va por su Id va con ella (anotaciones, notas de la visita). El día de
 // la asamblea («Sábado 3 de abril») se vuelve a escribir. Si una visita
 // cambia de mes, lo suyo que va por congregación y mes (el programa, el
-// formulario de los ancianos, las fichas de ese mes) cambia de mes con
+// formulario de los ancianos, las fichas de ese mes, su registro de
+// territorios, su agenda, su S-303 y sus archivos) cambia de mes con
 // ella. Lo ya enviado (S-302, aviso, documentación) sigue marcado: se
 // avisa para enviarlo de nuevo. Todo en una transacción: o todo o nada.
 // ============================================================
@@ -418,14 +419,23 @@ public static class DesplazarSemanas
         }
         Ejecutar(conexion, transaccion, "UPDATE Personas SET MesHistorico = $n WHERE CongregacionCodigo = $c AND MesHistorico = $v;", ("$n", nuevo), ("$c", codigo), ("$v", viejo));
 
-        // Las claves del formulario: la misma con el mes nuevo (la clave es la de la fila: nueva y fuera la vieja).
+        // Su registro de territorios (si es el que hay ahora), su agenda, su S-303 y sus archivos.
+        Ejecutar(conexion, transaccion, "UPDATE Configuracion SET Valor = $n WHERE Clave = $c AND Valor = $v;", ("$n", nuevo), ("$c", TerritoriosImportados.ClaveVisita(codigo)), ("$v", viejo));
+        Ejecutar(conexion, transaccion, "UPDATE Documentos SET Categoria = $n WHERE Categoria = $v;", ("$n", AgendasVisita.Categoria(codigo, nuevo)), ("$v", AgendasVisita.Categoria(codigo, viejo)));
+        Ejecutar(conexion, transaccion, "UPDATE Documentos SET Categoria = $n WHERE Categoria = $v;",
+            ("$n", ArchivoCircuitoDatos.PrefijoCategoria + ArchivoCircuitoDatos.CarpetaVisita(codigo, nuevo)), ("$v", ArchivoCircuitoDatos.PrefijoCategoria + ArchivoCircuitoDatos.CarpetaVisita(codigo, viejo)));
+        Ejecutar(conexion, transaccion, "UPDATE Documentos SET NombreArchivo = $n WHERE Categoria = $s AND NombreArchivo = $v;",
+            ("$n", ArchivoCircuitoDatos.NombreS303(codigo, nuevo)), ("$s", ArchivoCircuitoDatos.CategoriaS303), ("$v", ArchivoCircuitoDatos.NombreS303(codigo, viejo)));
+
+        // Las claves del formulario y del S-303 enviado: la misma con el mes nuevo (la clave es la de la fila: nueva y fuera la vieja).
         var claves = new List<(string Clave, object Valor)>();
 
         using (SqliteCommand leer = conexion.CreateCommand())
         {
             leer.Transaction = transaccion;
-            leer.CommandText = "SELECT Clave, Valor FROM Configuracion WHERE Clave GLOB $g;";
+            leer.CommandText = "SELECT Clave, Valor FROM Configuracion WHERE Clave GLOB $g OR Clave = $s;";
             leer.Parameters.AddWithValue("$g", GlobProgramaWeb(codigo, viejo));
+            leer.Parameters.AddWithValue("$s", EnviosS303.Clave(codigo, viejo));
 
             using SqliteDataReader lector = leer.ExecuteReader();
 

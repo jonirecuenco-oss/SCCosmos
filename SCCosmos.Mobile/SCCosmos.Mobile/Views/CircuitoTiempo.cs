@@ -42,6 +42,24 @@ public sealed class CongregacionCircuito : INotifyPropertyChanged
     public string DetalleLista =>
         Congregacion.DetalleLista;
 
+    /// <summary>La visita que abre su nombre: la última hecha de la que hay algo; null si no hay ninguna.</summary>
+    public VisitaGuardada? Visita { get; init; }
+
+    public Color ColorNombre =>
+        Visita is null
+            ? TemaMovil.Color("TextoPrincipal", "#FFFFFF")
+            : Color.FromArgb("#80C4FF");
+
+    public TextDecorations SubrayadoNombre =>
+        Visita is null
+            ? TextDecorations.None
+            : TextDecorations.Underline;
+
+    public string AyudaNombre =>
+        Visita is null
+            ? "Edita la congregación"
+            : "Abre sus visitas";
+
     public bool TiempoAbierto { get; private set; }
 
     /// <summary>«Teruel · Hoy · ↑ 24°  ↓ 15° · lluvia 60%».</summary>

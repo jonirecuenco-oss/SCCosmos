@@ -488,6 +488,10 @@ public partial class CalendarioPage : ContentPage, IActualizableMobile
                 semana);
         }
 
+        // Las visitas de las que hay algo guardado: solo en esas se puede entrar.
+        var visitas =
+            DatabaseHelper.ObtenerVisitasGuardadas();
+
         DateTime fecha =
             _fechaLimiteAnterior;
 
@@ -536,7 +540,14 @@ public partial class CalendarioPage : ContentPage, IActualizableMobile
                             i > 0,
                         esActual:
                             fecha.Date ==
-                            martesActual.Date));
+                            martesActual.Date)
+                    {
+                        ConDatos =
+                            SCCosmos.Sincro.VisitasGuardadas.ConDatos(
+                                visitas,
+                                semanas[i].Congregacion,
+                                semanas[i].FechaMartes)
+                    });
             }
 
             fecha =
@@ -1446,16 +1457,14 @@ public partial class CalendarioPage : ContentPage, IActualizableMobile
     // VER VISITA
     // =========================================================
 
-    private async void BtnVerVisita_Clicked(
-        object sender,
-        EventArgs e)
+    private async void EnlaceVisita_Tapped(
+        object? sender,
+        TappedEventArgs e)
     {
-        if (sender is not VisualElement boton
-            ||
-            ((sender as ImageButton)?.CommandParameter ?? (sender as Button)?.CommandParameter) is not
+        if (e.Parameter is not
                 CalendarioItem item
             ||
-            !item.EsVisita)
+            !item.EsEnlaceVisita)
         {
             return;
         }
@@ -1477,7 +1486,7 @@ public partial class CalendarioPage : ContentPage, IActualizableMobile
 
     /// <summary>
     /// Menú «⋯» de la tarjeta: agrupa las acciones menos frecuentes para
-    /// que cada fila cree 3 botones en vez de 6.
+    /// que cada fila cree 2 botones en vez de 6.
     /// </summary>
     private async void BtnMenuSemana_Clicked(
         object sender,
@@ -2140,7 +2149,7 @@ public sealed class CalendarioItem
 
     /// <summary>
     /// Con el perfil limitado (esposa del SC) en la semana solo queda el
-    /// botón de "Ver visita": nada de editar, acciones, JSON ni
+    /// enlace a la visita: nada de editar, acciones, JSON ni
     /// añadir/eliminar actividades.
     /// </summary>
     public bool MostrarAcciones =>
@@ -2174,13 +2183,19 @@ public sealed class CalendarioItem
         || MostrarBotonSolapar
         || MostrarBotonEliminar;
 
-    /// <summary>
-    /// El botón de "Ver visita" solo aparece si la semana es una visita y
-    /// hay datos introducidos (igual que en Windows).
-    /// </summary>
-    public bool MostrarVerVisita =>
+    /// <summary>Si hay algo guardado de esta visita (VisitasGuardadas).</summary>
+    public bool ConDatos
+    { get; init; }
+
+    /// <summary>La congregación es un enlace a la visita (igual que en Windows).</summary>
+    public bool EsEnlaceVisita =>
         EsVisita
-        && Semana.TieneDatosImportados;
+        && ConDatos;
+
+    public string CongregacionEnlace =>
+        EsEnlaceVisita
+            ? Semana.Congregacion.Trim()
+            : "";
 
     public string TextoImportarJson =>
         Semana.TieneDatosImportados
@@ -2215,7 +2230,9 @@ public sealed class CalendarioItem
                 && !string.IsNullOrWhiteSpace(
                     Semana.Congregacion))
             {
-                return actividad + " · " + Semana.Congregacion;
+                return EsEnlaceVisita
+                    ? actividad + " ·"
+                    : actividad + " · " + Semana.Congregacion;
             }
 
             return actividad;

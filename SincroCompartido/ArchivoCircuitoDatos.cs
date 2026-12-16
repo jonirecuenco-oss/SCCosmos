@@ -248,7 +248,7 @@ public static class ArchivoCircuitoDatos
         return lista;
     }
 
-    private static Dictionary<string, string> LeerCongregaciones(SqliteConnection conexion)
+    internal static Dictionary<string, string> LeerCongregaciones(SqliteConnection conexion)
     {
         var congregaciones = new Dictionary<string, string>();
 
@@ -296,13 +296,13 @@ public static class ArchivoCircuitoDatos
     /// Las visitas de cada congregación (por su nombre), de la primera a la última del calendario: la
     /// «Visita 1» es la primera, también en la página Visitas.
     /// </summary>
-    public static Dictionary<string, List<(string Mes, bool DeSustituto, DateTime Martes)>> Visitas(SqliteConnection conexion)
+    public static Dictionary<string, List<VisitaCalendario>> Visitas(SqliteConnection conexion)
     {
-        var visitas = new Dictionary<string, List<(string Mes, bool DeSustituto, DateTime Martes)>>(StringComparer.CurrentCultureIgnoreCase);
+        var visitas = new Dictionary<string, List<VisitaCalendario>>(StringComparer.CurrentCultureIgnoreCase);
 
         using SqliteCommand cmd = conexion.CreateCommand();
         cmd.CommandText = """
-            SELECT trim(Congregacion), date(FechaMartes), COALESCE(Tipo, '') FROM Semanas
+            SELECT trim(Congregacion), date(FechaMartes), COALESCE(Tipo, ''), Id, COALESCE(DatosImportados, 0) FROM Semanas
             WHERE COALESCE(trim(Congregacion), '') <> ''
               AND (Actividad LIKE 'Visita%' OR Tipo LIKE 'Visita%')
               AND date(FechaMartes) IS NOT NULL
@@ -325,12 +325,12 @@ public static class ArchivoCircuitoDatos
 
             if (!visitas.TryGetValue(congregacion, out var suyas))
             {
-                visitas[congregacion] = suyas = new List<(string Mes, bool DeSustituto, DateTime Martes)>();
+                visitas[congregacion] = suyas = new List<VisitaCalendario>();
             }
 
             if (!suyas.Any(v => v.Mes == mes))
             {
-                suyas.Add((mes, lector.GetString(2).Contains("de SCS", StringComparison.OrdinalIgnoreCase), martes));
+                suyas.Add(new VisitaCalendario(lector.GetInt64(3), mes, martes, lector.GetString(2).Contains("de SCS", StringComparison.OrdinalIgnoreCase), lector.GetInt64(4) == 1));
             }
         }
 
@@ -362,7 +362,7 @@ public static class ArchivoCircuitoDatos
             yield return new CarpetaVfs { Id = raiz, SeccionId = SeccionS303, Nombre = nombre, Fija = true };
             yield return new CarpetaVfs { Id = CarpetaEntreVisitas(codigo), SeccionId = SeccionS303, ParentId = raiz, Nombre = "Entre visitas", Fija = true };
 
-            List<(string Mes, bool DeSustituto, DateTime Martes)> suyas = visitas.GetValueOrDefault(nombre) ?? new();
+            List<VisitaCalendario> suyas = visitas.GetValueOrDefault(nombre) ?? new();
 
             for (int i = 0; i < suyas.Count; i++)
             {
@@ -451,6 +451,11 @@ public static class ArchivoCircuitoDatos
             nombre = NombreS303(codigo, mes);
         }
 
+        return Insertar(conexion, categoria, nombre, contenido);
+    }
+
+    private static int Insertar(SqliteConnection conexion, string categoria, string nombre, byte[] contenido)
+    {
         using SqliteCommand cmd = conexion.CreateCommand();
         cmd.CommandText = """
             INSERT INTO Documentos (Categoria, NombreArchivo, RutaLocal, ContenidoArchivo) VALUES ($categoria, $nombre, '', $contenido);
@@ -461,6 +466,41 @@ public static class ArchivoCircuitoDatos
         cmd.Parameters.AddWithValue("$contenido", contenido);
 
         return Convert.ToInt32(cmd.ExecuteScalar(), CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>Los archivos con contenido de una categoría de Documentos, por orden.</summary>
+    internal static List<(int Id, string Nombre)> DeCategoria(SqliteConnection conexion, string categoria)
+    {
+        var archivos = new List<(int Id, string Nombre)>();
+
+        using SqliteCommand cmd = conexion.CreateCommand();
+        cmd.CommandText = "SELECT Id, COALESCE(NombreArchivo, '') FROM Documentos WHERE Categoria = $categoria AND length(ContenidoArchivo) > 0 ORDER BY Id;";
+        cmd.Parameters.AddWithValue("$categoria", categoria);
+
+        using SqliteDataReader lector = cmd.ExecuteReader();
+
+        while (lector.Read())
+        {
+            archivos.Add((lector.GetInt32(0), lector.GetString(1)));
+        }
+
+        return archivos;
+    }
+
+    /// <summary>Guarda un archivo en una categoría de Documentos, en lugar del que haya en ella con ese nombre.</summary>
+    internal static int Sustituir(SqliteConnection conexion, string categoria, string nombre, byte[] contenido)
+    {
+        ComprobarTamano(nombre, contenido);
+
+        (int Id, string Nombre) anterior = DeCategoria(conexion, categoria).FirstOrDefault(a => string.Equals(a.Nombre, nombre, StringComparison.OrdinalIgnoreCase));
+
+        if (anterior.Id == 0)
+        {
+            return Insertar(conexion, categoria, nombre, contenido);
+        }
+
+        CambiarContenido(conexion, anterior.Id, contenido);
+        return anterior.Id;
     }
 
     private static void ComprobarTamano(string nombre, byte[] contenido)
@@ -841,13 +881,15 @@ public static class ArchivoCircuitoDatos
         return lista;
     }
 
-    private static JsonObject? LeerClave(SqliteConnection conexion, string clave)
+    internal static JsonObject? LeerClave(SqliteConnection conexion, string clave) => Objeto(LeerTexto(conexion, clave));
+
+    internal static string LeerTexto(SqliteConnection conexion, string clave)
     {
         using SqliteCommand cmd = conexion.CreateCommand();
         cmd.CommandText = "SELECT Valor FROM Configuracion WHERE Clave = $clave;";
         cmd.Parameters.AddWithValue("$clave", clave);
 
-        return Objeto(cmd.ExecuteScalar() as string ?? "");
+        return cmd.ExecuteScalar() as string ?? "";
     }
 
     private static JsonObject? Objeto(string json)
@@ -863,7 +905,7 @@ public static class ArchivoCircuitoDatos
     }
 
     // Solo escribe si cambia: lo mismo no viaja a los demás dispositivos.
-    private static void Poner(SqliteConnection conexion, string clave, JsonObject datos) =>
+    internal static void Poner(SqliteConnection conexion, string clave, JsonObject datos) =>
         Ejecutar(conexion,
             "INSERT INTO Configuracion (Clave, Valor) VALUES ($clave, $valor) ON CONFLICT(Clave) DO UPDATE SET Valor = excluded.Valor WHERE Valor IS NOT excluded.Valor;",
             ("$clave", clave), ("$valor", datos.ToJsonString()));
@@ -892,7 +934,7 @@ public static class ArchivoCircuitoDatos
         cmd.ExecuteNonQuery();
     }
 
-    private static string Texto(JsonObject datos, string campo) =>
+    internal static string Texto(JsonObject datos, string campo) =>
         datos[campo] is JsonValue valor
             ? valor.TryGetValue(out string? texto) ? texto ?? "" : valor.ToString()
             : "";
