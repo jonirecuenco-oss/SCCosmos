@@ -84,7 +84,22 @@
 
         <ScrollViewer x:Name="MainScrollViewer" VerticalScrollBarVisibility="Auto">
             <StackPanel Margin="{StaticResource MargenPagina}">
-                <TextBlock x:Name="TxtTitulo" Text="Visita" Style="{StaticResource TituloPagina}" Margin="0,0,0,20"/>
+                <!-- La congregación y sus visitas: la que se está viendo, resaltada -->
+                <WrapPanel Margin="0,0,0,14">
+                    <TextBlock x:Name="TxtTitulo" Text="" Style="{StaticResource TituloPagina}" Margin="0,0,24,6" VerticalAlignment="Center"/>
+                    <ItemsControl x:Name="BotonesVisitas" VerticalAlignment="Center" Focusable="False">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <ui:Button Content="{Binding Texto}" Appearance="{Binding Aspecto}" FontWeight="{Binding Grosor}" ToolTip="{Binding Fechas}" Padding="14,7" Margin="0,0,8,6" Cursor="Hand" Click="BtnVisita_Click"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </WrapPanel>
 
                 <TabControl x:Name="TabsVisita"
                             SelectedIndex="0"

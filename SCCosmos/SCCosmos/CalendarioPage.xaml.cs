@@ -53,7 +53,7 @@ namespace SCCosmos
         {
             InitializeComponent();
 
-            // La esposa del SC en el calendario solo ve "Ver visita":
+            // La esposa del SC en el calendario solo entra en las visitas:
             // sin configurar ciclo ni cargadores de meses.
             if (!PerfilAcceso.AccesoCompleto)
             {
@@ -338,24 +338,12 @@ namespace SCCosmos
 
         private SemanaCalendario delayEstado(SemanaCalendario s) => s;
 
-        private void BtnVerVisita_Click(object sender, RoutedEventArgs e)
+        // El nombre de la congregación: a la página Visitas, en esa visita.
+        private void EnlaceVisita_Click(object sender, RoutedEventArgs e)
         {
-            var boton = sender as FrameworkElement;
-            var semanaSeleccionada = boton.DataContext as SemanaCalendario;
-            if (semanaSeleccionada == null) return;
-
-            string congreCodigo = DatabaseHelper.ObtenerCodigoCongregacion(semanaSeleccionada.Congregacion);
-            if (!string.IsNullOrEmpty(congreCodigo))
+            if (sender is FrameworkElement { DataContext: SemanaCalendario semana })
             {
-                VisitasPage.CodigoPendiente = congreCodigo;
-                VisitasPage.NombrePendiente = semanaSeleccionada.Congregacion;
-                VisitasPage.MesPendiente = semanaSeleccionada.FechaMartes.ToString("yyyy-MM");
-
-                var ventanaPrincipal = Application.Current.MainWindow as MainWindow;
-                if (ventanaPrincipal != null)
-                {
-                    ventanaPrincipal.MenuPrincipal.Navigate(typeof(VisitasPage));
-                }
+                VisitasPage.Abrir(DatabaseHelper.ObtenerCodigoCongregacion(semana.Congregacion), semana.Congregacion, semana.FechaMartes);
             }
         }
 
@@ -2723,7 +2711,7 @@ namespace SCCosmos
         private void FilaSemana_Click(object sender, MouseButtonEventArgs e)
         {
             // La esposa del SC no abre la edición de la semana al pulsar
-            // la fila: en el calendario solo tiene "Ver visita".
+            // la fila: en el calendario solo tiene el enlace a la visita.
             if (!PerfilAcceso.AccesoCompleto) return;
 
             if (e.OriginalSource is DependencyObject source)

@@ -173,7 +173,11 @@ namespace SCCosmos
         public string TooltipArchivosAncianos =>
             ArchivosAncianos == 1 ? "Descargar el archivo de los ancianos" : $"Descargar los {ArchivosAncianos} archivos de los ancianos";
         public Visibility VisibilidadAsamblea => (PerfilAcceso.AccesoCompleto && Actividad == "Asamblea de circuito") ? Visibility.Visible : Visibility.Collapsed;
-        public Visibility VisibilidadVerVisita => (Actividad == "Visita" && TieneDatosImportados) ? Visibility.Visible : Visibility.Collapsed;
+
+        // En una visita, la congregación es un enlace a la página Visitas.
+        public bool EsEnlaceVisita => Actividad == "Visita" && !string.IsNullOrWhiteSpace(Congregacion);
+        public Visibility VisibilidadEnlaceVisita => EsEnlaceVisita ? Visibility.Visible : Visibility.Collapsed;
+        public Visibility VisibilidadTextoCongregacion => EsEnlaceVisita ? Visibility.Collapsed : Visibility.Visible;
         public Visibility EsClonada { get; set; } = Visibility.Collapsed;
 
         // Tareas de la semana en el Calendario (botón «Tareas»): una fila cada una.

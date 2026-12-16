@@ -123,14 +123,98 @@ namespace SCCosmos
 
             _congreCodigo = CodigoPendiente;
             _congreNombre = NombrePendiente;
-            TxtTitulo.Text = $"Visita a {_congreNombre}";
+            TxtTitulo.Text = _congreNombre;
 
-            InicializarMeses();
-            CargarS303yS2();
-            CargarAnotaciones(_mesMinisterio);
+            CargarVisita();
             AjustarVisibilidadColumnas(this.ActualWidth);
 
             if (PanelCargando != null) PanelCargando.Visibility = Visibility.Collapsed;
+        }
+
+        // Todo lo de la visita de MesPendiente.
+        private void CargarVisita()
+        {
+            PintarBotonesVisitas();
+            InicializarMeses();
+            CargarS303yS2();
+            CargarAnotaciones(_mesMinisterio);
+        }
+
+        // --- LAS VISITAS DE LA CONGREGACIÓN ---
+
+        /// <summary>
+        /// Abre la página en una visita de esa congregación (la de ese martes) o, sin martes, en la última
+        /// que se ha hecho.
+        /// </summary>
+        public static void Abrir(string codigo, string nombre, DateTime? martes)
+        {
+            if (string.IsNullOrEmpty(codigo)) return;
+
+            CodigoPendiente = codigo;
+            NombrePendiente = nombre;
+            MesPendiente = (martes ?? UltimaVisita(VisitasDe(nombre), DateTime.Today)).ToString("yyyy-MM", CultureInfo.InvariantCulture);
+
+            (Application.Current.MainWindow as MainWindow)?.MenuPrincipal.Navigate(typeof(VisitasPage));
+        }
+
+        // Todas las del calendario, por orden: las mismas «Visita 1, 2, 3…» del Archivo del circuito.
+        private static List<(string Mes, bool DeSustituto, DateTime Martes)> VisitasDe(string congregacion)
+        {
+            using var conn = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={DatabaseHelper.RutaBaseDatos};Pooling=True");
+            conn.Open();
+            return ArchivoCircuitoDatos.Visitas(conn).GetValueOrDefault((congregacion ?? "").Trim()) ?? new();
+        }
+
+        /// <summary>La última hecha (o la de esta semana); si aún no se ha hecho ninguna, la primera que venga; sin visitas, hoy.</summary>
+        public static DateTime UltimaVisita(List<(string Mes, bool DeSustituto, DateTime Martes)> visitas, DateTime hoy) =>
+            visitas.Where(v => v.Martes <= hoy).Select(v => (DateTime?)v.Martes).LastOrDefault()
+            ?? visitas.Select(v => (DateTime?)v.Martes).FirstOrDefault()
+            ?? hoy;
+
+        public class BotonVisita
+        {
+            public string Texto { get; init; }
+            public string Mes { get; init; }
+            public string Fechas { get; init; }
+            public bool Elegida { get; init; }
+            public Wpf.Ui.Controls.ControlAppearance Aspecto => Elegida ? Wpf.Ui.Controls.ControlAppearance.Primary : Wpf.Ui.Controls.ControlAppearance.Secondary;
+            public FontWeight Grosor => Elegida ? FontWeights.Bold : FontWeights.Normal;
+        }
+
+        /// <summary>Un botón por cada visita hecha (y la que se está viendo, aunque aún no haya llegado su semana).</summary>
+        public static List<BotonVisita> Botones(List<(string Mes, bool DeSustituto, DateTime Martes)> visitas, string mesElegido, DateTime hoy)
+        {
+            var es = CultureInfo.GetCultureInfo("es-ES");
+
+            return visitas
+                .Select((v, i) => (Visita: v, Numero: i + 1))
+                .Where(v => v.Visita.Martes <= hoy || v.Visita.Mes == mesElegido)
+                .Select(v => new BotonVisita
+                {
+                    Texto = $"Visita {v.Numero}",
+                    Mes = v.Visita.Mes,
+                    Elegida = v.Visita.Mes == mesElegido,
+                    Fechas = $"Del {v.Visita.Martes.ToString("d 'de' MMMM", es)} al {v.Visita.Martes.AddDays(5).ToString("d 'de' MMMM 'de' yyyy", es)}{(v.Visita.DeSustituto ? " · la hizo el sustituto (SCS)" : "")}"
+                })
+                .ToList();
+        }
+
+        private void PintarBotonesVisitas() =>
+            BotonesVisitas.ItemsSource = Botones(VisitasDe(_congreNombre), MesPendiente, DateTime.Today);
+
+        // A otra visita, sin salir de la pestaña en la que se está.
+        private void BtnVisita_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is not FrameworkElement { DataContext: BotonVisita { Elegida: false } boton }) return;
+
+            GuardarAnotaciones();
+
+            MesPendiente = boton.Mes;
+            _mesesAtrasMinisterio = 0;
+            _paginaActual = 1;
+            _paginaAntesFiltroTerritorios = 1;
+
+            CargarVisita();
         }
 
         // --- ANOTACIONES ---
@@ -569,7 +653,8 @@ namespace SCCosmos
 
             // Territorios no debe depender de la carga de Ministerio.
             // Solo evitamos que se lancen dos cargas de Territorios a la vez.
-            if (_cargandoTerritorios) return;
+            // (al terminar, se repite con la visita o el año que se haya elegido mientras tanto).
+            if (_cargandoTerritorios) { _territoriosPendientes = true; return; }
 
             _cargandoTerritorios = true;
 
@@ -620,6 +705,8 @@ namespace SCCosmos
             {
                 Perf.Registrar("Visitas.Territorios", relojTerritorios.ElapsedMilliseconds);
                 _cargandoTerritorios = false;
+
+                if (_territoriosPendientes) ActualizarUI_MesTerritorios();
             }
         }
 
@@ -6652,6 +6739,7 @@ namespace SCCosmos
             }
             else
             {
+                ListaS303.ItemsSource = null;
                 ListaS303.Visibility = Visibility.Collapsed;
                 TxtSinS303.Text = "No se ha subido la plantilla genérica del S-303.\nPor favor, súbela primero desde 'Correspondencia > Visitas a las congregaciones > Envío de S-303'.";
                 TxtSinS303.Visibility = Visibility.Visible;

@@ -292,10 +292,13 @@ public static class ArchivoCircuitoDatos
         return partes.Success ? (partes.Groups[1].Value, partes.Groups[2].Value) : null;
     }
 
-    /// <summary>Las visitas de cada congregación (por su nombre), de la primera a la última del calendario.</summary>
-    public static Dictionary<string, List<(string Mes, bool DeSustituto)>> Visitas(SqliteConnection conexion)
+    /// <summary>
+    /// Las visitas de cada congregación (por su nombre), de la primera a la última del calendario: la
+    /// «Visita 1» es la primera, también en la página Visitas.
+    /// </summary>
+    public static Dictionary<string, List<(string Mes, bool DeSustituto, DateTime Martes)>> Visitas(SqliteConnection conexion)
     {
-        var visitas = new Dictionary<string, List<(string Mes, bool DeSustituto)>>(StringComparer.CurrentCultureIgnoreCase);
+        var visitas = new Dictionary<string, List<(string Mes, bool DeSustituto, DateTime Martes)>>(StringComparer.CurrentCultureIgnoreCase);
 
         using SqliteCommand cmd = conexion.CreateCommand();
         cmd.CommandText = """
@@ -322,12 +325,12 @@ public static class ArchivoCircuitoDatos
 
             if (!visitas.TryGetValue(congregacion, out var suyas))
             {
-                visitas[congregacion] = suyas = new List<(string Mes, bool DeSustituto)>();
+                visitas[congregacion] = suyas = new List<(string Mes, bool DeSustituto, DateTime Martes)>();
             }
 
             if (!suyas.Any(v => v.Mes == mes))
             {
-                suyas.Add((mes, lector.GetString(2).Contains("de SCS", StringComparison.OrdinalIgnoreCase)));
+                suyas.Add((mes, lector.GetString(2).Contains("de SCS", StringComparison.OrdinalIgnoreCase), martes));
             }
         }
 
@@ -359,7 +362,7 @@ public static class ArchivoCircuitoDatos
             yield return new CarpetaVfs { Id = raiz, SeccionId = SeccionS303, Nombre = nombre, Fija = true };
             yield return new CarpetaVfs { Id = CarpetaEntreVisitas(codigo), SeccionId = SeccionS303, ParentId = raiz, Nombre = "Entre visitas", Fija = true };
 
-            List<(string Mes, bool DeSustituto)> suyas = visitas.GetValueOrDefault(nombre) ?? new();
+            List<(string Mes, bool DeSustituto, DateTime Martes)> suyas = visitas.GetValueOrDefault(nombre) ?? new();
 
             for (int i = 0; i < suyas.Count; i++)
             {

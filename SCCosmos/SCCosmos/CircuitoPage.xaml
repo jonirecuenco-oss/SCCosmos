@@ -181,7 +181,14 @@
 
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="Código" Binding="{Binding Codigo}" Width="65"/>
-                                    <DataGridTextColumn Header="Nombre" Binding="{Binding Nombre}" Width="140"/>
+                                    <!-- Un enlace a sus visitas (la última que se ha hecho) -->
+                                    <DataGridTemplateColumn Header="Nombre" SortMemberPath="Nombre" ClipboardContentBinding="{Binding Nombre}" Width="165">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Button Content="{Binding Nombre}" Style="{StaticResource EnlaceCongregacion}" Margin="2,0" Click="EnlaceVisitas_Click"/>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
                                     <DataGridTextColumn Header="Sección" Binding="{Binding NombreSeccion}" Width="70"/>
 
                                     <DataGridTextColumn Header="Provincia" Binding="{Binding Provincia}" Width="110"/>

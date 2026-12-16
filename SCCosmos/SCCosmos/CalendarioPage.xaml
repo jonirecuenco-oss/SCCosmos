@@ -203,15 +203,17 @@
                         </DataGridTextColumn.ElementStyle>
                     </DataGridTextColumn>
 
-                    <DataGridTextColumn Header="Congregación" Binding="{Binding CongregacionVisual}" Width="20*">
-                        <DataGridTextColumn.ElementStyle>
-                            <Style TargetType="TextBlock">
-                                <Setter Property="VerticalAlignment" Value="Center"/>
-                                <Setter Property="HorizontalAlignment" Value="Left"/>
-                                <Setter Property="Margin" Value="8,0"/>
-                            </Style>
-                        </DataGridTextColumn.ElementStyle>
-                    </DataGridTextColumn>
+                    <!-- En una visita, un enlace a la página Visitas de esa congregación, en esa visita -->
+                    <DataGridTemplateColumn Header="Congregación" SortMemberPath="CongregacionVisual" ClipboardContentBinding="{Binding CongregacionVisual}" Width="20*">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <Grid Margin="8,0">
+                                    <TextBlock Text="{Binding CongregacionVisual}" Visibility="{Binding VisibilidadTextoCongregacion}" VerticalAlignment="Center" HorizontalAlignment="Left"/>
+                                    <Button Content="{Binding CongregacionVisual}" Visibility="{Binding VisibilidadEnlaceVisita}" Style="{StaticResource EnlaceCongregacion}" ToolTip="Ver esta visita" Click="EnlaceVisita_Click"/>
+                                </Grid>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
 
                     <DataGridTextColumn Header="Tipo" Binding="{Binding Tipo}" Width="10*">
                         <DataGridTextColumn.ElementStyle>
@@ -283,11 +285,6 @@
                                     <!-- Botones de HERRAMIENTAS: Importar -->
                                     <ContentControl Margin="0,0,5,0" Visibility="{Binding VisibilidadVisita}">
                                         <ui:Button Icon="{ui:SymbolIcon ArrowUpload24}" Appearance="Secondary" Padding="6" Cursor="Hand" Click="BtnImportar_Click" ToolTip="Importar archivos (S-21 / Territorios)" Background="{Binding ColorBotonImportar}"/>
-                                    </ContentControl>
-
-                                    <!-- BOTÓN DEL OJO -->
-                                    <ContentControl Margin="0,0,5,0" Visibility="{Binding VisibilidadVerVisita}">
-                                        <ui:Button Icon="{ui:SymbolIcon ArrowRight24}" Appearance="Success" Padding="6" Cursor="Hand" Click="BtnVerVisita_Click" ToolTip="Ver datos de la congregación"/>
                                     </ContentControl>
 
                                     <ContentControl Margin="0,0,5,0" Visibility="{Binding VisibilidadAccionesSoloSC}">

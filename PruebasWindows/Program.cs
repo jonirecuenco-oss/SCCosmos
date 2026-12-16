@@ -63,6 +63,7 @@ internal static class Programa
             BajasDesdeJwHub();
             NavegadoresParaJwOrg();
             EsquemaDeUnPcNuevo();
+            BotonesDeVisitas();
             ArchivoDelCircuito();
             ResumenDeDescargas();
             ContactosDeFichaNws();
@@ -2158,6 +2159,39 @@ internal static class Programa
         Exec("DELETE FROM Documentos WHERE NombreArchivo LIKE 'grande%'");
     }
 
+    // La página Visitas: un botón por visita hecha y cambiar de una a otra.
+    private static void BotonesDeVisitas()
+    {
+        var hoy = new DateTime(2026, 12, 16);
+        var visitas = new List<(string Mes, bool DeSustituto, DateTime Martes)> { ("2025-10", false, new(2025, 10, 21)), ("2026-05", true, new(2026, 5, 19)), ("2026-12", false, new(2026, 12, 15)), ("2027-06", false, new(2027, 6, 8)) };
+        string Ver1(string mes, DateTime dia) => string.Join(" ", VisitasPage.Botones(visitas, mes, dia).Select(b => b.Elegida ? $"[{b.Texto}]" : b.Texto));
+        Ver("Visitas: un botón por cada visita hecha, con la que se está viendo resaltada", Ver1("2026-05", hoy), "Visita 1 [Visita 2] Visita 3");
+        Ver("Visitas: si se entra en una que aún no se ha hecho, sale también (con su número)", Ver1("2027-06", hoy), "Visita 1 Visita 2 Visita 3 [Visita 4]");
+        Ver("Visitas: la de esta semana cuenta desde su martes", Ver1("2025-10", new DateTime(2026, 12, 14)), "[Visita 1] Visita 2");
+        Ver("Visitas: las fechas, al pasar el ratón", string.Join(" / ", VisitasPage.Botones(visitas, "2026-12", hoy).Skip(1).Select(b => b.Fechas)), "Del 19 de mayo al 24 de mayo de 2026 · la hizo el sustituto (SCS) / Del 15 de diciembre al 20 de diciembre de 2026");
+        Ver("Circuito: entra en la última hecha; sin ninguna, en la primera que venga; sin visitas, en este mes",
+            string.Join(" ", new[] { VisitasPage.UltimaVisita(visitas, hoy), VisitasPage.UltimaVisita(visitas, new DateTime(2025, 1, 1)), VisitasPage.UltimaVisita(new(), hoy) }.Select(d => d.ToString("yyyy-MM-dd"))), "2026-12-15 2025-10-21 2026-12-16");
+        Ver("Calendario: la congregación es un enlace solo en las visitas",
+            string.Join(" ", new SemanaCalendario[] { new() { Actividad = "Visita", Congregacion = "X" }, new() { Actividad = "Visita", Congregacion = "" }, new() { Actividad = "Asamblea de circuito", SeccionAsamblea = "A" }, new() { Actividad = "Vacaciones" } }.Select(s => $"{s.EsEnlaceVisita}/{s.VisibilidadTextoCongregacion}")),
+            "True/Collapsed False/Visible False/Visible False/Visible");
+
+        // De una visita a otra en la página: cambian los datos, se guarda lo anotado y se sigue en la misma pestaña.
+        Exec("INSERT INTO Congregaciones (Codigo, Nombre) VALUES ('V1', 'Visitas Inventadas')");
+        foreach (string fecha in new[] { "2025-09-09", "2026-03-03" }) Exec($"INSERT INTO Semanas (FechaMartes, Actividad, Congregacion, Tipo) VALUES ('{fecha} 00:00:00', 'Visita', 'Visitas Inventadas', 'Visita SC')");
+        using (var c = new SqliteConnection($"Data Source={DatabaseHelper.RutaBaseDatos};Pooling=False")) { c.Open(); ArchivoCircuitoDatos.GuardarArchivo(c, ArchivoCircuitoDatos.CarpetaVisita("V1", "2025-09"), "S-303.pdf", new byte[] { 1 }); }
+        VisitasPage.CodigoPendiente = "V1"; VisitasPage.NombrePendiente = "Visitas Inventadas"; VisitasPage.MesPendiente = "2026-03";
+        var pagina = new VisitasPage(); const BindingFlags privado = BindingFlags.NonPublic | BindingFlags.Instance;
+        foreach (string campo in new[] { "_congreCodigo", "_congreNombre" }) typeof(VisitasPage).GetField(campo, privado)!.SetValue(pagina, campo == "_congreCodigo" ? "V1" : "Visitas Inventadas");
+        typeof(VisitasPage).GetMethod("CargarVisita", privado)!.Invoke(pagina, null);
+        var pestanas = (TabControl)pagina.FindName("TabsVisita"); pestanas.SelectedItem = pagina.FindName("TabS303"); var botones = (ItemsControl)pagina.FindName("BotonesVisitas"); var anotaciones = (TextBox)pagina.FindName("TxtAnotaciones");
+        string Estado() => $"{string.Join(" ", botones.Items.Cast<VisitasPage.BotonVisita>().Select(b => b.Elegida ? $"[{b.Texto}]" : b.Texto))} · S-303 {(((ItemsControl)pagina.FindName("ListaS303")).Items.Cast<VisitasPage.DocumentoS303UI>().FirstOrDefault()?.EsPlantilla == false ? "sí" : "no")} · «{anotaciones.Text}»";
+        void Pulsar(int i) => typeof(VisitasPage).GetMethod("BtnVisita_Click", privado)!.Invoke(pagina, new object[] { new Button { DataContext = botones.Items[i] }, new RoutedEventArgs() });
+        anotaciones.Text = "de marzo"; string segunda = Estado(); Pulsar(0); string primera = Estado(); Pulsar(1);
+        Ver("Visitas: al pulsar otra visita cambia todo a ella, y lo anotado se queda en la suya", $"{segunda} → {primera} → {Estado()}",
+            "Visita 1 [Visita 2] · S-303 no · «de marzo» → [Visita 1] Visita 2 · S-303 sí · «» → Visita 1 [Visita 2] · S-303 no · «de marzo»");
+        Ver("Visitas: sin salir de la pestaña en la que se estaba", ReferenceEquals(pestanas.SelectedItem, pagina.FindName("TabS303")).ToString(), "True");
+    }
+
     // Programa de la visita: en pantalla, los nombres de Configuración; en la base, «SC», «Esposa» o «Ambos».
     private static void NombresDelPrograma()
     {
@@ -2913,11 +2947,12 @@ internal static class Programa
         }
 
         Exec("INSERT INTO Congregaciones (Codigo, Nombre, DireccionSR) VALUES ('WEB1', 'Congregación Web', 'Calle del Salón 1')");
-        Exec("INSERT INTO Semanas (FechaMartes, Actividad, Congregacion) VALUES ('2026-12-01', 'Visita', 'Congregación Web')");
+        // Una visita lejana: el formulario caduca a los 15 días y estas pruebas no deben dejar de valer.
+        Exec("INSERT INTO Semanas (FechaMartes, Actividad, Congregacion) VALUES ('2036-12-02', 'Visita', 'Congregación Web')");
         string codigo = ProgramaWeb.NuevoCodigo();
-        DatabaseHelper.GuardarConfiguracion(ProgramaWeb.ClaveCodigo("WEB1", "2026-12"), codigo);
+        DatabaseHelper.GuardarConfiguracion(ProgramaWeb.ClaveCodigo("WEB1", "2036-12"), codigo);
         Ver("Enlace: ya creado para esa visita, no para otra (y sin crearlo al mirar)",
-            $"{ProgramaWebPc.TieneEnlace("WEB1", "2026-12")} {ProgramaWebPc.TieneEnlace("WEB1", "2027-01")} {DatabaseHelper.VisitasConEnlaceProgramaWeb().Contains("WEB1_2026-12")} {ProgramaWebPc.TieneEnlace("WEB1", "2027-01")}",
+            $"{ProgramaWebPc.TieneEnlace("WEB1", "2036-12")} {ProgramaWebPc.TieneEnlace("WEB1", "2037-01")} {DatabaseHelper.VisitasConEnlaceProgramaWeb().Contains("WEB1_2036-12")} {ProgramaWebPc.TieneEnlace("WEB1", "2037-01")}",
             "True False True False");
         Ver("Calendario: enlace creado e importación hecha, en verde",
             $"{new SemanaCalendario { EnlaceGenerado = true }.ColorBotonEnlace} {new SemanaCalendario().ColorBotonEnlace} {new SemanaCalendario { TieneDatosImportados = true }.ColorBotonImportar}",
@@ -2925,7 +2960,7 @@ internal static class Programa
 
         string envio = """{"version":1,"reuniones":{"entreSemana":{"hora":"19:00","lugar":""},"ancianos":{"hora":"20:00","lugar":"Calle A 1","lat":39.9,"lon":-6.1}}}""";
         string borrador = envio.Replace("{\"version\":1,", "{\"version\":1,\"borrador\":true,");
-        string Filas() => Texto("SELECT COUNT(*) FROM ProgramaVisitaV2 WHERE CongreCodigo = 'WEB1' AND MesReferencia = '2026-12'");
+        string Filas() => Texto("SELECT COUNT(*) FROM ProgramaVisitaV2 WHERE CongreCodigo = 'WEB1' AND MesReferencia = '2036-12'");
         string HoraAsm() => Texto("SELECT Hora FROM ProgramaVisitaV2 WHERE CongreCodigo = 'WEB1' AND TipoActividad = 'Reunión de A/SM'");
 
         // Los archivos de los ancianos, siempre en los datos de SCCosmos (nunca en el Archivo del circuito, aunque exista).
@@ -2933,16 +2968,16 @@ internal static class Programa
         System.IO.Directory.CreateDirectory(System.IO.Path.Combine(archivoCircuito, "1 - 2 - S-303 y S-2", "7 - Congregación Web"));
         DatabaseHelper.GuardarConfiguracion("RutaArchivoCircuito", archivoCircuito);
         Ver("Archivos de los ancianos: en %LocalAppData%\\SCCosmos, no en el Archivo del circuito",
-            ProgramaWebPc.CarpetaArchivos("WEB1", "2026-12"),
-            System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SCCosmos", "Archivos de los ancianos", "Congregación Web", "Diciembre 2026"));
+            ProgramaWebPc.CarpetaArchivos("WEB1", "2036-12"),
+            System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SCCosmos", "Archivos de los ancianos", "Congregación Web", "Diciembre 2036"));
         DatabaseHelper.GuardarConfiguracion("RutaArchivoCircuito", "");
         try { System.IO.Directory.Delete(archivoCircuito, true); } catch { }
 
-        string Enviado() => DatabaseHelper.ObtenerConfiguracion(ProgramaWeb.ClaveEnviado("WEB1", "2026-12"), "");
+        string Enviado() => DatabaseHelper.ObtenerConfiguracion(ProgramaWeb.ClaveEnviado("WEB1", "2036-12"), "");
         Ver("Web recibido: el borrador se guarda y no toca el programa",
-            $"{ProgramaWebPc.Recibir(codigo, borrador)} {ProgramaWebPc.Recibido("WEB1", "2026-12")?.Completo} {Filas()} [{Enviado()}]", "True False 0 []");
+            $"{ProgramaWebPc.Recibir(codigo, borrador)} {ProgramaWebPc.Recibido("WEB1", "2036-12")?.Completo} {Filas()} [{Enviado()}]", "True False 0 []");
         Ver("Web recibido: lo enviado pasa solo al programa",
-            $"{ProgramaWebPc.Recibir(codigo, envio)} {ProgramaWebPc.Recibido("WEB1", "2026-12")?.Completo} {Filas()} {ProgramaWebPc.Aplicado("WEB1", "2026-12").HasValue}", "True True 2 True");
+            $"{ProgramaWebPc.Recibir(codigo, envio)} {ProgramaWebPc.Recibido("WEB1", "2036-12")?.Completo} {Filas()} {ProgramaWebPc.Aplicado("WEB1", "2036-12").HasValue}", "True True 2 True");
         string enviadoAntes = Enviado();
         Ver("Web recibido: al pulsar «Enviar» se apunta cuándo (para avisar en el móvil)",
             $"{ProgramaWeb.LeerEnviado(enviadoAntes)?.Cuando.Date == DateTime.Today} {ProgramaWebPc.EstadoJson(codigo) == "{\"enviado\":\"" + enviadoAntes + "\"}"} {ProgramaWebPc.EstadoJson(ProgramaWeb.NuevoCodigo()) is null}",
@@ -2956,9 +2991,9 @@ internal static class Programa
         Ver("Web recibido: al reenviarlo, el programa se actualiza", HoraAsm(), "20:30");
         Exec("UPDATE ProgramaVisitaV2 SET Hora = '21:00' WHERE CongreCodigo = 'WEB1' AND TipoActividad = 'Reunión de A/SM'");
         ProgramaWebPc.Recibir(codigo, envio);
-        Ver("Web recibido: con cambios a mano, no se pisa", $"{HoraAsm()} {ProgramaWebPc.ProgramaSinTocar("WEB1", "2026-12")}", "21:00 False");
-        DatabaseHelper.GuardarConfiguracion(ProgramaWeb.ClaveRecibido("WEB1", "2026-12"), "{\"recibido\":\"2026-11-17T10:00:00\",\"datos\":{\"version\":1}}");
-        Ver("Web recibido: lo guardado antes de los borradores cuenta como enviado", ProgramaWebPc.Recibido("WEB1", "2026-12")?.Completo, true);
+        Ver("Web recibido: con cambios a mano, no se pisa", $"{HoraAsm()} {ProgramaWebPc.ProgramaSinTocar("WEB1", "2036-12")}", "21:00 False");
+        DatabaseHelper.GuardarConfiguracion(ProgramaWeb.ClaveRecibido("WEB1", "2036-12"), "{\"recibido\":\"2026-11-17T10:00:00\",\"datos\":{\"version\":1}}");
+        Ver("Web recibido: lo guardado antes de los borradores cuenta como enviado", ProgramaWebPc.Recibido("WEB1", "2036-12")?.Completo, true);
 
         // Servidor del formulario elegido en Configuración: todos los enlaces van a él y nadie lo cambia.
         Ver("Servidor: direcciones aceptadas",
@@ -2968,11 +3003,11 @@ internal static class Programa
         DatabaseHelper.GuardarConfiguracion(ProgramaWeb.ClaveDireccion, "https://otro-pc.ts.net");
         ProgramaWebPc.ElegirServidor("servidor.ejemplo.org");
         Ver("Servidor elegido: los enlaces van a él (también en la clave que leen las versiones anteriores)",
-            $"{ProgramaWebPc.DireccionPublica()} {ProgramaWebPc.Enlace("WEB1", "2026-12")} {DatabaseHelper.ObtenerConfiguracion(ProgramaWeb.ClaveDireccion, "")} {ProgramaWeb.DireccionEnlaces(c => DatabaseHelper.ObtenerConfiguracion(c, ""))}",
+            $"{ProgramaWebPc.DireccionPublica()} {ProgramaWebPc.Enlace("WEB1", "2036-12")} {DatabaseHelper.ObtenerConfiguracion(ProgramaWeb.ClaveDireccion, "")} {ProgramaWeb.DireccionEnlaces(c => DatabaseHelper.ObtenerConfiguracion(c, ""))}",
             $"https://servidor.ejemplo.org https://servidor.ejemplo.org/programa/{codigo} https://servidor.ejemplo.org https://servidor.ejemplo.org");
         Ver("Cambio de servidor: los enlaces que aún valen, con la dirección nueva",
             string.Join("|", ProgramaWebPc.EnlacesActivos().Select(a => $"{a.Congregacion} {a.Mes} {a.Enlace}")),
-            $"WEB1 2026-12 https://servidor.ejemplo.org/programa/{codigo}");
+            $"WEB1 2036-12 https://servidor.ejemplo.org/programa/{codigo}");
         Ver("Cambio de servidor: este PC manda los enlaces antiguos al elegido (lo de dentro del PC, no)",
             $"{ProgramaWebPc.DestinoRedireccion("pc-viejo.tail.ts.net") ?? "aquí"} {ProgramaWebPc.DestinoRedireccion("servidor.ejemplo.org") ?? "aquí"} {ProgramaWebPc.DestinoRedireccion("localhost:47320") ?? "aquí"}",
             "https://servidor.ejemplo.org aquí aquí");
@@ -2987,13 +3022,13 @@ internal static class Programa
         Ver("Comidas: sin elegir en la congregación, las de Configuración", ComidasWeb1(), "Jueves,Viernes False");
         ProgramaWebPc.GuardarDiasComida("WEB1", new[] { "Domingo", "Viernes" });
         Ver("Comidas: las propias de la congregación, también en el enlace",
-            $"{ComidasWeb1()} {ProgramaWebPc.DatosVisitaJson(codigo, "WEB1", "2026-12").Contains("\"diasComida\":[\"Viernes\",\"Domingo\"]")}",
+            $"{ComidasWeb1()} {ProgramaWebPc.DatosVisitaJson(codigo, "WEB1", "2036-12").Contains("\"diasComida\":[\"Viernes\",\"Domingo\"]")}",
             "Viernes,Domingo True True");
         Ver("Comidas: al recibirlo, solo las de los días de esa congregación",
             string.Join(",", ProgramaWebPc.EventosRecibidos("WEB1", "{\"version\":1,\"comidas\":[{\"dia\":\"Jueves\",\"familia\":\"A\"},{\"dia\":\"Viernes\",\"familia\":\"B\"}]}").Select(e => e.DiaSemana)),
             "Viernes");
         ProgramaWebPc.GuardarDiasComida("WEB1", Array.Empty<string>());
-        Ver("Comidas: ningún día con esa congregación", $"{ComidasWeb1()} {ProgramaWebPc.DatosVisitaJson(codigo, "WEB1", "2026-12").Contains("\"diasComida\":[]")}", " True True");
+        Ver("Comidas: ningún día con esa congregación", $"{ComidasWeb1()} {ProgramaWebPc.DatosVisitaJson(codigo, "WEB1", "2036-12").Contains("\"diasComida\":[]")}", " True True");
         ProgramaWebPc.GuardarDiasComida("WEB1", null);
         Ver("Comidas: «Como en Configuración» vuelve a las generales", ComidasWeb1(), "Jueves,Viernes False");
         DatabaseHelper.GuardarConfiguracion(ProgramaWeb.ClaveDiasComida, "");
@@ -3002,7 +3037,7 @@ internal static class Programa
         // (la S-28): se marcan en Circuito y el formulario lo recibe.
         string Tipos()
         {
-            string datos = ProgramaWebPc.DatosVisitaJson(codigo, "WEB1", "2026-12");
+            string datos = ProgramaWebPc.DatosVisitaJson(codigo, "WEB1", "2036-12");
             return $"{datos.Contains("\"contacto\":true")} {datos.Contains("\"coordinadoraIdioma\":true")}";
         }
         string sinMarcar = Tipos();
@@ -3036,10 +3071,10 @@ internal static class Programa
             nuevo + " aquí");
 
         string carpetaVieja = Path.Combine(Path.GetTempPath(), "sccosmos_servidor_viejo_" + Guid.NewGuid().ToString("N"));
-        string carpetaNueva = ProgramaWebPc.CarpetaArchivos("WEB1", "2026-12");
+        string carpetaNueva = ProgramaWebPc.CarpetaArchivos("WEB1", "2036-12");
         Directory.CreateDirectory(Path.Combine(carpetaVieja, "S-88"));
         File.WriteAllText(Path.Combine(carpetaVieja, "S-88", "S-88 inventado.pdf"), "%PDF-1.4 prueba");
-        string claveArchivos = ProgramaWeb.ClaveArchivos("WEB1", "2026-12");
+        string claveArchivos = ProgramaWeb.ClaveArchivos("WEB1", "2036-12");
         string Anotado() => DatabaseHelper.ObtenerConfiguracion(claveArchivos, "");
         var config = typeof(SincronizacionRed).GetField("_config", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
 
@@ -3052,7 +3087,7 @@ internal static class Programa
             DatabaseHelper.GuardarConfiguracion(claveArchivos, enElViejo);
 
             ProgramaWebPc.TraerArchivosDelServidorAnteriorAsync().Wait();
-            string apagado = $"{Anotado() == enElViejo} {ProgramaWebPc.ArchivosSubidos("WEB1", "2026-12")}";
+            string apagado = $"{Anotado() == enElViejo} {ProgramaWebPc.ArchivosSubidos("WEB1", "2036-12")}";
 
             using (var servidor = new ServidorProgramaWeb(47396, c => c == codigo ? "{}" : null, (_, _) => true, "<html></html>", c => c == codigo ? carpetaVieja : null)
                    {
@@ -3065,15 +3100,15 @@ internal static class Programa
             }
 
             Ver("Cambio de servidor: con el anterior apagado no se pierde nada; encendido, sus archivos pasan al nuevo y quedan anotados en él",
-                $"{apagado} | {File.Exists(Path.Combine(carpetaNueva, "S-88", "S-88 inventado.pdf"))} {Anotado()} {ProgramaWebPc.ArchivosDeVisita("WEB1", "2026-12")}",
+                $"{apagado} | {File.Exists(Path.Combine(carpetaNueva, "S-88", "S-88 inventado.pdf"))} {Anotado()} {ProgramaWebPc.ArchivosDeVisita("WEB1", "2036-12")}",
                 $"True 0 | True {{\"n\":1,\"en\":\"{nuevo}\"}} (1, )");
 
             // El anterior vuelve a arrancar, con su copia: ni pisa lo anotado ni ofrece la suya.
             ProgramaWebPc.DireccionPropiaParaPruebas = "https://viejo.tail.ts.net";
             ProgramaWebPc.DireccionTailscale();
-            ProgramaWebPc.AnotarArchivos("WEB1", "2026-12", alArrancar: true);
+            ProgramaWebPc.AnotarArchivos("WEB1", "2036-12", alArrancar: true);
             Ver("Cambio de servidor: el anterior, al arrancar, no pisa lo anotado y descarga del nuevo",
-                $"{Anotado()} {ProgramaWebPc.ArchivosDeVisita("WEB1", "2026-12")}",
+                $"{Anotado()} {ProgramaWebPc.ArchivosDeVisita("WEB1", "2036-12")}",
                 $"{{\"n\":1,\"en\":\"{nuevo}\"}} (1, {nuevo})");
         }
         finally
@@ -3380,8 +3415,8 @@ internal static class Programa
             "/search/2/search/calle%201%202%20cantavieja.json True");
 
         // En el PC: Google si tiene su clave; si no, TomTom; si no, la página busca con OpenStreetMap.
-        string codigo = DatabaseHelper.ObtenerConfiguracion(ProgramaWeb.ClaveCodigo("WEB1", "2026-12"), "");
-        string Buscador() => System.Text.RegularExpressions.Regex.Match(ProgramaWebPc.DatosVisitaJson(codigo, "WEB1", "2026-12"), "\"buscador\":\"([a-z]*)\"").Groups[1].Value;
+        string codigo = DatabaseHelper.ObtenerConfiguracion(ProgramaWeb.ClaveCodigo("WEB1", "2036-12"), "");
+        string Buscador() => System.Text.RegularExpressions.Regex.Match(ProgramaWebPc.DatosVisitaJson(codigo, "WEB1", "2036-12"), "\"buscador\":\"([a-z]*)\"").Groups[1].Value;
         Ver("Buscador: sin claves, OpenStreetMap (el PC no pregunta a nadie)",
             $"[{Buscador()}] {ProgramaWebPc.SugerenciasAsync(codigo, "cantavieja", "sesion-1234", CancellationToken.None).Result is null}",
             "[] True");

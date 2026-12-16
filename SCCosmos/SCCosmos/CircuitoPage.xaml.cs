@@ -401,6 +401,15 @@ namespace SCCosmos
             }
         }
 
+        // El nombre: a la página Visitas, en la última visita que se ha hecho.
+        private void EnlaceVisitas_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is FrameworkElement { DataContext: Congregacion congregacion })
+            {
+                VisitasPage.Abrir(congregacion.Codigo, congregacion.Nombre, null);
+            }
+        }
+
         private void BtnEditarCongregacion_Click(object sender, RoutedEventArgs e)
         {
             if (sender is FrameworkElement boton && boton.Tag is Congregacion congreSeleccionada)
