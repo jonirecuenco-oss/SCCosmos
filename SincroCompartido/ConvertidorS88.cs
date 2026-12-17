@@ -336,9 +336,17 @@ public static class ConvertidorS88
         datos.Add(new Dato($"{(indice < 4 ? anio - 1 : anio):0000}-{mes:00}", tipo, reuniones, asistencia));
     }
 
-    /// <summary>El año de servicio (el último que se lee: «2025», «2.025», «2024-2025», «2024/25»).</summary>
+    /// <summary>El año de servicio (el último que se lee: «2025», «2.025», «2024-2025», «2024/25», «24.25»).</summary>
     public static int? Anio(string texto)
     {
+        // «24.25», con un punto en medio: los dos años, si son seguidos («95.25» es un promedio).
+        if (Regex.Match(texto, @"^\s*(?:20)?(\d\d)\s*\.\s*(?:20)?(\d\d)\s*$") is { Success: true } dos
+            && int.Parse(dos.Groups[2].Value, CultureInfo.InvariantCulture) is int ultimo
+            && ultimo == int.Parse(dos.Groups[1].Value, CultureInfo.InvariantCulture) + 1)
+        {
+            return 2000 + ultimo;
+        }
+
         List<int> anios = Regex.Matches(texto.Replace(".", "").Replace(" ", ""), @"\d+")
             .Select(m => m.Value.Length == 2 ? 2000 + int.Parse(m.Value, CultureInfo.InvariantCulture)
                 : m.Value.Length == 4 ? int.Parse(m.Value, CultureInfo.InvariantCulture)

@@ -152,7 +152,7 @@ internal static partial class Programa
                 w.Write("<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body>"
                     + Parrafo("REGISTRO DE ASIGNACIÓN DE TERRITORIO") + anio + Parrafo("CEDRILLAS")
                     + Tabla(cabecera,
-                        Nombres("1", "24/3/25", "Ana Ruiz", "Luis Pérez"), Fechas("1/10/25", "5/11/25", "10/1/26"),
+                        Nombres("1", "24/3/25", "Ana Ruiz", "Lope Pérez"), Fechas("1/10/25", "5/11/25", "10/1/26"),
                         Nombres("2", "Marzo 25"), Fechas(),
                         Nombres("3", "", "Eva"))
                     + Parrafo("*Cuando comience una nueva página, anote en esta columna la última fecha")
@@ -164,7 +164,7 @@ internal static partial class Programa
 
             Ver("S-13 Word: zonas, asignaciones con sus fechas, la tabla que sigue en otra página, el territorio partido y los números cortados",
                 string.Join(" / ", ConvertidorS13.ConvertirArchivo(ruta).Select(t => $"{t.Nombre} {t.AsignadoA} {t.FechaAsignado}-{t.FechaCompletado} {t.UltimaFechaCompletado}".Trim())),
-                "1 Cedrillas Ana Ruiz 01/10/2025-05/11/2025 24/03/2025 / 1 Cedrillas Luis Pérez 10/01/2026- 24/03/2025 / 2 Cedrillas  - 03/2025 / 3 Cedrillas Eva Gil 02/02/2026- / 4 Cedrillas Pablo Mora 03/02/2026-04/03/2026"
+                "1 Cedrillas Ana Ruiz 01/10/2025-05/11/2025 24/03/2025 / 1 Cedrillas Lope Pérez 10/01/2026- 24/03/2025 / 2 Cedrillas  - 03/2025 / 3 Cedrillas Eva Gil 02/02/2026- / 4 Cedrillas Pablo Mora 03/02/2026-04/03/2026"
                 + " / 1 Aliaga Eva Gil 07/07/2026- / TIENDAS-1-… Ana Ruiz 01/05/2026- / TIENDAS-1-… (2) Ana Ruiz 02/05/2026-");
             Ver("S-13 Word: se reconoce por su nombre (el aviso de que Word lo tiene abierto, no)",
                 $"{ConvertidorS13.EsArchivoDeTerritorios(ruta)} {ConvertidorS13.EsArchivoDeTerritorios("~$S-13.docx")} {ConvertidorS13.EsArchivoDeTerritorios("Programa.docx")}", "True False False");
@@ -197,13 +197,13 @@ internal static partial class Programa
                     foreach (var f in filas) { Letras(41, y, f.Numero); if (f.Debajo.Length > 0) Letras(41, y + 11, f.Debajo); Letras(124, y + 4, "11/09/2025"); Letras(201, y - 3, f.Nombre); Letras(183, y + 12, f.Asignado); y += 40; }
                     Letras(41, 800, "S-13-S");
                 }
-                Pagina("", ("Ced-1", "Cedrillas", "Ana Ruiz", "01/02/2026"), ("T-1-ALIA…", "", "Luis Pérez", "03/02/2026"), ("T-1", "ALIAGA", "Eva Gil", "04/02/2026"), ("T-1", "GEA", "Pablo Mora", "05/02/2026"));
+                Pagina("", ("Ced-1", "Cedrillas", "Ana Ruiz", "01/02/2026"), ("T-1-ALIA…", "", "Lope Pérez", "03/02/2026"), ("T-1", "ALIAGA", "Eva Gil", "04/02/2026"), ("T-1", "GEA", "Pablo Mora", "05/02/2026"));
                 Pagina("ALCALÁ DE LA SELVA", ("1", "", "Ana Ruiz", "01/03/2026"), ("2", "", "Eva Gil", "02/03/2026"));
             }
 
             Ver("S-13 PDF: códigos con su pueblo, la zona encima del título y sin el «S-13-S» del pie",
                 string.Join(" / ", ConvertidorS13.ConvertirArchivo(ruta).Select(t => $"{t.Nombre}: {t.AsignadoA} {t.FechaAsignado}")),
-                "Ced-1 Cedrillas: Ana Ruiz 01/02/2026 / T-1-ALIA…: Luis Pérez 03/02/2026 / T-1 ALIAGA: Eva Gil 04/02/2026 / T-1 GEA: Pablo Mora 05/02/2026 / 1 Alcalá de la Selva: Ana Ruiz 01/03/2026 / 2 Alcalá de la Selva: Eva Gil 02/03/2026");
+                "Ced-1 Cedrillas: Ana Ruiz 01/02/2026 / T-1-ALIA…: Lope Pérez 03/02/2026 / T-1 ALIAGA: Eva Gil 04/02/2026 / T-1 GEA: Pablo Mora 05/02/2026 / 1 Alcalá de la Selva: Ana Ruiz 01/03/2026 / 2 Alcalá de la Selva: Eva Gil 02/03/2026");
         }
         finally { try { File.Delete(ruta); } catch (IOException) { } }
     }
@@ -235,8 +235,8 @@ internal static partial class Programa
             Fila(4, T("B4", "Entregado/Devuelto"), F("C4", 2026, 1, 5), F("D4", 2026, 2, 6), F("E4", 2026, 3, 7)));
 
         Ver("S-13 Excel: un tablero por pueblo, cada territorio con el suyo",
-            Leer(Tablero("Cedrillas", "Ana Ruiz"), Tablero("ALIAGA", "Luis Pérez")),
-            "1 Cedrillas: Ana Ruiz 05/01/2026-06/02/2026 / 1 Aliaga: Luis Pérez 05/01/2026-06/02/2026 / 2 Cedrillas: Eva Gil 07/03/2026- / 2 Aliaga: Eva Gil 07/03/2026-");
+            Leer(Tablero("Cedrillas", "Ana Ruiz"), Tablero("ALIAGA", "Lope Pérez")),
+            "1 Cedrillas: Ana Ruiz 05/01/2026-06/02/2026 / 1 Aliaga: Lope Pérez 05/01/2026-06/02/2026 / 2 Cedrillas: Eva Gil 07/03/2026- / 2 Aliaga: Eva Gil 07/03/2026-");
         Ver("S-13 Excel: el formulario con «NÚMERO», los números como «1.0» y el pueblo con su código debajo",
             Leer(Hoja(
                 Fila(4, T("A4", "NÚMERO"), T("B4", "Última fecha en que se completó"), T("C4", "Asignado a")),

@@ -172,7 +172,7 @@ internal static partial class Programa
                 NombresPersona.Equivalentes("( INVENTADA . )  ANA", "( INVENTADA )   ANA"),
                 NombresPersona.Equivalentes("( FICTICIA )  Mª LUZ", "( FICTICIA )   MARIA  LUZ"),
                 NombresPersona.Equivalentes("( FICTICIA ) M.ª LUZ", "Luz María Ficticia"),
-                NombresPersona.Equivalentes("PRUEBA-EJEMPLO.  LUIS", "PRUEBA - EJEMPLO .   LUIS"),
+                NombresPersona.Equivalentes("PRUEBA-EJEMPLO.  LOPE", "PRUEBA - EJEMPLO .   LOPE"),
                 NombresPersona.Equivalentes("( FICTICIA )  MIRIAN", "( FICTICIA )   MIRIAM"),
                 NombresPersona.UnaLetraDistinta("( FICTICIA )  MIRIAN", "( FICTICIA )   MIRIAM"),
                 NombresPersona.UnaLetraDistinta("( FICTICIO ) LUCI0", "( FICTICIO ) LUCIO"),
@@ -193,7 +193,7 @@ internal static partial class Programa
         {
             T("( INVENTADA . )  ANA", "2026"), T("( INVENTADA )   ANA", "2027"),
             T("( FICTICIA )  Mª LUZ", "2026"), T("( FICTICIA )   MARIA  LUZ", "2027"),
-            T("PRUEBA-EJEMPLO.  LUIS", "2026"), T("PRUEBA - EJEMPLO .   LUIS", "2027"),
+            T("PRUEBA-EJEMPLO.  LOPE", "2026"), T("PRUEBA - EJEMPLO .   LOPE", "2027"),
             T("( FICTICIA )  MIRIAN", "2026"), T("( FICTICIA )   MIRIAM", "2027"),
             T("Pérez Ficticio, Rosa", "2027", "01/01/1950"), T("Rosa Ficticio Pérez", "2027", "01/01/1990"),
         }, null, "2026-12");
@@ -201,7 +201,7 @@ internal static partial class Programa
         string Filas() => string.Join(" | ", nuevos.Select(n => $"{n.NombreVisual} [{n.Tarjetas.Count}]{(n.Sugerencia != null ? " ?" : "")}"));
         Ver("ventana: las variantes, una fila (con el nombre de la más reciente); una letra distinta, dos; del mismo año, dos (y sin nadie en la base, no se propone unir)",
             Filas(),
-            "( INVENTADA )   ANA [2] | ( FICTICIA )   MARIA  LUZ [2] | PRUEBA - EJEMPLO .   LUIS [2] | ( FICTICIA )   MIRIAM [1] | Pérez Ficticio, Rosa [1] | Rosa Ficticio Pérez [1] | ( FICTICIA )  MIRIAN [1]");
+            "( INVENTADA )   ANA [2] | ( FICTICIA )   MARIA  LUZ [2] | PRUEBA - EJEMPLO .   LOPE [2] | ( FICTICIA )   MIRIAM [1] | Pérez Ficticio, Rosa [1] | Rosa Ficticio Pérez [1] | ( FICTICIA )  MIRIAN [1]");
 
         // «Unir con…»: solo quien ya está en la base (con tarjeta o sin ella), con su porcentaje y de más
         // a menos; las otras nuevas, no. Un matrimonio comparte apellidos: el sexo y las fechas lo bajan.
@@ -398,7 +398,7 @@ internal static partial class Programa
                 {
                     ("4-1", "5/26", "Ana Ruiz", "29/8/2026", "20/10/2026"),
                     ("4-2", "4/25", "", "", ""),
-                    ("4-20", "9/25", "Luis Pérez", "2/7/2026", "")
+                    ("4-20", "9/25", "Lope Pérez", "2/7/2026", "")
                 });
                 Formulario(938, "LAS MORERAS - LA CAÑADA", new[] { ("10-1", "2/26", "Eva Gil", "29/8/2026", "") });
                 Pagina(1043);
@@ -420,7 +420,7 @@ internal static partial class Programa
                 true);
             Ver("S-13 PDF: asignado, fechas y última fecha (el número «4-20» no es una fecha; sin asignar, solo la última)",
                 string.Join(" / ", new[] { "4-1 Paseo Fluvial - Av. Perú", "4-2 Paseo Fluvial - Av. Perú", "4-20 Paseo Fluvial - Av. Perú", "10-1 Las Moreras - La Cañada", "AH1", "AH2" }.Select(Datos)),
-                "Ana Ruiz|29/08/2026|20/10/2026|05/2026 / |||04/2025 / Luis Pérez|02/07/2026||09/2025 / Eva Gil|29/08/2026||02/2026 / Pablo Mora|01/09/2026||03/2026 / |||02/2026");
+                "Ana Ruiz|29/08/2026|20/10/2026|05/2026 / |||04/2025 / Lope Pérez|02/07/2026||09/2025 / Eva Gil|29/08/2026||02/2026 / Pablo Mora|01/09/2026||03/2026 / |||02/2026");
         }
         finally { try { Directory.Delete(carpeta, true); } catch (IOException) { } }
     }
@@ -471,7 +471,7 @@ internal static partial class Programa
 
                 Texto(34, 330, "Año  de servicio:      26/27          SANTA EULALIA");
                 Encabezado(353);
-                Fila(399, "1", "4/4/26", "Luis Pérez", "25/7/26", "");
+                Fila(399, "1", "4/4/26", "Lope Pérez", "25/7/26", "");
                 Fila(431, "2", "1/1/26", "", "", "");
                 Texto(33, 451, "S-13-S 1/22");
             }
@@ -483,7 +483,7 @@ internal static partial class Programa
                 "1 Aliaga, 2 Aliaga, 1 Cedrillas, 1 Santa Eulalia, 2 Santa Eulalia");
             Ver("S-13 PDF por zonas (Word): asignado, fechas y última fecha (el pie «1/22» no es la última fecha)",
                 string.Join(" / ", lista.Select(t => $"{t.AsignadoA}|{t.FechaAsignado}|{t.FechaCompletado}|{t.UltimaFechaCompletado}")),
-                "|||24/01/2026 / Ana Ruiz|05/03/2026|09/04/2026|03/02/2026 / Eva Gil|11/06/2026|01/10/2026|21/10/2025 / Luis Pérez|25/07/2026||04/04/2026 / |||01/01/2026");
+                "|||24/01/2026 / Ana Ruiz|05/03/2026|09/04/2026|03/02/2026 / Eva Gil|11/06/2026|01/10/2026|21/10/2025 / Lope Pérez|25/07/2026||04/04/2026 / |||01/01/2026");
         }
         finally { try { Directory.Delete(carpeta, true); } catch (IOException) { } }
     }
@@ -510,7 +510,7 @@ internal static partial class Programa
             {
                 void Entrada(string nombre, string xml) { using var w = new StreamWriter(zip.CreateEntry(nombre).Open()); w.Write(xml); }
                 Entrada("xl/worksheets/sheet1.xml", Hoja(2026,
-                    Fila(8, T("B8", "T 1"), F("C8", 2025, 11, 1), T("D8", "Ana Ruiz"), T("F8", "Luis Pérez"), T("H8", "Luis Pérez")),
+                    Fila(8, T("B8", "T 1"), F("C8", 2025, 11, 1), T("D8", "Ana Ruiz"), T("F8", "Lope Pérez"), T("H8", "Lope Pérez")),
                     Fila(9, F("D9", 2025, 10, 1), F("E9", 2025, 11, 1), F("F9", 2026, 1, 10), "<c r=\"H9\"><v>3</v></c>"),
                     Fila(10, T("B10", "T 2"), T("D10", "Eva Gil")),
                     Fila(11, F("D11", 2025, 9, 5), F("E11", 2026, 2, 1)),
@@ -526,7 +526,7 @@ internal static partial class Programa
             string Vueltas(string nombre) => string.Join(" / ", lista.Where(t => t.Nombre == nombre).Select(t => $"{t.AsignadoA} {t.FechaAsignado}-{t.FechaCompletado}"));
 
             Ver("S-13 Excel: filas (sin las columnas propias)", lista.Count, 4);
-            Ver("S-13 Excel: lo de las dos hojas, una vez", Vueltas("T 1"), "Ana Ruiz 01/10/2025-01/11/2025 / Luis Pérez 10/01/2026-");
+            Ver("S-13 Excel: lo de las dos hojas, una vez", Vueltas("T 1"), "Ana Ruiz 01/10/2025-01/11/2025 / Lope Pérez 10/01/2026-");
             Ver("S-13 Excel: pasa de una hoja a otra", Vueltas("T 2"), "Eva Gil 01/08/2025-01/02/2026");
             Ver("S-13 Excel: territorio sin asignaciones", lista.Where(t => t.Nombre == "T 3").Select(t => t.AsignadoA + "|" + t.UltimaFechaCompletado).FirstOrDefault(), "|01/05/2024");
         }
@@ -555,7 +555,7 @@ internal static partial class Programa
                 "Nombre;Apellidos;Teléfono;Email;Dirección;C.P.;Localidad;Contacto de emergencia",
                 "Ana;Ruiz Gil;600 111 222;ana@correo.es;C/ Mayor, 5;3800;Alcoy;María (madre) 600 123 456",
                 "Nombre;Apellidos;Teléfono;Email;Dirección;C.P.;Localidad;Contacto de emergencia",
-                "Luis;Pérez Sanz;;;;;;",
+                "Lope;Pérez Sanz;;;;;;",
                 "Eva;Gil Toro;965 000 111;;\"Plaza Sol; 3\";03800;Alcoy;"), new System.Text.UTF8Encoding(true));
             var tablaCsv = ConvertidorContactos.Leer(csv).Single();
             Ver("Contactos CSV: fila de títulos (tras el rótulo) y sin la marca del principio",
@@ -571,13 +571,13 @@ internal static partial class Programa
             string sinTitulos = Path.Combine(carpeta, "sin_titulos.csv");
             File.WriteAllText(sinTitulos, string.Join("\n",
                 "1;Ana Ruiz Gil;C/ Mayor 5;03800 Alcoy;600 111 222;ana@correo.es;María Gil 611 222 333",
-                "2;Luis Pérez Sanz;Avda. Sol 3;03800 Alcoy;965 000 111;;Juan Pérez 622 333 444",
+                "2;Lope Pérez Sanz;Avda. Sol 3;03800 Alcoy;965 000 111;;Juan Pérez 622 333 444",
                 "3;Eva Gil Toro;Plaza Luna 7;03800 Alcoy;633 444 555;eva@correo.es;Rosa Toro 644 555 666"));
             var analisisSinTitulos = ConvertidorContactos.Analizar(ConvertidorContactos.Leer(sinTitulos).Single());
             Ver("Contactos sin títulos: qué es cada columna por lo que contiene",
                 string.Join(",", analisisSinTitulos.Columnas), "Ignorar,NombreCompleto,Direccion,Localidad,Telefono,Email,ContactoEmergencia");
             Ver("Contactos sin títulos: el contacto de emergencia y su teléfono, aparte",
-                Fila(ConvertidorContactos.Contactos(analisisSinTitulos)[1]), "Luis Pérez Sanz|965 000 111||Avda. Sol 3, 03800 Alcoy|Juan Pérez|622 333 444");
+                Fila(ConvertidorContactos.Contactos(analisisSinTitulos)[1]), "Lope Pérez Sanz|965 000 111||Avda. Sol 3, 03800 Alcoy|Juan Pérez|622 333 444");
 
             const string H = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
             static string T(string r, string texto) => $"<c r=\"{r}\" t=\"inlineStr\"><is><t>{texto}</t></is></c>";
@@ -596,7 +596,7 @@ internal static partial class Programa
                 Entrada("xl/worksheets/sheet1.xml", $"<worksheet xmlns=\"{H}\"><sheetData>"
                     + R(1, T("A1", "Grupo 1"))
                     + R(2, S("A2", 0), S("B2", 1), T("C2", "C.P."), S("D2", 0), S("E2", 1), T("F2", "C.P."))
-                    + R(3, T("A3", "Ana Ruiz"), N("B3", "6.00111222E8"), N("C3", "3800"), T("D3", "Luis Pérez"), T("E3", "965 000 111"))
+                    + R(3, T("A3", "Ana Ruiz"), N("B3", "6.00111222E8"), N("C3", "3800"), T("D3", "Lope Pérez"), T("E3", "965 000 111"))
                     + "</sheetData></worksheet>");
                 Entrada("xl/worksheets/sheet2.xml", $"<worksheet xmlns=\"{H}\"><sheetData>"
                     + R(1, T("A1", "Nombre y apellidos"), T("B1", "Email"))
@@ -607,7 +607,7 @@ internal static partial class Programa
             Ver("Contactos Excel: las hojas en su orden y las listas una al lado de otra, separadas",
                 string.Join(", ", ConvertidorContactos.Leer(xlsx).Select(t => t.Nombre)), "Grupo 2, Grupo 1 (1), Grupo 1 (2)");
             Ver("Contactos Excel: teléfono y código postal guardados como número; la misma persona en dos hojas, una vez",
-                Contactos(xlsx), "Eva Gil||eva@correo.es||| / Ana Ruiz|600111222|ana@correo.es|03800|| / Luis Pérez|965 000 111||||");
+                Contactos(xlsx), "Eva Gil||eva@correo.es||| / Ana Ruiz|600111222|ana@correo.es|03800|| / Lope Pérez|965 000 111||||");
 
             const string W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
             static string P(string texto) => "<w:p>" + string.Concat(texto.Split('\t').Select((t, i) =>
@@ -628,35 +628,35 @@ internal static partial class Programa
                 F(C("LISTA DEL GRUPO", 3)),
                 F(C("Nombre"), C("Teléfono"), C("Persona de contacto")),
                 F(C("Ana Ruiz"), C("600 111 222"), C("María (madre) 600 123 456")),
-                F(C("Luis Pérez Sanz", 2), C("Eva (esposa)"))));
+                F(C("Lope Pérez Sanz", 2), C("Eva (esposa)"))));
             Ver("Contactos Word: tabla con celdas unidas", Contactos(tabla),
-                "Ana Ruiz|600 111 222|||María (madre)|600 123 456 / Luis Pérez Sanz||||Eva (esposa)|");
+                "Ana Ruiz|600 111 222|||María (madre)|600 123 456 / Lope Pérez Sanz||||Eva (esposa)|");
 
             string fichas = Docx("fichas.docx",
                 Tbl(F(C("Ana Ruiz Gil", 2)), F(C("Teléfono:"), C("600 111 222")), F(C("Email"), C("ana@correo.es"))),
                 P(""),
-                Tbl(F(C("Luis Pérez", 2)), F(C("Teléfono"), C("965 000 111")), F(C("Dirección:"), C("C/ Sol, 3"))),
+                Tbl(F(C("Lope Pérez", 2)), F(C("Teléfono"), C("965 000 111")), F(C("Dirección:"), C("C/ Sol, 3"))),
                 Tbl(F(C("Eva Gil", 2)), F(C("Teléfono: 611 222 333", 2)), F(C("Persona de contacto"), C("Juan (hijo)"))));
             Ver("Contactos Word: una ficha (tabla) por persona", Contactos(fichas),
-                "Ana Ruiz Gil|600 111 222|ana@correo.es||| / Luis Pérez|965 000 111||C/ Sol, 3|| / Eva Gil|611 222 333|||Juan (hijo)|");
+                "Ana Ruiz Gil|600 111 222|ana@correo.es||| / Lope Pérez|965 000 111||C/ Sol, 3|| / Eva Gil|611 222 333|||Juan (hijo)|");
 
-            string texto = Docx("texto.docx", P("Nombre\tTeléfono\t\tEmail"), P("Ana Ruiz\t\t600 111 222\tana@correo.es"), P(""), P("Luis Pérez Sanz\t965 000 111"));
+            string texto = Docx("texto.docx", P("Nombre\tTeléfono\t\tEmail"), P("Ana Ruiz\t\t600 111 222\tana@correo.es"), P(""), P("Lope Pérez Sanz\t965 000 111"));
             Ver("Contactos Word: lista escrita con tabulaciones", Contactos(texto),
-                "Ana Ruiz|600 111 222|ana@correo.es||| / Luis Pérez Sanz|965 000 111||||");
+                "Ana Ruiz|600 111 222|ana@correo.es||| / Lope Pérez Sanz|965 000 111||||");
 
             string emergencias = Path.Combine(carpeta, "emergencias.csv");
             File.WriteAllText(emergencias, string.Join("\n",
                 "Nombre;Contacto;Parentesco;Teléfono pariente",
-                "Luis Ruiz Gil;Ana Luna Ruiz;hija;600 111 222",
+                "Lope Ruiz Gil;Ana Luna Ruiz;hija;600 111 222",
                 "Eva Sanz Toro;Juan Sanz Gil;padre;611 222 333"));
             var analisisEmergencias = ConvertidorContactos.Analizar(ConvertidorContactos.Leer(emergencias).Single());
             Ver("Contactos: «Contacto» con nombres y «Teléfono pariente» son de emergencia (no el teléfono de la persona)",
                 string.Join(",", analisisEmergencias.Columnas) + " " + Fila(ConvertidorContactos.Contactos(analisisEmergencias)[0]),
-                "Nombre,ContactoEmergencia,Parentesco,TelefonoEmergencia Luis Ruiz Gil||||Ana Luna Ruiz (hija)|600 111 222");
+                "Nombre,ContactoEmergencia,Parentesco,TelefonoEmergencia Lope Ruiz Gil||||Ana Luna Ruiz (hija)|600 111 222");
 
             // PDF: una tabla de 45 personas en dos páginas (la segunda sin títulos), con un
             // rótulo encima y una dirección en dos líneas.
-            string[] nombres = { "Ana", "Luis", "Eva", "Juan", "María", "José", "Rosa", "Pedro", "Carmen" };
+            string[] nombres = { "Ana", "Lope", "Eva", "Juan", "María", "José", "Rosa", "Pedro", "Carmen" };
             string[] apellidos = { "Ruiz", "Gil", "Pérez", "Sanz", "Toro" };
             string[] segundos = { "López", "Martín", "Díaz", "Romero", "Navarro" };
             string pdfTabla = Path.Combine(carpeta, "tabla.pdf");
@@ -692,7 +692,7 @@ internal static partial class Programa
                 string[][] personas =
                 {
                     new[] { "Ana Ruiz Gil", "Calle Mayor 5", "600 111 222", "ana@correo.es", "María Gil (madre)", "611 000 111" },
-                    new[] { "Luis Pérez Sanz", "Plaza Sol 3", "622 333 444", "luis@correo.es", "Rosa Sanz (esposa)", "633 444 555" },
+                    new[] { "Lope Pérez Sanz", "Plaza Sol 3", "622 333 444", "lope@correo.es", "Rosa Sanz (esposa)", "633 444 555" },
                     new[] { "Eva Toro López", "Avenida Luna 7", "644 555 666", "eva@correo.es", "Juan Toro (padre)", "655 666 777" }
                 };
                 for (int i = 0; i < personas.Length; i++)
@@ -706,7 +706,7 @@ internal static partial class Programa
             Ver("Contactos PDF: una ficha por página (rótulos con y sin dos puntos; la emergencia en líneas sueltas)",
                 Contactos(pdfFichas),
                 "Ana Ruiz Gil|600 111 222|ana@correo.es|Calle Mayor 5|María Gil (madre)|611 000 111 / "
-                + "Luis Pérez Sanz|622 333 444|luis@correo.es|Plaza Sol 3|Rosa Sanz (esposa)|633 444 555 / "
+                + "Lope Pérez Sanz|622 333 444|lope@correo.es|Plaza Sol 3|Rosa Sanz (esposa)|633 444 555 / "
                 + "Eva Toro López|644 555 666|eva@correo.es|Avenida Luna 7|Juan Toro (padre)|655 666 777");
 
             // PDF con las celdas centradas en vertical, como el de Puente Real: en una fila de varias
@@ -722,7 +722,7 @@ internal static partial class Programa
                 foreach (string contenido in new[]
                 {
                     "Apellidos, nombre", "Teléfono", "Correo electrónico", "Dirección", "Persona de contacto", "Teléfono de\ncontacto",
-                    "Ejemplo Luna, Ana", "600 111 222 / 611\n222 333", "ana.garcia@gmail.co\nm", "Calle Mayor 5, 2º B,\n03800 Alcoy", "Luis García", "622 333 444",
+                    "Ejemplo Luna, Ana", "600 111 222 / 611\n222 333", "ana.garate@gmail.co\nm", "Calle Mayor 5, 2º B,\n03800 Alcoy", "Lope García", "622 333 444",
                     "(SC) de la Fuente Martín,\nMaría José", "633 444 555", "", "Plaza de España 1", "Rosa Martín", "644 555 666",
                     "Ruiz Gil, Pedro", "655 666 777", "pedro@correo.es", "Calle Sol 3", "", ""
                 })
@@ -735,7 +735,7 @@ internal static partial class Programa
             var tablasCentrado = ConvertidorContactos.Leer(pdfCentrado);
             Ver("Contactos PDF: celdas centradas en vertical (cada persona en su fila aunque ocupe varias líneas, el email entero y sin el pie)",
                 $"{tablasCentrado.Count} tabla · {tablasCentrado[0].Filas.Count} filas · {Contactos(pdfCentrado)}",
-                "1 tabla · 4 filas · Ejemplo Luna, Ana|600 111 222 / 611 222 333|ana.garcia@gmail.com|Calle Mayor 5, 2º B, 03800 Alcoy|Luis García|622 333 444 / "
+                "1 tabla · 4 filas · Ejemplo Luna, Ana|600 111 222 / 611 222 333|ana.garate@gmail.com|Calle Mayor 5, 2º B, 03800 Alcoy|Lope García|622 333 444 / "
                 + "(SC) de la Fuente Martín, María José|633 444 555||Plaza de España 1|Rosa Martín|644 555 666 / "
                 + "Ruiz Gil, Pedro|655 666 777|pedro@correo.es|Calle Sol 3||");
 
@@ -749,7 +749,7 @@ internal static partial class Programa
                 foreach (string contenido in new[]
                 {
                     "Nombre", "Dirección", "Localidad", "Teléfono", "Contacto de\nEmergencia", "Tel.\nEmergencia",
-                    "Luis Prueba\n( Sup )", "Av.\nEjemplo 9", "C. del Ejemplo", "600111222", "Paco M.", "611222333",
+                    "Lope Prueba\n( Sup )", "Av.\nEjemplo 9", "C. del Ejemplo", "600111222", "Paco M.", "611222333",
                     "Ana de\nPrueba", "Av.\nEjemplo 9", "C. del Ejemplo", "600333444", "Paco M.", "611222333",
                     "Eva Ficticia", "C/Mayor 48", "Ejemplo", "600555666", "Rosa", "611444555",
                     "A.D. Ficticio", "Cnt de la\nFuente 32\nPuerta 2 -2ª", "Ejemplo", "600777888", "Elena", "611666777"
@@ -762,7 +762,7 @@ internal static partial class Programa
             }
             Ver("Contactos PDF: tabla con bordes (cada persona, lo de entre dos rayas, aunque ocupe dos o tres líneas)",
                 Contactos(pdfBordes),
-                "Luis Prueba ( Sup )|600111222||Av. Ejemplo 9, C. del Ejemplo|Paco M.|611222333 / Ana de Prueba|600333444||Av. Ejemplo 9, C. del Ejemplo|Paco M.|611222333 / "
+                "Lope Prueba ( Sup )|600111222||Av. Ejemplo 9, C. del Ejemplo|Paco M.|611222333 / Ana de Prueba|600333444||Av. Ejemplo 9, C. del Ejemplo|Paco M.|611222333 / "
                 + "Eva Ficticia|600555666||C/Mayor 48, Ejemplo|Rosa|611444555 / A.D. Ficticio|600777888||Cnt de la Fuente 32 Puerta 2 -2ª, Ejemplo|Elena|611666777");
 
             string pdfEscaneado = Path.Combine(carpeta, "escaneado.pdf");
@@ -908,8 +908,8 @@ internal static partial class Programa
             string.Join(" · ", datos.OrderBy(d => d.Mes).ThenBy(d => d.Tipo).Select(d => $"{d.Mes} {d.Tipo} {d.Reuniones}/{d.Asistencia}"));
 
         Ver("S-88: el año de servicio, escrito de varias formas",
-            string.Join(" ", new[] { "2025", "2.025", "2024-2025", "2024/25", "24-25" }.Select(ConvertidorS88.Anio)),
-            "2025 2025 2025 2025 2025");
+            string.Join(" ", new[] { "2025", "2.025", "2024-2025", "2024/25", "24-25", "24.25", "2024.2025", "95.25" }.Select(a => ConvertidorS88.Anio(a)?.ToString() ?? "no")),
+            "2025 2025 2025 2025 2025 2025 2025 no");
 
         Ver("S-88 formulario: bloques, meses (el 1 es septiembre), año del bloque gemelo, asistencia desde el promedio y miles",
             Lista(ConvertidorS88.DeCampos(new Dictionary<string, string>
@@ -1283,12 +1283,12 @@ internal static partial class Programa
     private static void PasoDatosDeContacto()
     {
         long ana = Ficha("K7", "Ruiz Gil, Ana");
-        long luis = Ficha("K7", "Pérez Sanz, Luis");
+        long lope = Ficha("K7", "Pérez Sanz, Lope");
         long eva = Ficha("K7", "Gómez Toro, Eva");
         long jose = Ficha("K7", "Sanz Ruiz, José Antonio");
         long baja = Ficha("K7", "Ruiz Baja, Pedro");
         Exec($"UPDATE Personas SET Telefono = '965 000 000', Direccion = 'Calle Mayor, 5, 03800 Alcoy, Alicante' WHERE Id = {ana}");
-        Exec($"UPDATE Personas SET Telefono = '600 222 333' WHERE Id = {luis}");
+        Exec($"UPDATE Personas SET Telefono = '600 222 333' WHERE Id = {lope}");
         Exec($"UPDATE Personas SET FechaEliminacion = '2026-01-01' WHERE Id = {baja}");
         Exec($"INSERT INTO Personas (Nombre, CongregacionCodigo, PersonaRaizId, MesHistorico) VALUES ('Ruiz Gil, Ana', 'K7', {ana}, '2026-10')");
         long versionAna = long.Parse(Texto("SELECT MAX(Id) FROM Personas"), CultureInfo.InvariantCulture);
@@ -1299,7 +1299,7 @@ internal static partial class Programa
             File.WriteAllText(csv, string.Join("\n",
                 "Nombre y apellidos;Teléfono;Email;Dirección;Contacto de emergencia;Teléfono de emergencia",
                 "Ana Ruiz Gil;600 111 222;ana@correo.es;C/ Mayor 5;María Gil (madre);611 000 111",
-                "Luis Pérez;600 222 333;;;;",
+                "Lope Pérez;600 222 333;;;;",
                 "Eva Gómez Toro;;;Plaza Sol 3;;",
                 "Pepe Sanz;600 444 555;;;;",
                 "Pedro Ruiz Baja;600 999 999;;;;"));
@@ -1310,8 +1310,8 @@ internal static partial class Programa
             string Fila(string nombre) => filas.Where(f => f.Nombre == nombre).Select(f => $"{f.Seleccion.Nombre}|{f.Aplicar}|{f.TextoParecido}").Single();
 
             Ver("Contactos, paso 2: vínculos y marcas (solas, las seguras con algo nuevo; sin las bajas)",
-                string.Join(" / ", Fila("Ana Ruiz Gil"), Fila("Luis Pérez"), Fila("Eva Gómez Toro"), Fila("Pepe Sanz"), Fila("Pedro Ruiz Baja")),
-                "Ruiz Gil, Ana|True|100 % · segura / Pérez Sanz, Luis|False|90 % · segura / Gómez Toro, Eva|True|100 % · segura / |False|sin persona / |False|sin persona");
+                string.Join(" / ", Fila("Ana Ruiz Gil"), Fila("Lope Pérez"), Fila("Eva Gómez Toro"), Fila("Pepe Sanz"), Fila("Pedro Ruiz Baja")),
+                "Ruiz Gil, Ana|True|100 % · segura / Pérez Sanz, Lope|False|90 % · segura / Gómez Toro, Eva|True|100 % · segura / |False|sin persona / |False|sin persona");
 
             var filaAna = filas.Single(f => f.Nombre == "Ana Ruiz Gil");
             Ver("Contactos, paso 2: lo de ahora y lo nuevo de cada campo",
@@ -1340,7 +1340,7 @@ internal static partial class Programa
                 string.Join(" / ",
                     Texto($"SELECT Telefono || '|' || COALESCE(NULLIF(Email, ''), '-') || '|' || Direccion || '|' || ContactoEmergencia || '|' || TelefonoEmergencia FROM Personas WHERE Id = {ana}"),
                     Texto($"SELECT COALESCE(ContactoEmergencia, '-') FROM Personas WHERE Id = {versionAna}"),
-                    Texto($"SELECT Telefono FROM Personas WHERE Id = {luis}"),
+                    Texto($"SELECT Telefono FROM Personas WHERE Id = {lope}"),
                     Texto($"SELECT COALESCE(Telefono, '-') || '|' || Direccion FROM Personas WHERE Id = {eva}"),
                     Texto($"SELECT Telefono FROM Personas WHERE Id = {jose}"),
                     Texto($"SELECT COALESCE(Telefono, '-') FROM Personas WHERE Id = {baja}")),
@@ -1366,7 +1366,7 @@ internal static partial class Programa
     private static void VariosArchivosDeContacto()
     {
         long ana = Ficha("K8", "Ruiz Gil, Ana");
-        long luis = Ficha("K8", "Pérez Sanz, Luis");
+        long lope = Ficha("K8", "Pérez Sanz, Lope");
         Ficha("K8", "Gómez Toro, Eva");
         string carpeta = Path.Combine(Path.GetTempPath(), $"contactos_{Guid.NewGuid():N}");
         Directory.CreateDirectory(carpeta);
@@ -1383,8 +1383,8 @@ internal static partial class Programa
         {
             string[] rutas =
             {
-                Archivo("grupo 1.csv", 1, "Nombre y apellidos;Teléfono;Email", "Ana Ruiz Gil;600 111 222;ana@correo.es", "Luis Pérez Sanz;600 222 333;"),
-                Archivo("emergencias.csv", 9, "Nombre y apellidos;Teléfono;Contacto de emergencia;Teléfono de emergencia", "Ruiz, Ana;600 999 888;María Gil;611 000 111", "Luis Pérez Sanz;+34 600222333;;"),
+                Archivo("grupo 1.csv", 1, "Nombre y apellidos;Teléfono;Email", "Ana Ruiz Gil;600 111 222;ana@correo.es", "Lope Pérez Sanz;600 222 333;"),
+                Archivo("emergencias.csv", 9, "Nombre y apellidos;Teléfono;Contacto de emergencia;Teléfono de emergencia", "Ruiz, Ana;600 999 888;María Gil;611 000 111", "Lope Pérez Sanz;+34 600222333;;"),
                 Archivo("grupo 2.csv", 2, "Nombre y apellidos;Teléfono;Email", "Eva Gómez Toro;600 333 444;"),
                 Archivo("roto.xlsx", 3, "esto no es un Excel")
             };
@@ -1394,7 +1394,7 @@ internal static partial class Programa
             var filas = (List<ContactosWindow.FilaContacto>)((DataGrid)ventana.FindName("GridContactos")).ItemsSource;
             Ver("Contactos, varios archivos: cada persona una sola vez, con lo del más reciente y lo que le falte de los demás",
                 string.Join(" / ", filas.Select(f => $"{f.Seleccion.Nombre}|{f.Contacto.Telefono}|{f.Contacto.Email}|{f.Contacto.ContactoEmergencia}|{f.Segura}")),
-                "Ruiz Gil, Ana|600 999 888|ana@correo.es|María Gil|True / Pérez Sanz, Luis|+34 600222333|||True / Gómez Toro, Eva|600 333 444|||True");
+                "Ruiz Gil, Ana|600 999 888|ana@correo.es|María Gil|True / Pérez Sanz, Lope|+34 600222333|||True / Gómez Toro, Eva|600 333 444|||True");
             Ver("Contactos, varios archivos: si dicen cosas distintas, se avisa (el mismo teléfono escrito de otra forma, no)",
                 $"{filas[0].Telefono.Nota} | {filas[1].Telefono.Nota}", "nuevo (no tenía) · ⚠ en otra lista: 600 111 222 | nuevo (no tenía)");
 
@@ -1402,7 +1402,7 @@ internal static partial class Programa
             Ver("Contactos, varios archivos: dice cuáles son, de cuál es cada fila y cuál no se ha podido leer",
                 $"{subtitulo.Contains("4 archivos: emergencias.csv, roto.xlsx, grupo 2.csv, grupo 1.csv")} {subtitulo.Contains("⚠ No se ha podido leer roto.xlsx:")} {filas[2].Origen}", "True True grupo 2.csv · fila 2");
             Ver("Contactos, varios archivos: se guardan todos de una vez",
-                $"{ventana.GuardarMarcadas()} {Texto($"SELECT Telefono || '|' || Email || '|' || ContactoEmergencia FROM Personas WHERE Id = {ana}")} {Texto($"SELECT Telefono FROM Personas WHERE Id = {luis}")}",
+                $"{ventana.GuardarMarcadas()} {Texto($"SELECT Telefono || '|' || Email || '|' || ContactoEmergencia FROM Personas WHERE Id = {ana}")} {Texto($"SELECT Telefono FROM Personas WHERE Id = {lope}")}",
                 "3 600 999 888|ana@correo.es|María Gil +34 600222333");
 
             // En «Importar actividad»: cuántos archivos, cuántas personas y lo que no se puede leer.
@@ -1608,8 +1608,8 @@ internal static partial class Programa
                 CREATE TABLE Personas (Id INTEGER PRIMARY KEY, NombreJWHub TEXT, MesHistorico TEXT, FechaEliminacion TEXT, Designaciones TEXT);
                 INSERT INTO Personas VALUES (1, 'Ejemplo, Ana', NULL, NULL, 'Vieja');
                 INSERT INTO Personas VALUES (2, 'Ejemplo, Ana', '2026-11', NULL, 'Vieja');
-                INSERT INTO Personas VALUES (3, 'Repetido, Luis', NULL, NULL, NULL);
-                INSERT INTO Personas VALUES (4, 'Repetido, Luis', NULL, NULL, NULL);
+                INSERT INTO Personas VALUES (3, 'Repetido, Lope', NULL, NULL, NULL);
+                INSERT INTO Personas VALUES (4, 'Repetido, Lope', NULL, NULL, NULL);
                 INSERT INTO Personas VALUES (5, 'Leida, Sin', NULL, NULL, 'Asesor de Betel');
                 INSERT INTO Personas VALUES (6, 'Baja, Eva', NULL, '2026-01-01', 'Asesor de Betel');
                 """;
@@ -1618,7 +1618,7 @@ internal static partial class Programa
 
         int cambiadas = DesignacionesPersona.Guardar(conexion, new (string?, string?)[]
         {
-            ("Ejemplo, Ana", "Voluntario a distancia"), ("Repetido, Luis", "Asesor de Betel"), ("Leida, Sin", null), ("Nadie, Nadie", "Asesor de Betel")
+            ("Ejemplo, Ana", "Voluntario a distancia"), ("Repetido, Lope", "Asesor de Betel"), ("Leida, Sin", null), ("Nadie, Nadie", "Asesor de Betel")
         });
         string Designaciones()
         {
@@ -1652,8 +1652,8 @@ internal static partial class Programa
             new Persona { Id = (int)Ficha("AT", "Ana Inventada Aprox", hub: "Inventada, Ana"), Nombre = "Ana Inventada Aprox", NombreJWHub = "Inventada, Ana", CongregacionCodigo = "AT", OrigenRegistro = "JWHub", FechaNacimiento = "01/01/1980", FechaBautismo = "01/01/1995", Grupo = 3, Telefono = "600111222" },
             new Persona { Nombre = "Inventada, Ana", NombreJWHub = "Inventada, Ana", CongregacionCodigo = "AT", FechaNacimiento = "22/02/1980", FechaBautismo = "05/06/1995" });
         Persona deS21 = Aplicar(
-            new Persona { Id = (int)Ficha("AT", "Luis Inventado S21", hub: "Inventado, Luis", origen: "S21"), Nombre = "Luis Inventado S21", NombreJWHub = "Inventado, Luis", CongregacionCodigo = "AT", OrigenRegistro = "S21", FechaNacimiento = "14/03/1979" },
-            new Persona { Nombre = "Inventado, Luis", NombreJWHub = "Inventado, Luis", CongregacionCodigo = "AT", FechaNacimiento = "22/02/1980" });
+            new Persona { Id = (int)Ficha("AT", "Lope Inventado S21", hub: "Inventado, Lope", origen: "S21"), Nombre = "Lope Inventado S21", NombreJWHub = "Inventado, Lope", CongregacionCodigo = "AT", OrigenRegistro = "S21", FechaNacimiento = "14/03/1979" },
+            new Persona { Nombre = "Inventado, Lope", NombreJWHub = "Inventado, Lope", CongregacionCodigo = "AT", FechaNacimiento = "22/02/1980" });
 
         Ver("Aplicar todos (JW Hub, PC): las fechas exactas en vez de las aproximadas; el nombre, el grupo y el teléfono se quedan",
             $"{aproximadas.FechaNacimiento} {aproximadas.FechaBautismo} | {aproximadas.Nombre} | {aproximadas.Grupo} | {aproximadas.Telefono}",
@@ -1968,7 +1968,7 @@ internal static partial class Programa
                 if (conCodigos) { Texto(58, 738, "* Cuando comience una nueva página, anote en esta columna la última fecha en que los territorios se completaron"); Texto(58, 756, "S-13-1 1/22"); }
             }
 
-            Hoja(true, ("INV01", "CANTAVIEJA", new[] { ("CAMPAÑA", "9/3/2026", "4/4/2026", "Mañana"), ("Ana de Prueba", "28/4/2026", "8/5/2926", "Finde"), ("Luis Ejemplo Sol", "14/11/2026", "", "") }),
+            Hoja(true, ("INV01", "CANTAVIEJA", new[] { ("CAMPAÑA", "9/3/2026", "4/4/2026", "Mañana"), ("Ana de Prueba", "28/4/2026", "8/5/2926", "Finde"), ("Lope Ejemplo Sol", "14/11/2026", "", "") }),
                        ("INV02", "CANTAVIEJA", new[] { ("Ana de Prueba", "13/12/2025", "17/4/2026", "Tarde") }));
             Hoja(true, ("MOR01", "MORA DE RUBIELOS", Array.Empty<(string, string, string, string)>()));
             Hoja(false, ("", "", new[] { ("Eva Inventada", "1/12/2026", "", "General") }), ("", "", Array.Empty<(string, string, string, string)>()));
@@ -1976,7 +1976,7 @@ internal static partial class Programa
         }
 
         string Todos(IEnumerable<TerritorioS13> lista) => string.Join(" / ", lista.Select(t => $"{t.Nombre}|{t.AsignadoA}|{t.FechaAsignado}|{t.FechaCompletado}"));
-        const string esperado = "INV01 Cantavieja|CAMPAÑA|09/03/2026|04/04/2026 / INV01 Cantavieja|Ana de Prueba|28/04/2026|08/05/2026 / INV01 Cantavieja|Luis Ejemplo Sol|14/11/2026| / INV01 Cantavieja|Eva Inventada|01/12/2026|"
+        const string esperado = "INV01 Cantavieja|CAMPAÑA|09/03/2026|04/04/2026 / INV01 Cantavieja|Ana de Prueba|28/04/2026|08/05/2026 / INV01 Cantavieja|Lope Ejemplo Sol|14/11/2026| / INV01 Cantavieja|Eva Inventada|01/12/2026|"
             + " / INV02 Cantavieja|Ana de Prueba|13/12/2025|17/04/2026 / MOR01 Mora de Rubielos|||";
         Ver("S-13 con «Tipo»: cada territorio con todas sus asignaciones (también las de las páginas que siguen a lo ancho), sin el tipo pegado al nombre",
             Todos(ConvertidorS13.ConvertirArchivo(ruta)), esperado);
@@ -2064,7 +2064,7 @@ internal static partial class Programa
             Ficha((109, 768, "ANA PRUEBA"), (395, 768, "PRUEBA (Juan) (Cabeza de"), (395, 756, "Familia)"), (109, 748, "Calle Mayor 3, 2ºA"), (109, 734, "Cantavieja"), (395, 748, "Inicio: 978000111"), (395, 734, "Móvil: 600 000 111"),
                 (109, 718, "ana.prueba@example.com"), (25, 570, "*Juan Prueba Sol (marido)"), (25, 556, "(cel) 600000222"), (212, 570, "*Eva Ejemplo"), (212, 556, "(casa) +34 978 000 333"), (212, 543, "eva@example.com"),
                 (25, 528, "Última comprobación o actualización"), (25, 516, "3.4.2026"));
-            Ficha((109, 768, "LUIS EJEMPLO"), (395, 768, "EJEMPLO (Luis)"), (109, 748, "Avenida de la Constitución"), (109, 734, "12"), (395, 748, "Móvil: 600000444"));
+            Ficha((109, 768, "LOPE EJEMPLO"), (395, 768, "EJEMPLO (Lope)"), (109, 748, "Avenida de la Constitución"), (109, 734, "12"), (395, 748, "Móvil: 600000444"));
             Ficha((109, 768, "EVA INVENTADA"), (395, 768, "INVENTADA (Eva)"), (109, 748, "Plaza del Sol 5"), (109, 734, "44140 Mora de Rubielos"), (25, 570, "* Rosa Inventada"), (25, 558, "de la Sierra"), (25, 545, "(cel) 600000555"));
             Ficha((109, 768, "PEDRO SINDATOS"), (395, 768, "SINDATOS (Pedro)"));
         }
@@ -2074,7 +2074,7 @@ internal static partial class Programa
             string.Join(" / ", ConvertidorContactos.SinRepetir(tablas.Select(t => ConvertidorContactos.Analizar(t)).SelectMany(ConvertidorContactos.Contactos))
                 .Select(c => $"{c.Nombre}|{c.Telefono}|{c.Email}|{c.Direccion}|{c.ContactoEmergencia}|{c.TelefonoEmergencia}")),
             "ANA PRUEBA|600 000 111 / 978000111|ana.prueba@example.com|Calle Mayor 3, 2ºA, Cantavieja|Juan Prueba Sol (marido) · Eva Ejemplo|600000222 / +34 978 000 333"
-            + " / LUIS EJEMPLO|600000444||Avenida de la Constitución 12||"
+            + " / LOPE EJEMPLO|600000444||Avenida de la Constitución 12||"
             + " / EVA INVENTADA|||Plaza del Sol 5, 44140 Mora de Rubielos|Rosa Inventada de la Sierra|600000555");
         Ver("Contactos (ficha de NWS): todas las personas, aunque alguna no tenga datos", $"{tablas.Count} tabla, {tablas[0].Filas.Count - 1} personas", "1 tabla, 4 personas");
         File.Delete(ruta);
@@ -2339,7 +2339,7 @@ internal static partial class Programa
         Congregacion("S1", "Enviadas Inventadas", martes);
         string M(int i) => MesDe(martes[i]); var es = new CultureInfo("es-ES");
         ConBase(c => { for (int i = 0; i < 3; i++) ArchivoCircuitoDatos.GuardarArchivo(c, ArchivoCircuitoDatos.CarpetaVisita("S1", M(i)), "S-303.pdf", new byte[] { 1 }); });
-        foreach (var (hermano, dia) in new[] { ("Adán Deahora", martes[2]), ("Juan Delasiguiente", martes[3]), ("Luis Deotrodia", martes[2].AddDays(40)) })
+        foreach (var (hermano, dia) in new[] { ("Adán Deahora", martes[2]), ("Juan Delasiguiente", martes[3]), ("Lope Deotrodia", martes[2].AddDays(40)) })
             Exec($"INSERT INTO RecomendacionesNombramientos (Hermano, Tipo, Congregacion, Fecha, UrlDetalle, RecomendadoComo) VALUES ('{hermano}', 'Nombramiento', 'Enviadas Inventadas (S1)', '{dia.ToString("d 'de' MMMM 'de' yyyy", es)}', 'https://x/{hermano.Length}', 'Anciano')");
         string Visto(VisitasPage p)
         {
@@ -2351,7 +2351,7 @@ internal static partial class Programa
                 + $" · enviar {(V("PanelControlesEnvio") ? "sí" : V("PanelMensajeS303") && V("BtnEnviarOtraVezS303") ? "otra vez" : "no")}";
         }
         var pagina = PaginaVisita("S1", "Enviadas Inventadas", M(2));
-        Ver("S-303 de la visita de ahora: sus pendientes (los de la siguiente, no) y el mensaje para enviarlo", Visto(pagina), "pendientes Adán,Luis · tramitados no · cartas no · mensaje Informe S-303 editable · enviar sí");
+        Ver("S-303 de la visita de ahora: sus pendientes (los de la siguiente, no) y el mensaje para enviarlo", Visto(pagina), "pendientes Adán,Lope · tramitados no · cartas no · mensaje Informe S-303 editable · enviar sí");
         PulsarVisita(pagina, 1);
         Ver("S-303 de una visita pasada: ni pendientes ni mensaje", Visto(pagina), "pendientes no · tramitados De esta visita no  · cartas no · mensaje no · enviar no");
         ConBase(c => ArchivoCircuitoDatos.GuardarArchivo(c, ArchivoCircuitoDatos.CarpetaVisita("S1", M(0)), "Carta de Pedro.pdf", new byte[] { 2 })); PulsarVisita(pagina, 0);
@@ -2377,9 +2377,9 @@ internal static partial class Programa
             "pendientes no · tramitados Adán Aprobado,Pedro Cancelado · cartas Carta de nombramientos.pdf · mensaje S-303 de «prueba» fijo · enviar no · Enviado el 20 de diciembre de 2026 a las 19:05 a inventada@example.com | Con: S-303.pdf, Carta de nombramientos.pdf");
         PulsarVisita(pagina, 2); string enviada = Visto(pagina); Llamar(pagina, "BtnEnviarOtraVezS303_Click", null, null);
         Ver("S-303 de la visita de ahora ya enviado: se ve y, si hace falta, se puede enviar otra vez", $"{enviada} → {Visto(pagina)}",
-            "pendientes Adán,Luis · tramitados Adán Aprobado,Pedro Cancelado · cartas Carta de nombramientos.pdf · mensaje S-303 de «prueba» fijo · enviar otra vez → pendientes Adán,Luis · tramitados Adán Aprobado,Pedro Cancelado · cartas Carta de nombramientos.pdf · mensaje Informe S-303 editable · enviar sí");
+            "pendientes Adán,Lope · tramitados Adán Aprobado,Pedro Cancelado · cartas Carta de nombramientos.pdf · mensaje S-303 de «prueba» fijo · enviar otra vez → pendientes Adán,Lope · tramitados Adán Aprobado,Pedro Cancelado · cartas Carta de nombramientos.pdf · mensaje Informe S-303 editable · enviar sí");
         Ver("Agenda: las recomendaciones de la visita, con lo que ya se ha decidido", string.Join(" ", Control<StackPanel>(pagina, "ListaAgendaRecomendaciones").Children.Cast<TextBlock>().Select(t => t.Text)),
-            "• Adán Deahora: Nombramiento (Anciano) • Luis Deotrodia: Nombramiento (Anciano) • Adán Deahora: Nombramiento (Anciano) — aprobado • Pedro Ejemplo: Baja — cancelado");
+            "• Adán Deahora: Nombramiento (Anciano) • Lope Deotrodia: Nombramiento (Anciano) • Adán Deahora: Nombramiento (Anciano) — aprobado • Pedro Ejemplo: Baja — cancelado");
         Exec("DELETE FROM RecomendacionesNombramientos WHERE Congregacion LIKE 'Enviadas%'");
         Llamar(pagina, "RefrescarTablaRecomendacionesS2");
         Ver("S-303: sin pendientes, la tabla queda vacía (al enviar otra vez no se tramita de nuevo lo ya tramitado)", Control<DataGrid>(pagina, "TablaS2").Items.Count, 0);
@@ -2392,7 +2392,7 @@ internal static partial class Programa
             void Anota(string paso) => pasos += $"{paso}: {EnviosS303.Leer(c, "S4", "2026-12").AprobadasSinEnviar.Count} sin enviar, {(EnviosS303.CartaHecha(c, "S4", "2026-12") is { } carta ? $"{carta.Nombre}={ArchivoCircuitoDatos.LeerArchivo(c, carta.Id)[0]}" : "hacerla")} · ";
             ArchivoCircuitoDatos.GuardarArchivo(c, ArchivoCircuitoDatos.CarpetaVisita("S4", "2026-12"), EnviosS303.NombreCarta, new byte[] { 1 });
             Aprobar("Adán", 0); Anota("Hub a medias");
-            Aprobar("Luis", 1); EnviosS303.GuardarCarta(c, "S4", "2026-12", new byte[] { 2 }); Anota("sin correo");
+            Aprobar("Lope", 1); EnviosS303.GuardarCarta(c, "S4", "2026-12", new byte[] { 2 }); Anota("sin correo");
             Aprobar("Juan", 2); Anota("otro más"); EnviosS303.GuardarCarta(c, "S4", "2026-12", new byte[] { 3 }); Anota("rehecha");
             EnviosS303.AnotarMensaje(c, "S4", "2026-12", cuando.AddMinutes(5), "x", "x", "x", new[] { "S-303.pdf", "Carta de nombramientos (2).pdf" }); Anota("enviada");
             Aprobar("José", 9); string nueva = EnviosS303.GuardarCarta(c, "S4", "2026-12", new byte[] { 4 }); Anota("otro después");
@@ -2402,12 +2402,12 @@ internal static partial class Programa
             "Hub a medias: 1 sin enviar, hacerla · sin correo: 2 sin enviar, Carta de nombramientos (2).pdf=2 · otro más: 3 sin enviar, hacerla · rehecha: 3 sin enviar, Carta de nombramientos (2).pdf=3"
             + " · enviada: 0 sin enviar, Carta de nombramientos (2).pdf=3 · otro después: 1 sin enviar, Carta de nombramientos (3).pdf=4 · Carta de nombramientos.pdf=1, Carta de nombramientos (2).pdf=3, Carta de nombramientos (3).pdf=4");
         pagina = PaginaVisita("S1", "Enviadas Inventadas", M(2)); ConBase(c => EnviosS303.AnotarDecision(c, "S1", M(2), new DecisionS2("Adán Deahora", "Nombramiento", "Anciano", true, cuando.AddMinutes(3))));
-        var pendiente = new VisitasPage.RecomendacionS2UI { Original = new RecomendacionHub { Hermano = "Luis Deotrodia", Tipo = "Nombramiento", RecomendadoComo = "Anciano", UrlDetalle = "https://x/1" }, Decision = "Sí" };
+        var pendiente = new VisitasPage.RecomendacionS2UI { Original = new RecomendacionHub { Hermano = "Lope Deotrodia", Tipo = "Nombramiento", RecomendadoComo = "Anciano", UrlDetalle = "https://x/1" }, Decision = "Sí" };
         var yaAprobado = new VisitasPage.RecomendacionS2UI { Original = new RecomendacionHub { Hermano = "Adán Deahora", Tipo = "Nombramiento", RecomendadoComo = "Anciano", UrlDetalle = "https://x/2" }, Decision = "Sí" };
         string Firma(params VisitasPage.RecomendacionS2UI[] filas) => (string)Llamar(pagina, "FirmaSeleccionCarta", filas.ToList()); string antesDeHub = Firma(yaAprobado, pendiente);
         Llamar(pagina, "RefrescarTablaRecomendacionesS2");
         Ver("Carta de nombramientos: al reintentar lleva también lo ya aprobado, y es la misma (no se pierde lo que se cambió en ella)",
-            $"{string.Join(", ", ((List<RecomendacionHub>)Llamar(pagina, "AprobadasParaCarta", new List<VisitasPage.RecomendacionS2UI> { pendiente })).Select(r => r.Hermano))} {Firma(pendiente) == antesDeHub}", "Adán Deahora, Luis Deotrodia True");
+            $"{string.Join(", ", ((List<RecomendacionHub>)Llamar(pagina, "AprobadasParaCarta", new List<VisitasPage.RecomendacionS2UI> { pendiente })).Select(r => r.Hermano))} {Firma(pendiente) == antesDeHub}", "Adán Deahora, Lope Deotrodia True");
 
         // Si la visita cambia de mes al desplazar las semanas, todo lo suyo va con ella.
         DateTime nueva = Martes(60); while (MesDe(nueva.AddDays(7)) == MesDe(nueva)) nueva = nueva.AddDays(7);
@@ -3586,7 +3586,7 @@ internal static partial class Programa
             string[] meses = { "Septiembre", "Octubre", "Noviembre", "Diciembre", "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto" };
 
             // La segunda página no trae nada en el año anterior: una sola tarjeta, como hasta ahora.
-            foreach (var (nombre, conAnterior) in new[] { ("Prueba Ejemplo, Ana", true), ("Prueba Ejemplo, Luis", false) })
+            foreach (var (nombre, conAnterior) in new[] { ("Prueba Ejemplo, Ana", true), ("Prueba Ejemplo, Lope", false) })
             {
                 var pagina = documento.AddNewPage(iText.Kernel.Geom.PageSize.A4);
                 float alto = pagina.GetPageSize().GetHeight();
@@ -3625,7 +3625,7 @@ internal static partial class Programa
         Ver("S-21 con dos años de servicio en la página: una tarjeta por año con datos (primero el más reciente)",
             string.Join(" | ", tarjetas.Select(t => $"{t.Nombre} {t.AnioServicio}: "
                 + string.Join(" ", t.Informe.Where(i => !(i.Horas is string h && h.Length == 0)).Select(i => $"{i.Mes[..3]}={i.Horas}")))),
-            "Prueba Ejemplo, Ana 2027: sep=30 oct=25 | Prueba Ejemplo, Ana 2026: sep=12 oct=13 nov=14 dic=15 ene=16 feb=17 mar=18 may=20 jun=21 jul=22 ago=23 | Prueba Ejemplo, Luis 2027: sep=30 oct=25");
+            "Prueba Ejemplo, Ana 2027: sep=30 oct=25 | Prueba Ejemplo, Ana 2026: sep=12 oct=13 nov=14 dic=15 ene=16 feb=17 mar=18 may=20 jun=21 jul=22 ago=23 | Prueba Ejemplo, Lope 2027: sep=30 oct=25");
         Ver("S-21 con dos años: el resumen de la conversión", ConvertidorS21.PersonasYAnios(tarjetas), "2 personas · años de servicio 2026 y 2027");
 
         try { Directory.Delete(raiz, true); } catch (IOException) { }

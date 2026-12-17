@@ -3008,7 +3008,7 @@ internal static class Program
                     new[]
                     {
                         new { Id = 1, Nombre = "Juan Perez Garcia", Hub = "", Nacimiento = "01/01/1960" },
-                        new { Id = 2, Nombre = "Ana Ruiz", Hub = "Ana María Ruiz Soto", Nacimiento = "" },
+                        new { Id = 2, Nombre = "Ana Ruiz", Hub = "Ana Nieves Ruiz Soto", Nacimiento = "" },
                         new { Id = 3, Nombre = "Luis Gil", Hub = "", Nacimiento = "" },
                         new { Id = 4, Nombre = "Gil, Luis", Hub = "", Nacimiento = "" }
                     };
@@ -3040,7 +3040,7 @@ internal static class Program
                 Ver("ficha sin fecha", NombresPersona.FechaEnConflicto("", "13/09/1962"), false);
 
                 Ver("una ficha", Busca("Pérez García, Juan"), (int?)1);
-                Ver("por el nombre de JW Hub", Busca("Ruiz Soto, Ana María"), (int?)2);
+                Ver("por el nombre de JW Hub", Busca("Ruiz Soto, Ana Nieves"), (int?)2);
                 Ver("dos fichas: no se decide", Busca("Luis Gil"), (int?)null);
                 Ver("ninguna", Busca("Eva Sanz"), (int?)null);
 

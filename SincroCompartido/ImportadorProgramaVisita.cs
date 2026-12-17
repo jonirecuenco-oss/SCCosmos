@@ -152,13 +152,14 @@ public static class ImportadorProgramaVisita
         }
 
         // «10.30», «10'30 h» o «10h» son «10:30» y «10:00»; lo que no es una hora, como está. Si en su
-        // sitio dice que no hay salida, no hay hora.
+        // sitio dice que no hay salida, o solo hay un signo («—», «❌»), no hay hora.
         string NormalizarHora(string texto)
         {
             string limpio =
                 Limpio(texto);
 
-            if (Regex.IsMatch(limpio, @"^(—+|no\s+hay\b.*|descanso)$", RegexOptions.IgnoreCase))
+            if (!limpio.Any(char.IsLetterOrDigit)
+                || Regex.IsMatch(limpio, @"^(no\s+hay\b.*|descanso)$", RegexOptions.IgnoreCase))
             {
                 return "";
             }
