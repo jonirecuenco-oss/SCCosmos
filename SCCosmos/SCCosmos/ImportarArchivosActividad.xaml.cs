@@ -525,7 +525,7 @@ namespace SCCosmos
 
 
         // =========================================================
-        // S-13 · TERRITORIOS DESDE PDF O EXCEL
+        // S-13 · TERRITORIOS DESDE PDF, EXCEL O WORD
         // =========================================================
 
         private string _rutaJsonTerritorios;
@@ -534,7 +534,7 @@ namespace SCCosmos
         {
             var dialogo = new OpenFolderDialog
             {
-                Title = "Carpeta con el registro de territorios (PDF o Excel)"
+                Title = "Carpeta con el registro de territorios (PDF, Excel o Word)"
             };
 
             if (dialogo.ShowDialog(this) != true)
@@ -627,6 +627,31 @@ namespace SCCosmos
             }
         }
 
+        // Las personas del S-21 y sus territorios. Si ya se ha importado una visita posterior, se guardan solo como
+        // los de esta, sin nada que revisar: las fichas de ahora no cambian.
+        private bool ImportarPersonas(List<PersonaJson> personas, List<TerritorioJSON> territorios)
+        {
+            if (!DatabaseHelper.HayVisitaPosterior(_congreCodigo, _mesReferencia))
+            {
+                return new SyncJsonWindow(_congreCodigo, personas, territorios, _mesReferencia) { Owner = Window.GetWindow(this) }.ShowDialog() == true;
+            }
+
+            if (MessageBox.Show(SCCosmos.Sincro.ImportadorVisitaPasada.Pregunta(_congreNombre, _mesReferencia), "Visita anterior", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            {
+                return false;
+            }
+
+            var resultado = DatabaseHelper.ImportarVisitaPasada(_congreCodigo, _mesReferencia, personas);
+
+            if (territorios != null)
+            {
+                DatabaseHelper.GuardarTerritoriosImportados(_congreCodigo, territorios, _mesReferencia);
+            }
+
+            MessageBox.Show(SCCosmos.Sincro.ImportadorVisitaPasada.Resumen(resultado, _mesReferencia), "Visita anterior", MessageBoxButton.OK, MessageBoxImage.Information);
+            return true;
+        }
+
         private void BtnProcesar_Click(object sender, RoutedEventArgs e)
         {
             if (string.IsNullOrEmpty(_rutaS21))
@@ -679,10 +704,7 @@ namespace SCCosmos
 
                 if (listaPersonas != null)
                 {
-                    var syncDashboard = new SyncJsonWindow(_congreCodigo, listaPersonas, listaTerritorios, _mesReferencia);
-                    syncDashboard.Owner = Window.GetWindow(this);
-
-                    if (syncDashboard.ShowDialog() == true)
+                    if (ImportarPersonas(listaPersonas, listaTerritorios))
                     {
                         // Tras las personas (paso 1), cada uno de los demás con su número.
                         int paso = 1;

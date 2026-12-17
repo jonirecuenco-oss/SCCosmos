@@ -27,7 +27,7 @@ namespace SCCosmos.Sincro;
 // (S-13-S) sea cual sea el reparto de sus columnas, los registros con
 // un territorio por página y los tableros de control en Excel.
 //
-// De cada territorio se queda la ÚLTIMA asignación, salvo en el Excel del
+// De cada territorio se queda la ÚLTIMA asignación, salvo en el Excel y el Word del
 // formulario oficial y en el PDF con la columna «Tipo», que dan todas (un registro
 // por asignación). Al convertir una carpeta con varios registros (Fusionar) queda
 // una por territorio; con uno solo, lo que dé ese.
@@ -304,8 +304,16 @@ public static partial class ConvertidorS13
         var orden = new List<string>();
         var leidos = new List<List<TerritorioS13>>();
 
-        foreach (string ruta in archivos)
+        // El Word, al final, y solo si no está el mismo documento en PDF o en Excel.
+        var conTexto = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (string ruta in archivos.OrderBy(EsWord))
         {
+            if (EsWord(ruta) && conTexto.Contains(Path.ChangeExtension(ruta, null)))
+            {
+                continue;
+            }
+
             List<TerritorioS13> lista;
 
             try
@@ -334,7 +342,14 @@ public static partial class ConvertidorS13
                 continue;
             }
 
+            // El formulario de Word en blanco (solo los números), junto a los registros.
+            if (EsWord(ruta) && leidos.Count > 0 && lista.All(t => t.AsignadoA.Length + t.FechaAsignado.Length + t.UltimaFechaCompletado.Length == 0))
+            {
+                continue;
+            }
+
             leidos.Add(lista);
+            conTexto.Add(Path.ChangeExtension(ruta, null));
         }
 
         // Un solo registro, con todas sus asignaciones: igual que al elegir el archivo.
@@ -380,8 +395,17 @@ public static partial class ConvertidorS13
             return LeerPdf(ruta);
         }
 
+        if (EsWord(ruta))
+        {
+            return ConvertirWord(ruta);
+        }
+
         return new List<TerritorioS13>();
     }
+
+
+    private static bool EsWord(string ruta) =>
+        Path.GetExtension(ruta).Equals(".docx", StringComparison.OrdinalIgnoreCase);
 
 
     /// <summary>¿El nombre del archivo sugiere un registro de territorios?</summary>
@@ -390,7 +414,8 @@ public static partial class ConvertidorS13
         string nombre = Path.GetFileName(ruta).ToLowerInvariant();
         string extension = Path.GetExtension(nombre);
 
-        if (extension != ".pdf" && extension != ".xlsx" && extension != ".xlsm")
+        // («~$…» es el aviso de que Word lo tiene abierto.)
+        if (extension is not (".pdf" or ".xlsx" or ".xlsm" or ".docx") || nombre.StartsWith("~$"))
         {
             return false;
         }
@@ -445,6 +470,11 @@ public static partial class ConvertidorS13
     }
 
 
+    // «NEGOCIOS-1-…»: en el documento no cabe el número entero. Varios seguidos con el mismo nombre son
+    // territorios distintos; con el nombre entero o con la zona cortada («T-1-CEDRI…»), uno que sigue debajo.
+    private static bool EsNumeroCortado(string nombre) => Regex.IsMatch(nombre, @"\d-…$");
+
+
     private static List<TerritorioS13> ComponerNombres(IEnumerable<TerritorioS13> territorios)
     {
         var resultado = new List<TerritorioS13>();
@@ -461,7 +491,8 @@ public static partial class ConvertidorS13
                 sufijo = (t.Localidad ?? "").Trim();
             }
 
-            t.Nombre = sufijo.Length > 0
+            // «NEGOCIOS-2», en la página de «NEGOCIOS», ya la lleva.
+            t.Nombre = sufijo.Length > 0 && !Plano(t.Nombre).Contains(Plano(sufijo))
                 ? t.Nombre + " " + NormalizarZona(sufijo)
                 : t.Nombre;
 

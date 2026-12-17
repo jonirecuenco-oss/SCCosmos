@@ -87,7 +87,7 @@
                             <TextBlock Text="(S-13) · opcional" Foreground="#7E8794" FontSize="13" VerticalAlignment="Center" Margin="6,0,0,0"/>
                         </StackPanel>
 
-                        <TextBlock Text="Acepta el registro oficial S-13 en PDF (cualquier reparto de columnas), registros con un territorio por página y hojas de cálculo Excel."
+                        <TextBlock Text="Acepta el registro oficial S-13 en PDF (cualquier reparto de columnas), registros con un territorio por página, hojas de cálculo Excel y el S-13 en Word."
                                    Foreground="#7E8794" FontSize="12" Margin="31,0,0,12" TextWrapping="Wrap"/>
 
                         <!-- JSON ya convertido -->

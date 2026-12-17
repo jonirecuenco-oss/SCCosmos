@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Text.RegularExpressions;
 using iText.Forms;
 using iText.Forms.Fields;
@@ -18,7 +19,8 @@ namespace SCCosmos.Sincro;
 /// La S-88 (Registro de asistencia a las reuniones de congregación) en PDF: el formulario
 /// oficial rellenable, por sus campos, o el mismo impreso a PDF, por la posición del texto.
 /// Trae dos años de servicio de las reuniones de entre semana y del fin de semana: por
-/// mes, el número de reuniones y la asistencia total.
+/// mes, el número de reuniones y la asistencia total. La tarjeta (tres años, con los meses
+/// abreviados, y cada reunión en una cara) también se lee.
 /// </summary>
 public static class ConvertidorS88
 {
@@ -61,7 +63,10 @@ public static class ConvertidorS88
         {
             var escucha = new ConvertidorContactos.EscuchaPdf();
             new PdfCanvasProcessor(escucha).ProcessPageContent(documento.GetPage(p));
-            datos.AddRange(DeLaPagina(ConvertidorContactos.LineasPdf(escucha.Letras)));
+
+            List<List<Trozo>> lineas = ConvertidorContactos.LineasPdf(escucha.Letras);
+            List<Dato> deLaPagina = DeLaPagina(lineas);
+            datos.AddRange(deLaPagina.Count > 0 ? deLaPagina : DeLaTarjeta(lineas));
         }
 
         // Lo mismo en dos páginas, una vez (con lo que traiga la primera).
@@ -135,15 +140,9 @@ public static class ConvertidorS88
 
         foreach (List<Trozo> linea in lineas)
         {
-            string texto = ConvertidorContactos.Normalizar(string.Join(" ", linea.Select(p => p.Texto)));
-
-            if (texto.Contains("entre semana") || texto.Contains("mitad de semana") || texto.Contains("vida y ministerio"))
+            if (TipoDeLaLinea(linea) is { } tipo)
             {
-                partes.Add((EntreSemana, linea[0].Y));
-            }
-            else if (texto.Contains("fin de semana") || texto.Contains("reunion publica"))
-            {
-                partes.Add((FinDeSemana, linea[0].Y));
+                partes.Add((tipo, linea[0].Y));
             }
         }
 
@@ -244,6 +243,75 @@ public static class ConvertidorS88
 
                     Anadir(datos, anio.Value, indice, partes[s].Tipo, Entero(valores[0] ?? ""), Entero(valores[1] ?? ""), Decimal(valores[2] ?? ""));
                 }
+            }
+        }
+
+        return datos;
+    }
+
+    // De qué reunión habla una línea («ﬁn», con las letras unidas, también es «fin»); null si de ninguna.
+    private static string? TipoDeLaLinea(List<Trozo> linea)
+    {
+        string texto = ConvertidorContactos.Normalizar(string.Join(" ", linea.Select(p => p.Texto)).Normalize(NormalizationForm.FormKC));
+
+        return texto.Contains("entre semana") || texto.Contains("mitad de semana") || texto.Contains("vida y ministerio") ? EntreSemana
+            : texto.Contains("fin de semana") || texto.Contains("reunion publica") ? FinDeSemana
+            : null;
+    }
+
+    // Los meses abreviados, en su lugar del año de servicio.
+    private static readonly string[] MesesAbreviados = { "sep sept", "oct", "nov", "dic", "en ene", "feb", "mzo mar", "abr", "may mayo", "jun", "jul", "ag ago agto" };
+
+    // «Sept.», «En.», «Mzo.»…; -1 si no es un mes.
+    private static int MesAbreviado(string texto)
+    {
+        string mes = ConvertidorContactos.Normalizar(texto);
+        return Array.FindIndex(MesesAbreviados, formas => formas.Split(' ').Contains(mes));
+    }
+
+    // La tarjeta: una reunión por cara y hasta tres años lado a lado, cada uno con sus meses abreviados, su
+    // año («24/25») encima de ellos y, a la derecha de cada mes, las reuniones, la asistencia y el promedio.
+    private static List<Dato> DeLaTarjeta(List<List<Trozo>> lineas)
+    {
+        var datos = new List<Dato>();
+        List<Trozo> palabras = lineas.SelectMany(l => l).ToList();
+        string? tipo = lineas.Select(TipoDeLaLinea).FirstOrDefault(t => t is not null);
+        List<(Trozo Palabra, int Indice)> meses = palabras.Select(p => (p, MesAbreviado(p.Texto))).Where(m => m.Item2 >= 0).ToList();
+        List<float> inicios = meses.Where(m => m.Indice == 0).Select(m => m.Palabra.X0).OrderBy(x => x).ToList();
+
+        if (tipo is null || meses.Select(m => m.Indice).Distinct().Count() < 12)
+        {
+            return datos;
+        }
+
+        for (int b = 0; b < inicios.Count; b++)
+        {
+            float desde = inicios[b] - 8;
+            float hasta = b + 1 < inicios.Count ? inicios[b + 1] - 8 : float.MaxValue;
+            List<Trozo> bloque = palabras.Where(p => p.X0 >= desde && p.X0 < hasta).ToList();
+            List<(Trozo Palabra, int Indice)> suyos = meses.Where(m => m.Palabra.X0 >= desde && m.Palabra.X0 < hasta).ToList();
+            float primero = suyos.Max(m => m.Palabra.Y);
+
+            int? anio = bloque
+                .Where(p => p.Y > primero + 1 && Regex.IsMatch(p.Texto.Trim(), @"^(20)?\d\d([-/](20)?\d\d)?$"))
+                .OrderBy(p => p.Y)
+                .Select(p => Anio(p.Texto))
+                .FirstOrDefault(a => a is not null);
+
+            if (anio is null)
+            {
+                continue;
+            }
+
+            foreach ((Trozo mes, int indice) in suyos)
+            {
+                List<string> numeros = bloque
+                    .Where(p => p.X0 >= mes.X1 - 1 && Math.Abs(p.Y - mes.Y) <= 4 && Regex.IsMatch(p.Texto.Trim(), @"^\d+([.,]\d+)?$"))
+                    .OrderBy(p => p.X0)
+                    .Select(p => p.Texto)
+                    .ToList();
+
+                Anadir(datos, anio.Value, indice, tipo, Entero(numeros.ElementAtOrDefault(0) ?? ""), Entero(numeros.ElementAtOrDefault(1) ?? ""), Decimal(numeros.ElementAtOrDefault(2) ?? ""));
             }
         }
 

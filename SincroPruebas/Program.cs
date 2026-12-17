@@ -665,6 +665,15 @@ internal static class Program
         almacenD.Asegurar();
         almacenE.Asegurar();
 
+        // Son copias de la misma base: cada uno ya tiene todo lo del otro.
+        almacenD.GuardarUltimoEnviado(
+            configE.IdDispositivo,
+            almacenD.ObtenerUltimoSeq());
+
+        almacenE.GuardarUltimoEnviado(
+            configD.IdDispositivo,
+            almacenE.ObtenerUltimoSeq());
+
         using var servicioD =
             new ServicioSincro(
                 configD,
@@ -690,6 +699,9 @@ internal static class Program
                     dbD,
                     $"UPDATE Personas SET NombreComun = 'SINCRO-T10' WHERE Id = {fila6};");
 
+                long elCambio =
+                    almacenD.ObtenerUltimoSeq();
+
                 bool llego =
                     await EsperarAsync(
                         () =>
@@ -712,7 +724,7 @@ internal static class Program
                         almacenD
                             .ObtenerPar(
                                 configE.IdDispositivo)
-                            .UltimoEnviado > 0,
+                            .UltimoEnviado >= elCambio,
                     35);
             });
 
@@ -2937,6 +2949,27 @@ internal static class Program
                     LeerTexto(dbV, $"SELECT Servicio FROM Personas WHERE PersonaRaizId = {uno} AND MesHistorico = '2026-12';"),
                     "Precursor especial");
 
+                // Una visita cerrada (importada cuando ya había pasado): solo quien tiene instantánea de ella.
+                Instantanea(uno, "2026-05", "Precursor auxiliar");
+
+                using (var conexion = Abrir(dbV))
+                {
+                    InstantaneasVisita.Cerrar(conexion, null, congre, "2026-05");
+                }
+
+                Ver("cerrada: solo los suyos", Cuantas("2026-05"), "1");
+                Ver("cerrada: como eran", Ve(uno, "2026-05"), "Precursor auxiliar");
+                Ver("de la cerrada a la siguiente, los suyos", Cuantas("2026-07"), "1");
+                Ver("antes de la primera, los de la primera si está cerrada", Cuantas("2026-02"), "1");
+                Ver("la siguiente, como estaba", $"{Cuantas("2026-10")} {Ve(uno, "2026-10")}", "3 Precursor regular");
+
+                // Si la última es una cerrada: ella, con los suyos; después, las fichas. Y al importar otra no se congela.
+                Escribir(dbV, $"DELETE FROM Personas WHERE CongregacionCodigo = '{congre}' AND MesHistorico > '2026-05';");
+                Ver("la última, cerrada", $"{Cuantas("2026-05")} {Ve(uno, "2026-05")}", "1 Precursor auxiliar");
+                Ver("después de la última cerrada, las fichas", $"{Cuantas("2026-06")} {Ve(uno, "2026-06")}", "2 Misionero");
+                Congelar("2026-12");
+                Ver("una cerrada no se congela", Ve(uno, "2026-05"), "Precursor auxiliar");
+
                 foreach (string fallo in fallos)
                 {
                     Console.WriteLine(
@@ -3158,6 +3191,22 @@ internal static class Program
                 return llega && vuelve;
             });
 
+        await Probar(
+            "37. Lo reservado (archivos judiciales y asuntos complejos) solo llega a los dispositivos del superintendente",
+            ReservadoSoloAlSuperintendenteAsync);
+
+        await Probar(
+            "38. Canal por carpeta: lo que no cabe de una ráfaga de más de 2.000 cambios llega por la conexión directa",
+            () => RafagaYConexionDirectaAsync(
+                origen,
+                fila6));
+
+        await Probar(
+            "39. Canal por carpeta: tras una pausa sigue desde el final, y lo de la pausa llega por la conexión directa",
+            () => CarpetaEnPausaAsync(
+                origen,
+                fila6));
+
         servicioD.Detener();
         servicioE.Detener();
 
@@ -3198,6 +3247,383 @@ internal static class Program
         return _superadas == _total
             ? 0
             : 1;
+    }
+
+
+    // Cuatro dispositivos vacíos con datos inventados: J y K, del superintendente; L, el de su esposa (con una
+    // copia de antes); N, uno que no dice de quién es (sin actualizar, o sin perfil todavía).
+    private static async Task<bool> ReservadoSoloAlSuperintendenteAsync()
+    {
+        var perfiles =
+            new Dictionary<string, PerfilSincro>
+            {
+                ["J"] = PerfilSincro.Superintendente,
+                ["K"] = PerfilSincro.Superintendente,
+                ["L"] = PerfilSincro.Esposa,
+                ["N"] = PerfilSincro.SinPerfil
+            };
+
+        string Base(string d) =>
+            Path.Combine(
+                _carpeta,
+                $"reservado_{d}.db");
+
+        SincroConfiguracion Configuracion(string d)
+        {
+            var config =
+                new SincroConfiguracion
+                {
+                    IdDispositivo = new string((char)('a' + d[0] - 'A'), 32),
+                    NombreDispositivo = "Reservado " + d,
+                    Clave = "12345678",
+                    Puerto = 47421 + (d[0] - 'J'),
+                    Descubrimiento = false,
+                    Perfil = () => perfiles[d]
+                };
+
+            if (d != "J")
+            {
+                config.Direcciones.Add(
+                    "127.0.0.1:47421");
+            }
+
+            return config;
+        }
+
+        SincroAlmacen Almacen(string d) =>
+            new(Base(d), Configuracion(d).IdDispositivo)
+            {
+                Perfil = () => perfiles[d]
+            };
+
+        // Qué hay en cada uno: los archivos y las carpetas del Archivo del circuito.
+        string Hay(string d) =>
+            LeerTexto(
+                Base(d),
+                "SELECT COALESCE((SELECT group_concat(NombreArchivo || '=' || hex(ContenidoArchivo), ' ') FROM (SELECT * FROM Documentos ORDER BY Id)), '-') || ' / ' "
+                + "|| COALESCE((SELECT group_concat(substr(Clave, 17), ' ') FROM (SELECT * FROM Configuracion WHERE Clave LIKE 'Archivo_Carpeta_%' ORDER BY Clave)), '-');");
+
+        foreach (string d in perfiles.Keys)
+        {
+            EsquemaBase.CrearSiHaceFalta(
+                Base(d));
+
+            Almacen(d).Asegurar();
+        }
+
+        const string archivoViejo =
+            "INSERT INTO Documentos (Id, Categoria, NombreArchivo, RutaLocal, ContenidoArchivo) VALUES (900, 'Archivo del circuito|s3', 'Viejo', '', x'01');";
+
+        Escribir(
+            Base("L"),
+            archivoViejo);
+
+        Escribir(
+            Base("J"),
+            archivoViejo
+            + "INSERT INTO Documentos (Id, Categoria, NombreArchivo, RutaLocal, ContenidoArchivo) VALUES "
+            + "(901, 'Archivo del circuito|f-1', 'Complejo', '', x'02'), (902, 'Archivo del circuito|f-2', 'Normal', '', x'03'), (903, 'Archivo del circuito|c1|2026-05', 'Carta', '', x'04');"
+            + "INSERT INTO Configuracion (Clave, Valor) VALUES ('Archivo_Carpeta_f-1', '{\"seccion\":\"s6\",\"padre\":\"\",\"nombre\":\"Asunto inventado\"}'), "
+            + "('Archivo_Carpeta_f-2', '{\"seccion\":\"s10\",\"padre\":\"\",\"nombre\":\"Otra\"}');");
+
+        var servicios =
+            perfiles.Keys.ToDictionary(
+                d => d,
+                d => new ServicioSincro(
+                    Configuracion(d),
+                    Almacen(d)));
+
+        foreach (ServicioSincro servicio in servicios.Values)
+        {
+            servicio.Iniciar();
+        }
+
+        const string todo =
+            "Viejo=01 Complejo=02 Normal=03 Carta=04 / f-1 f-2";
+
+        const string sinReservado =
+            "Normal=03 Carta=04 / f-2";
+
+        var pasos =
+            new List<(string Que, bool Bien)>();
+
+        async Task Paso(string que, Func<bool> condicion) =>
+            pasos.Add(
+                (que, await EsperarAsync(
+                    condicion,
+                    40)));
+
+        await Paso(
+            "llega a cada uno lo suyo",
+            () => Hay("K") == todo && Hay("L") == sinReservado && Hay("N") == sinReservado);
+
+        // Un cambio en K llega a J, y no a los otros.
+        Escribir(
+            Base("K"),
+            "UPDATE Documentos SET ContenidoArchivo = x'22' WHERE Id = 901; UPDATE Documentos SET NombreArchivo = 'Normal 2' WHERE Id = 902;");
+
+        await Paso(
+            "un cambio",
+            () => Hay("J").Contains("Complejo=22") && Hay("L") == sinReservado.Replace("Normal", "Normal 2") && Hay("N") == sinReservado.Replace("Normal", "Normal 2"));
+
+        // Por la carpeta compartida no sale el contenido, ni el nombre.
+        var canal =
+            new CanalEnMemoria();
+
+        await new CanalArchivosSincro(
+            Configuracion("J"),
+            Almacen("J"),
+            canal).EjecutarPaseAsync();
+
+        byte[] clave =
+            CanalCifrado.DerivarClave(
+                "12345678");
+
+        string publicado =
+            string.Join(
+                "\n",
+                canal.Archivos.Values
+                    .SelectMany(a => System.Text.Encoding.UTF8.GetString(a).Split('\n', StringSplitOptions.RemoveEmptyEntries))
+                    .Select(linea => CanalCifrado.DescifrarMensaje(linea, clave)));
+
+        pasos.Add(
+            ("por la carpeta", publicado.Contains("Normal 2") && !publicado.Contains("Viejo") && !publicado.Contains("Complejo") && !publicado.Contains("Asunto inventado")));
+
+        // Al decir N que es del superintendente, le llega lo que no se le mandó.
+        servicios["N"].Detener();
+        perfiles["N"] = PerfilSincro.Superintendente;
+
+        servicios["N"] =
+            new ServicioSincro(
+                Configuracion("N"),
+                Almacen("N"));
+
+        servicios["N"].Iniciar();
+
+        await Paso(
+            "al poner el perfil",
+            () => Hay("N") == "Viejo=01 Complejo=22 Normal 2=03 Carta=04 / f-1 f-2");
+
+        // Borrarlo, sí se dice a todos. Y que L no lo tenga no lo borra de los demás.
+        Escribir(
+            Base("J"),
+            "DELETE FROM Documentos WHERE Id = 901;");
+
+        await Paso(
+            "al borrarlo",
+            () => Hay("K") == "Viejo=01 Normal 2=03 Carta=04 / f-1 f-2" && Hay("N") == Hay("K") && Hay("J") == Hay("K") && Hay("L") == "Normal 2=03 Carta=04 / f-2");
+
+        foreach (ServicioSincro servicio in servicios.Values)
+        {
+            servicio.Detener();
+        }
+
+        // Uno sin actualizar lo mandaría con su contenido, y la carpeta antes o después que sus archivos.
+        static CambioSincro Cambio(string tabla, string clave, params (string Columna, object Valor)[] fila) =>
+            new()
+            {
+                Tabla = tabla,
+                Clave = clave,
+                Tipo = "I",
+                Momento = "2099-01-01T00:00:00.000Z",
+                Origen = "sin actualizar",
+                Fila = fila.ToDictionary(f => f.Columna, f => (object?)f.Valor)
+            };
+
+        static CambioSincro Archivo(long id, string donde) =>
+            Cambio(
+                "Documentos",
+                id.ToString(),
+                ("Id", id), ("Categoria", "Archivo del circuito|" + donde), ("NombreArchivo", "A" + id), ("RutaLocal", ""), ("ContenidoArchivo", new byte[] { 9 }));
+
+        foreach (string d in new[] { "L", "K" })
+        {
+            Almacen(d).AplicarLote(
+                new[]
+                {
+                    Archivo(910, "f-9"),
+                    Cambio("Configuracion", "Archivo_Carpeta_f-9", ("Clave", "Archivo_Carpeta_f-9"), ("Valor", "{\"seccion\":\"s6\"}")),
+                    Archivo(911, "f-9"),
+                    Archivo(912, "s3"),
+                    Archivo(913, "s10")
+                });
+        }
+
+        pasos.Add(
+            ("de uno sin actualizar", Hay("L") == "Normal 2=03 Carta=04 A913=09 / f-2" && Hay("K") == "Viejo=01 Normal 2=03 Carta=04 A910=09 A911=09 A912=09 A913=09 / f-1 f-2 f-9"));
+
+        bool correcto =
+            pasos.All(
+                p => p.Bien);
+
+        if (!correcto)
+        {
+            Console.WriteLine(
+                $"      ({string.Join("; ", pasos.Select(p => $"{p.Que}: {p.Bien}"))})");
+
+            foreach (string d in perfiles.Keys)
+            {
+                Console.WriteLine(
+                    $"      {d}: {Hay(d)}");
+            }
+        }
+
+        return correcto;
+    }
+
+
+    // La carpeta en pausa (su posición, más allá del registro): lo que se guarda entretanto no se publica. Al arrancar
+    // sigue con lo nuevo, y lo de la pausa no se da por recibido aunque el otro confirme lo de después.
+    private static async Task<bool> CarpetaEnPausaAsync(
+        string origen,
+        long persona)
+    {
+        string canal = Path.Combine(_carpeta, "canal39");
+        Directory.CreateDirectory(canal);
+
+        string dbR = Path.Combine(_carpeta, "R39.db");
+        string dbS = Path.Combine(_carpeta, "S39.db");
+        CopiarBase(origen, dbR);
+        CopiarBase(origen, dbS);
+
+        var configR = new SincroConfiguracion { IdDispositivo = "40404040404040404040404040404040", NombreDispositivo = "R", Clave = "12345678", Puerto = 47409, Descubrimiento = false };
+        var configS = new SincroConfiguracion { IdDispositivo = "41414141414141414141414141414141", NombreDispositivo = "S", Clave = "12345678", Puerto = 47410, Descubrimiento = false };
+        var almacenR = new SincroAlmacen(dbR, configR.IdDispositivo);
+        var almacenS = new SincroAlmacen(dbS, configS.IdDispositivo);
+        almacenR.Asegurar();
+        almacenS.Asegurar();
+        almacenR.GuardarUltimoEnviado(configS.IdDispositivo, almacenR.ObtenerUltimoSeq());
+        almacenS.GuardarUltimoEnviado(configR.IdDispositivo, almacenS.ObtenerUltimoSeq());
+
+        string Nota(string db) => LeerTexto(db, $"SELECT Notas FROM Personas WHERE Id = {persona};");
+        string Comun(string db) => LeerTexto(db, $"SELECT NombreComun FROM Personas WHERE Id <> {persona} ORDER BY Id LIMIT 1;");
+
+        almacenR.GuardarEstado("ArchivoSeqEscrito", "1000000000000");
+        Escribir(dbR, $"UPDATE Personas SET Notas = 'T39-1' WHERE Id = {persona};");
+
+        bool sigue;
+        bool pendiente;
+
+        using (var servicioR = new ServicioSincro(configR, almacenR, new CanalArchivosPc(canal)))
+        using (var servicioS = new ServicioSincro(configS, almacenS, new CanalArchivosPc(canal)))
+        {
+            servicioR.Iniciar();
+            servicioS.Iniciar();
+            await Task.Delay(8000);
+
+            Escribir(dbR, $"UPDATE Personas SET NombreComun = 'T39-2' WHERE Id = (SELECT MIN(Id) FROM Personas WHERE Id <> {persona});");
+            sigue = await EsperarAsync(() => Comun(dbS) == "T39-2", 60);
+
+            await Task.Delay(8000);
+            pendiente = Nota(dbS) != "T39-1"
+                        && almacenR.ObtenerPendientes(almacenR.ObtenerPar(configS.IdDispositivo).UltimoEnviado).Any(c => c.Tabla == "Personas" && c.Clave == persona.ToString(CultureInfo.InvariantCulture));
+
+            servicioR.Detener();
+            servicioS.Detener();
+        }
+
+        configR.Direcciones.Add("127.0.0.1:47410");
+
+        using (var servicioR = new ServicioSincro(configR, almacenR))
+        using (var servicioS = new ServicioSincro(configS, almacenS))
+        {
+            servicioR.Iniciar();
+            servicioS.Iniciar();
+
+            bool directa = await EsperarAsync(() => Nota(dbS) == "T39-1", 60);
+            servicioR.Detener();
+            servicioS.Detener();
+
+            if (!sigue || !pendiente || !directa)
+            {
+                Console.WriteLine($"      (sigue con lo nuevo: {sigue}; lo de la pausa, pendiente: {pendiente}; por la directa: {directa})");
+            }
+
+            return sigue && pendiente && directa;
+        }
+    }
+
+
+    // Dos dispositivos que se ven solo por la carpeta; uno importa de golpe más de lo que la carpeta publica. El otro
+    // recibe lo último y lo confirma, pero eso no puede dar por recibido lo de antes: cuando se conectan, le llega.
+    private static async Task<bool> RafagaYConexionDirectaAsync(
+        string origen,
+        long persona)
+    {
+        string canal = Path.Combine(_carpeta, "canal38");
+        Directory.CreateDirectory(canal);
+
+        string dbP = Path.Combine(_carpeta, "P38.db");
+        string dbQ = Path.Combine(_carpeta, "Q38.db");
+        CopiarBase(origen, dbP);
+        CopiarBase(origen, dbQ);
+
+        var configP = new SincroConfiguracion { IdDispositivo = "38383838383838383838383838383838", NombreDispositivo = "P", Clave = "12345678", Puerto = 47407, Descubrimiento = false };
+        var configQ = new SincroConfiguracion { IdDispositivo = "39393939393939393939393939393939", NombreDispositivo = "Q", Clave = "12345678", Puerto = 47408, Descubrimiento = false };
+        var almacenP = new SincroAlmacen(dbP, configP.IdDispositivo);
+        var almacenQ = new SincroAlmacen(dbQ, configQ.IdDispositivo);
+        almacenP.Asegurar();
+        almacenQ.Asegurar();
+
+        // Son la misma base: cada uno ya tiene todo lo del otro.
+        almacenP.GuardarUltimoEnviado(configQ.IdDispositivo, almacenP.ObtenerUltimoSeq());
+        almacenQ.GuardarUltimoEnviado(configP.IdDispositivo, almacenQ.ObtenerUltimoSeq());
+
+        string Nota(string db) => LeerTexto(db, $"SELECT Notas FROM Personas WHERE Id = {persona};");
+        string Comun(string db) => LeerTexto(db, $"SELECT NombreComun FROM Personas WHERE Id <> {persona} ORDER BY Id LIMIT 1;");
+        long EnviadoHasta() => almacenP.ObtenerPar(configQ.IdDispositivo).UltimoEnviado;
+
+        bool normal;
+        bool porCarpeta;
+        bool pendiente;
+
+        using (var servicioP = new ServicioSincro(configP, almacenP, new CanalArchivosPc(canal)))
+        using (var servicioQ = new ServicioSincro(configQ, almacenQ, new CanalArchivosPc(canal)))
+        {
+            servicioP.Iniciar();
+            servicioQ.Iniciar();
+
+            // Un cambio suelto: llega por la carpeta y, confirmado, cuenta como enviado.
+            Escribir(dbP, $"UPDATE Personas SET Notas = 'T38-1' WHERE Id = {persona};");
+            long suelto = almacenP.ObtenerUltimoSeq();
+            normal = await EsperarAsync(() => Nota(dbQ) == "T38-1" && EnviadoHasta() >= suelto, 60);
+
+            // La ráfaga: lo primero queda fuera de la ventana de la carpeta.
+            Escribir(dbP,
+                $"UPDATE Personas SET Notas = 'T38-2' WHERE Id = {persona};"
+                + "UPDATE ActividadPersonas SET Notas = Notas WHERE Id IN (SELECT Id FROM ActividadPersonas ORDER BY Id LIMIT 2600);"
+                + $"UPDATE Personas SET NombreComun = 'T38-3' WHERE Id = (SELECT MIN(Id) FROM Personas WHERE Id <> {persona});");
+            porCarpeta = await EsperarAsync(() => Comun(dbQ) == "T38-3", 90);
+
+            // Q ya ha confirmado lo último; P sabe que le falta lo del principio.
+            await Task.Delay(8000);
+            pendiente = Nota(dbQ) == "T38-1"
+                        && almacenP.ObtenerPendientes(EnviadoHasta()).Any(c => c.Tabla == "Personas" && c.Clave == persona.ToString(CultureInfo.InvariantCulture));
+
+            servicioP.Detener();
+            servicioQ.Detener();
+        }
+
+        // Se encuentran en la misma red.
+        configP.Direcciones.Add("127.0.0.1:47408");
+
+        using (var servicioP = new ServicioSincro(configP, almacenP))
+        using (var servicioQ = new ServicioSincro(configQ, almacenQ))
+        {
+            servicioP.Iniciar();
+            servicioQ.Iniciar();
+
+            bool directa = await EsperarAsync(() => Nota(dbQ) == "T38-2", 60);
+            servicioP.Detener();
+            servicioQ.Detener();
+
+            if (!normal || !porCarpeta || !pendiente || !directa)
+            {
+                Console.WriteLine($"      (suelto: {normal}; lo último, por la carpeta: {porCarpeta}; lo primero, pendiente: {pendiente}; por la directa: {directa})");
+            }
+
+            return normal && porCarpeta && pendiente && directa;
+        }
     }
 
 

@@ -155,6 +155,21 @@ namespace SCCosmos
             !Configurado
             || (EsHombre && CodigoValidado);
 
+        /// <summary>
+        /// De quién es este dispositivo, para la sincronización: lo reservado del Archivo del circuito
+        /// solo va a los del superintendente (con su código).
+        /// </summary>
+        public static SCCosmos.Sincro.PerfilSincro ParaSincro()
+        {
+            DatosPerfil datos = Cargar();
+
+            return string.Equals(datos.Rol, PerfilEsposa, StringComparison.OrdinalIgnoreCase)
+                ? SCCosmos.Sincro.PerfilSincro.Esposa
+                : string.Equals(datos.Rol, PerfilHombre, StringComparison.OrdinalIgnoreCase) && datos.CodigoOk
+                    ? SCCosmos.Sincro.PerfilSincro.Superintendente
+                    : SCCosmos.Sincro.PerfilSincro.SinPerfil;
+        }
+
         public static void EstablecerRol(string rol)
         {
             DatosPerfil datos = Cargar();

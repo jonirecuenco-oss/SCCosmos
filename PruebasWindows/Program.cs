@@ -12,7 +12,7 @@ using SCCosmos.Sincro;
 
 // Reglas de la app de Windows: código real sobre una base temporal con datos
 // inventados. Nunca toca la base de la app ni arranca la sincronización.
-internal static class Programa
+internal static partial class Programa
 {
     private static string _cadena = "";
     private static int _total, _fallos;
@@ -46,6 +46,13 @@ internal static class Programa
             RegistroS13Excel();
             RegistroS13Pdf();
             RegistroS13PdfZonas();
+            RegistroS13PdfCodigos();
+            RegistroS13Word();
+            RegistroS13ExcelHojas();
+            AsistenciaS88Tarjeta();
+            VisitaPasada();
+            ProgramaDeLaVisitaPdf();
+            ContactosNwsWord();
             DatosDeContacto();
             ContactosOfficeAntiguo();
             AsistenciaS88();
@@ -1672,10 +1679,11 @@ internal static class Programa
         // Lo de la visita que va por congregación y mes: programa, formulario de los ancianos y fichas.
         Exec("INSERT INTO ProgramaVisitaV2 (CongreCodigo, MesReferencia, DiaSemana, Turno, Responsable) VALUES ('DS1', '2032-01', 'Martes', 'Mañana', 'SC')");
         Exec("INSERT INTO Configuracion (Clave, Valor) VALUES ('ProgramaWeb_Codigo_DS1_2032-01', 'codigo-inventado')");
+        Exec("INSERT INTO Configuracion (Clave, Valor) VALUES ('Visita_Cerrada_DS1_2032-01', '1')");
         Exec("INSERT INTO Personas (Nombre, CongregacionCodigo, MesHistorico) VALUES ('Persona Desplazada', 'DS1', '2032-01')");
 
         string Calendario() => Texto("SELECT group_concat(substr(FechaMartes, 6, 5) || ' ' || COALESCE(NULLIF(Actividad, ''), '-') || CASE WHEN COALESCE(FechaAsamblea, '') <> '' THEN ' (' || FechaAsamblea || ')' ELSE '' END, ' | ') FROM (SELECT * FROM Semanas WHERE FechaMartes LIKE '2032-%' ORDER BY FechaMartes, Id)");
-        string DeLaVisita() => Texto("SELECT (SELECT group_concat(MesReferencia) FROM ProgramaVisitaV2 WHERE CongreCodigo = 'DS1') || ' ' || (SELECT group_concat(Clave) FROM Configuracion WHERE Clave LIKE 'ProgramaWeb_Codigo_DS1_%') || ' ' || (SELECT group_concat(MesHistorico) FROM Personas WHERE CongregacionCodigo = 'DS1')");
+        string DeLaVisita() => Texto("SELECT (SELECT group_concat(MesReferencia) FROM ProgramaVisitaV2 WHERE CongreCodigo = 'DS1') || ' ' || (SELECT group_concat(Clave) FROM Configuracion WHERE Clave LIKE 'ProgramaWeb_Codigo_DS1_%' OR Clave LIKE 'Visita_Cerrada_DS1_%') || ' ' || (SELECT group_concat(MesHistorico) FROM Personas WHERE CongregacionCodigo = 'DS1')");
 
         using var conexion = new SqliteConnection(_cadena);
         conexion.Open();
@@ -1694,7 +1702,7 @@ internal static class Programa
         Ver("Desplazar: el bloque, una semana más tarde (la semana libre de después se quita y lo de después se queda), con el día de la asamblea, su anotación y lo de la visita, que cambia de mes",
             $"{hecho.Posible} | {desplazado} | {AnotacionesSemana.Leer(conexion, domingo, AnotacionesSemana.PerfilSC)} | {DeLaVisita()}",
             "True | 01-20 Asamblea de circuito (Sábado 24 de enero) | 01-20 Asamblea de circuito (Domingo 25 de enero) | 01-27 Vacaciones | 02-03 Visita | 02-10 Conmemoración"
-            + " | Llevar las tarjetas | 2032-02 ProgramaWeb_Codigo_DS1_2032-02 2032-02");
+            + " | Llevar las tarjetas | 2032-02 ProgramaWeb_Codigo_DS1_2032-02,Visita_Cerrada_DS1_2032-02 2032-02");
 
         var ocupada = DesplazarSemanas.Simular(conexion, new DateTime(2032, 2, 10), null, -1, hoy);
         var pasada = DesplazarSemanas.Simular(conexion, new DateTime(2031, 12, 30), null, 1, hoy);
@@ -1709,10 +1717,10 @@ internal static class Programa
         Ver("Desplazar: una semana antes, y todo vuelve a su sitio (menos la fila vacía, que ya no hace falta)",
             $"{vuelta.Posible} | {Calendario()} | {DeLaVisita()}",
             "True | 01-13 Asamblea de circuito (Sábado 17 de enero) | 01-13 Asamblea de circuito (Domingo 18 de enero) | 01-20 Vacaciones | 01-27 Visita | 02-10 Conmemoración"
-            + " | 2032-01 ProgramaWeb_Codigo_DS1_2032-01 2032-01");
+            + " | 2032-01 ProgramaWeb_Codigo_DS1_2032-01,Visita_Cerrada_DS1_2032-01 2032-01");
 
         // Lo inventado no se queda para las demás pruebas (las de los enlaces cuentan todos).
-        Exec("DELETE FROM Configuracion WHERE Clave LIKE 'ProgramaWeb_%DS1%'");
+        Exec("DELETE FROM Configuracion WHERE Clave LIKE 'ProgramaWeb_%DS1%' OR Clave LIKE 'Visita_Cerrada_DS1%'");
         Exec("DELETE FROM ProgramaVisitaV2 WHERE CongreCodigo = 'DS1'");
         Exec("DELETE FROM Personas WHERE CongregacionCodigo = 'DS1'");
         Exec("DELETE FROM Semanas WHERE FechaMartes LIKE '2032-%'");
@@ -2158,7 +2166,7 @@ internal static class Programa
 
         // Muchos archivos seguidos: en varios lotes, sin pasar de lo que admite un mensaje, y sin dejarse ninguno.
         var almacen = new SincroAlmacen(DatabaseHelper.RutaBaseDatos, "pruebas"); almacen.Asegurar(); long desde = almacen.ObtenerUltimoSeq(); var azar = new Random(1);
-        for (int i = 0; i < 9; i++) { var b = new byte[3 * 1024 * 1024]; azar.NextBytes(b); ArchivoCircuitoDatos.GuardarArchivo(c, "s6", $"grande{i}.bin", b); }
+        for (int i = 0; i < 9; i++) { var b = new byte[3 * 1024 * 1024]; azar.NextBytes(b); ArchivoCircuitoDatos.GuardarArchivo(c, "s5", $"grande{i}.bin", b); }
         var lotes = new List<int>(); int mayor = 0; for (var l = almacen.ObtenerPendientes(desde); l.Count > 0; l = almacen.ObtenerPendientes(l[^1].Seq)) { lotes.Add(l.Count); mayor = Math.Max(mayor, SincroMensajes.Lote(l).Length); }
         Ver("Sincronización: 27 MB en archivos salen en varios lotes pequeños", $"{lotes.Sum()} en {lotes.Count}; el mayor, menos de 12 MB: {mayor < 12 * 1024 * 1024}", "9 en 5; el mayor, menos de 12 MB: True");
         Exec("DELETE FROM Documentos WHERE NombreArchivo LIKE 'grande%'");

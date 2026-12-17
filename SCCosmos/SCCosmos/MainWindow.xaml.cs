@@ -618,6 +618,9 @@ namespace SCCosmos
                 var ventana = new PerfilInicialWindow();
                 ventana.Owner = this;
                 ventana.ShowDialog();
+
+                // Los demás dispositivos tienen que saber de quién es este (SincroReservado).
+                SincronizacionRed.Reiniciar();
             }
             catch
             {

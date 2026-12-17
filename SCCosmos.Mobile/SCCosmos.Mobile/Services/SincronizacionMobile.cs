@@ -277,6 +277,9 @@ public static class SincronizacionMobile
             _config.Guardar(
                 RutaConfig);
 
+            _config.Perfil =
+                PerfilAccesoService.ParaSincro;
+
             // ---- Migración única desde el sistema de carpeta ----
 
             if (!Preferences.Default.Get(
@@ -289,10 +292,8 @@ public static class SincronizacionMobile
             // ---- Motor ----
 
             _almacen =
-                new SincroAlmacen(
-                    DatabasePaths.RutaLocal,
-                    _config.IdDispositivo,
-                    saltarIds: true);
+                CrearAlmacen(
+                    _config);
 
             _almacen.Asegurar();
 
@@ -394,10 +395,8 @@ public static class SincronizacionMobile
         // (la base importada traía los del PC).
         try
         {
-            new SincroAlmacen(
-                    DatabasePaths.RutaLocal,
-                    _config!.IdDispositivo,
-                    saltarIds: true)
+            CrearAlmacen(
+                    _config!)
                 .Asegurar();
         }
         catch (Exception errorSincro)
@@ -437,10 +436,8 @@ public static class SincronizacionMobile
                 _config is not null)
             {
                 _almacen =
-                    new SincroAlmacen(
-                        DatabasePaths.RutaLocal,
-                        _config.IdDispositivo,
-                        saltarIds: true);
+                    CrearAlmacen(
+                        _config);
 
                 _almacen.Asegurar();
             }
@@ -600,6 +597,20 @@ public static class SincronizacionMobile
     }
 
 
+    private static SincroAlmacen CrearAlmacen(
+        SincroConfiguracion config)
+    {
+        return new SincroAlmacen(
+            DatabasePaths.RutaLocal,
+            config.IdDispositivo,
+            saltarIds: true)
+        {
+            Perfil =
+                PerfilAccesoService.ParaSincro
+        };
+    }
+
+
     // =========================================================
     // CREAR EL SERVICIO (CON CANAL POR CARPETA)
     // =========================================================
@@ -671,10 +682,8 @@ public static class SincronizacionMobile
                 && _config is not null)
             {
                 _almacen =
-                    new SincroAlmacen(
-                        DatabasePaths.RutaLocal,
-                        _config.IdDispositivo,
-                        saltarIds: true);
+                    CrearAlmacen(
+                        _config);
 
                 _almacen.Asegurar();
             }

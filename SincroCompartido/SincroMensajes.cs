@@ -7,9 +7,12 @@ namespace SCCosmos.Sincro;
 // MENSAJES ENTRE DISPOSITIVOS (JSON)
 //
 // Tipos:
-//   hola / hola_ok : presentación (id, nombre)
+//   hola / hola_ok : presentación (id, nombre, perfil)
 //   lote           : bloque de cambios (con ack implícito)
 //   recibido       : confirmación de hasta qué Seq se aplicó
+//   reservado      : bloque de lo que solo va entre los dispositivos
+//                    del superintendente (SincroReservado), y
+//   reservado_ok   : su confirmación
 //   ping / pong    : mantener viva la conexión
 // ============================================================
 
@@ -37,7 +40,11 @@ public static class SincroMensajes
                 config.NombreDispositivo,
 
             ["puerto"] =
-                config.Puerto
+                config.Puerto,
+
+            ["perfil"] =
+                EnElSaludo(
+                    config)
         }
         .ToJsonString();
     }
@@ -61,13 +68,51 @@ public static class SincroMensajes
                 config.NombreDispositivo,
 
             ["puerto"] =
-                config.Puerto
+                config.Puerto,
+
+            ["perfil"] =
+                EnElSaludo(
+                    config)
         }
         .ToJsonString();
     }
 
 
+    // Solo se dice si es del superintendente: es a quien se le manda lo
+    // reservado.
+    private static string EnElSaludo(
+        SincroConfiguracion config)
+    {
+        return config.Perfil() == PerfilSincro.Superintendente
+            ? SincroReservado.EnElSaludo
+            : "";
+    }
+
+
     public static string Lote(
+        IReadOnlyList<CambioSincro> cambios)
+    {
+        return Bloque(
+            "lote",
+            cambios);
+    }
+
+
+    /// <summary>
+    /// Lo reservado, con su contenido: solo por conexión directa y a otro
+    /// dispositivo del superintendente.
+    /// </summary>
+    public static string Reservado(
+        IReadOnlyList<CambioSincro> cambios)
+    {
+        return Bloque(
+            "reservado",
+            cambios);
+    }
+
+
+    private static string Bloque(
+        string tipo,
         IReadOnlyList<CambioSincro> cambios)
     {
         var lista =
@@ -84,7 +129,7 @@ public static class SincroMensajes
         return new JsonObject
         {
             ["t"] =
-                "lote",
+                tipo,
 
             ["cambios"] =
                 lista
@@ -100,6 +145,21 @@ public static class SincroMensajes
         {
             ["t"] =
                 "recibido",
+
+            ["hasta"] =
+                hasta
+        }
+        .ToJsonString();
+    }
+
+
+    public static string ReservadoRecibido(
+        long hasta)
+    {
+        return new JsonObject
+        {
+            ["t"] =
+                "reservado_ok",
 
             ["hasta"] =
                 hasta

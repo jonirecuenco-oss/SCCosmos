@@ -773,7 +773,8 @@ namespace SCCosmos
                                 THEN (SELECT r.FechaEliminacion FROM Personas r WHERE r.Id = Personas.PersonaRaizId)
                                 ELSE FechaEliminacion END,
                            NombreComun, Solicitudes, Privilegios,
-                           Foto, Email, Telefono, FechaInicioPrec, FechaUltimaEscuela, CongregacionCodigo,
+                           COALESCE(NULLIF(Foto, ''), (SELECT r.Foto FROM Personas r WHERE r.Id = Personas.PersonaRaizId)),
+                           Email, Telefono, FechaInicioPrec, FechaUltimaEscuela, CongregacionCodigo,
                            Direccion, Latitud, Longitud, ConyugeId, EmailJW, PersonaRaizId, MesHistorico, FechaExactaHistorico, Notas, OrigenRegistro, AprobadoExhibidores, TrasladoAnteriorId, TrasladoSiguienteId, FechaTraslado, RequisitoHoras
                     FROM Personas 
                     WHERE Id IN (" + SCCosmos.Sincro.InstantaneasVisita.IdsDelMes + @")
@@ -2021,6 +2022,48 @@ namespace SCCosmos
                     transaction.Commit();
                 }
             }
+        }
+
+        /// <summary>Si ya se han importado las personas de una visita posterior a ese mes («yyyy-MM»).</summary>
+        public static bool HayVisitaPosterior(string congreCodigo, string mesReferencia)
+        {
+            using var connection = new SqliteConnection(ConnectionString);
+            connection.Open();
+            return SCCosmos.Sincro.ImportadorVisitaPasada.HayPosterior(connection, congreCodigo, mesReferencia);
+        }
+
+        /// <summary>Guarda el S-21 de una visita que ya pasó, sin cambiar las fichas de ahora.</summary>
+        public static SCCosmos.Sincro.ImportadorVisitaPasada.Resultado ImportarVisitaPasada(string congreCodigo, string mesReferencia, IEnumerable<PersonaJson> tarjetas)
+        {
+            using var connection = new SqliteConnection(ConnectionString);
+            connection.Open();
+            using var transaction = connection.BeginTransaction();
+
+            var resultado = SCCosmos.Sincro.ImportadorVisitaPasada.Importar(connection, transaction, congreCodigo, mesReferencia,
+                tarjetas.Where(p => p != null).Select(p => new SCCosmos.Sincro.TarjetaS21
+                {
+                    Nombre = p.Nombre ?? "",
+                    Grupo = p.Grupo,
+                    FechaNacimiento = p.FechaNacimiento ?? "",
+                    Sexo = p.Sexo ?? "",
+                    FechaBautismo = p.FechaBautismo ?? "",
+                    Esperanza = p.Esperanza ?? "",
+                    Nombramiento = p.Nombramiento ?? "",
+                    Servicio = p.Servicio ?? "",
+                    AnioServicio = p.AnioServicio ?? "",
+                    Informe = (p.Informe ?? new List<InformeJson>()).Select(i => new SCCosmos.Sincro.InformeS21
+                    {
+                        Mes = i.Mes ?? "",
+                        Participacion = i.Participacion,
+                        CursosBiblicos = i.CursosBiblicos?.ToString() ?? "",
+                        PrecursorAuxiliar = i.PrecursorAuxiliar,
+                        Horas = i.Horas?.ToString() ?? "",
+                        Notas = i.Notas ?? ""
+                    }).ToList()
+                }));
+
+            transaction.Commit();
+            return resultado;
         }
 
         /// <summary>Lo que tiene un mes de actividad, para compararlo con otro; vacío si no tiene nada.</summary>

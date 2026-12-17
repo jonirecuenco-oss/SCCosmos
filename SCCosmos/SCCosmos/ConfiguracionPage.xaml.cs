@@ -332,6 +332,9 @@ namespace SCCosmos
                 (Window.GetWindow(this) as MainWindow)
                     ?.AplicarPerfilAcceso();
 
+                // Los demás dispositivos tienen que saber de quién es este (SincroReservado).
+                SincronizacionRed.Reiniciar();
+
                 bool codigoEspecial =
                     PerfilAcceso.CodigoEsDescargas(
                         TxtCodigoPerfil.Password);

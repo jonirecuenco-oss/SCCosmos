@@ -600,7 +600,7 @@ public static partial class DatabaseHelper
                 p.FechaCreacion,
                 p.FechaEliminacion,
                 p.NombreComun,
-                p.Foto,
+                COALESCE(NULLIF(p.Foto, ''), (SELECT f.Foto FROM Personas f WHERE f.Id = p.PersonaRaizId)),
                 p.PersonaRaizId,
                 p.MesHistorico,
                 p.RequisitoHoras,

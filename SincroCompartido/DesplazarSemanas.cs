@@ -427,15 +427,16 @@ public static class DesplazarSemanas
         Ejecutar(conexion, transaccion, "UPDATE Documentos SET NombreArchivo = $n WHERE Categoria = $s AND NombreArchivo = $v;",
             ("$n", ArchivoCircuitoDatos.NombreS303(codigo, nuevo)), ("$s", ArchivoCircuitoDatos.CategoriaS303), ("$v", ArchivoCircuitoDatos.NombreS303(codigo, viejo)));
 
-        // Las claves del formulario y del S-303 enviado: la misma con el mes nuevo (la clave es la de la fila: nueva y fuera la vieja).
+        // Las claves del formulario, del S-303 enviado y de la visita cerrada: la misma con el mes nuevo (la clave es la de la fila: nueva y fuera la vieja).
         var claves = new List<(string Clave, object Valor)>();
 
         using (SqliteCommand leer = conexion.CreateCommand())
         {
             leer.Transaction = transaccion;
-            leer.CommandText = "SELECT Clave, Valor FROM Configuracion WHERE Clave GLOB $g OR Clave = $s;";
+            leer.CommandText = "SELECT Clave, Valor FROM Configuracion WHERE Clave GLOB $g OR Clave IN ($s, $x);";
             leer.Parameters.AddWithValue("$g", GlobProgramaWeb(codigo, viejo));
             leer.Parameters.AddWithValue("$s", EnviosS303.Clave(codigo, viejo));
+            leer.Parameters.AddWithValue("$x", InstantaneasVisita.ClaveCerrada(codigo, viejo));
 
             using SqliteDataReader lector = leer.ExecuteReader();
 

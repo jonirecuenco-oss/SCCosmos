@@ -253,6 +253,71 @@ public static partial class DatabaseHelper
 
 
     // ========================================================================
+    // VISITA QUE YA PASÓ (SincroCompartido/ImportadorVisitaPasada)
+    // ========================================================================
+
+    /// <summary>Si ya se han importado las personas de una visita posterior a ese mes («yyyy-MM»).</summary>
+    public static bool HayVisitaPosteriorMobile(string congregacionCodigo, string mesReferencia)
+    {
+        using var connection = new SqliteConnection(ConnectionString);
+        connection.Open();
+        return global::SCCosmos.Sincro.ImportadorVisitaPasada.HayPosterior(connection, congregacionCodigo, mesReferencia);
+    }
+
+    /// <summary>Guarda el S-21 (y el S-13, si lo hay) como los de esa visita, sin cambiar las fichas de ahora.</summary>
+    public static global::SCCosmos.Sincro.ImportadorVisitaPasada.Resultado ImportarVisitaPasadaMobile(
+        string congregacionCodigo,
+        string mesReferencia,
+        int semanaId,
+        List<PersonaJsonMobile> personas,
+        List<TerritorioJsonMobile>? territorios)
+    {
+        using var connection = new SqliteConnection(ConnectionString);
+        connection.Open();
+        using SqliteTransaction tx = connection.BeginTransaction();
+
+        var resultado = global::SCCosmos.Sincro.ImportadorVisitaPasada.Importar(connection, tx, congregacionCodigo, mesReferencia,
+            personas.Select(p => new global::SCCosmos.Sincro.TarjetaS21
+            {
+                Nombre = p.Nombre ?? "",
+                Grupo = p.Grupo,
+                FechaNacimiento = p.FechaNacimiento ?? "",
+                Sexo = p.Sexo ?? "",
+                FechaBautismo = p.FechaBautismo ?? "",
+                Esperanza = p.Esperanza ?? "",
+                Nombramiento = p.Nombramiento ?? "",
+                Servicio = p.Servicio ?? "",
+                AnioServicio = p.AnioServicio ?? "",
+                Informe = (p.Informe ?? new()).Select(i => new global::SCCosmos.Sincro.InformeS21
+                {
+                    Mes = i.Mes ?? "",
+                    Participacion = i.ParticipacionBool,
+                    CursosBiblicos = i.CursosTexto,
+                    PrecursorAuxiliar = i.PrecursorAuxiliarBool,
+                    Horas = i.HorasTexto,
+                    Notas = i.Notas ?? ""
+                }).ToList()
+            }));
+
+        if (territorios is not null)
+        {
+            GuardarTerritoriosJson(connection, tx, congregacionCodigo, territorios, mesReferencia);
+        }
+
+        using (SqliteCommand cmd = connection.CreateCommand())
+        {
+            cmd.Transaction = tx;
+            cmd.CommandText = "UPDATE Semanas SET DatosImportados = 1 WHERE Id = $id;";
+            cmd.Parameters.AddWithValue("$id", semanaId);
+            cmd.ExecuteNonQuery();
+        }
+
+        tx.Commit();
+        return resultado;
+    }
+
+
+    // ========================================================================
     // INSERTAR / ACTUALIZAR PERSONA DENTRO DE LA TRANSACCIÓN
     // ========================================================================
 

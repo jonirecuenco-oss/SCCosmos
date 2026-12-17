@@ -289,11 +289,7 @@ public static partial class ConvertidorContactos
             tablas.Add(new Tabla
             {
                 Nombre = "Tabla " + (tablas.Count + 1),
-                Filas = tabla.Elements(EspacioWord + "tr")
-                    .Select(tr => tr.Elements(EspacioWord + "tc")
-                        .SelectMany(tc => new[] { TextoCelda(tc) }.Concat(Enumerable.Repeat("", Ancho(tc) - 1)))
-                        .ToArray())
-                    .ToList()
+                Filas = tabla.Elements(EspacioWord + "tr").Select(FilaDocx).ToList()
             });
         }
 
@@ -342,6 +338,75 @@ public static partial class ConvertidorContactos
             : e.Name == EspacioWord + "tab" ? "\t"
             : e.Name == EspacioWord + "br" || e.Name == EspacioWord + "cr" ? "\n"
             : ""));
+
+    private static string[] FilaDocx(XElement fila)
+    {
+        var celdas = new List<string>();
+        string rotulo = "";
+
+        foreach (XElement celda in fila.Elements(EspacioWord + "tc"))
+        {
+            string texto = (CampoDeTitulo(rotulo) == Campo.ContactoEmergencia ? EmergenciasEnLineas(celda) : null) ?? TextoCelda(celda);
+            celdas.Add(texto);
+            celdas.AddRange(Enumerable.Repeat("", Ancho(celda) - 1));
+            rotulo = texto.Length > 0 ? texto : rotulo;
+        }
+
+        return celdas.ToArray();
+    }
+
+    // Los contactos de emergencia de una persona, en una sola celda (la lista de contactos de NWS en Word): cada uno en
+    // varias líneas (el nombre, sus teléfonos, su correo, su dirección y el parentesco) y una en blanco entre uno y otro.
+    // Quedan «Nombre (parentesco) 600… / 924…»; null si la celda no es así.
+    private static string? EmergenciasEnLineas(XElement celda)
+    {
+        List<string> lineas = string.Join("\n", celda.Elements(EspacioWord + "p").Select(TextoParrafo))
+            .Split('\n')
+            .Select(l => Regex.Replace(l, @"\s+", " ").Trim())
+            .ToList();
+
+        if (lineas.Count(l => l.Length > 0) < 3)
+        {
+            return null;
+        }
+
+        var contactos = new List<string>();
+        var suyas = new List<string>();
+
+        foreach (string linea in lineas.Append(""))
+        {
+            if (linea.Length > 0)
+            {
+                suyas.Add(linea);
+                continue;
+            }
+
+            if (suyas.Count > 0)
+            {
+                contactos.Add(EmergenciaEnLineas(suyas));
+                suyas.Clear();
+            }
+        }
+
+        return string.Join(" · ", contactos);
+    }
+
+    private static string EmergenciaEnLineas(List<string> lineas)
+    {
+        List<string> telefonos = lineas
+            .Where(l => Regex.IsMatch(l, @"^(\(\p{L}+\.?\)\s*)?\+?\d[\d .\-]+\d$"))
+            .Select(NumeroNws)
+            .Where(n => n.Length > 0)
+            .ToList();
+
+        // El parentesco, si está, es la última línea: ni una calle ni una localidad con su código postal.
+        string ultima = lineas[^1];
+        bool parentesco = lineas.Count > 2
+                          && ultima.Split(' ').Length <= 4
+                          && !Regex.Replace(ultima, @"\(.*?\)", "").Any(c => char.IsDigit(c) || c is ',' or '/' or '@');
+
+        return $"{lineas[0]}{(parentesco ? $" ({Regex.Replace(ultima, @"\s*\(.*?\)", "")})" : "")} {string.Join(" / ", telefonos)}".Trim();
+    }
 
     private static string TextoCelda(XElement celda) =>
         Regex.Replace(string.Join(" ", celda.Elements(EspacioWord + "p").Select(TextoParrafo)), @"\s+", " ").Trim();
@@ -976,6 +1041,7 @@ public static partial class ConvertidorContactos
             }
 
             telefonoEmergencia = telefonoEmergencia.Count(char.IsDigit) >= 6 ? telefonoEmergencia : "";
+            emergencia = emergencia.Any(char.IsLetter) ? emergencia : "";
 
             // En una ficha, el contacto de emergencia puede traer en líneas aparte su email o su
             // dirección: se quedan el nombre y el parentesco.

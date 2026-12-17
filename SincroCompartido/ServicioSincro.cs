@@ -211,6 +211,15 @@ public sealed class ServicioSincro
         CancellationToken token =
             _cancelacion.Token;
 
+        try
+        {
+            _almacen.QuitarReservado();
+        }
+        catch (Exception errorSincro)
+        {
+            SincroDiagnostico.Error(errorSincro, "QuitarReservado");
+        }
+
         Avisar(
             "Sincronización entre dispositivos iniciada.");
 
@@ -844,6 +853,18 @@ public sealed class ServicioSincro
                 _almacen.ObtenerPar(
                     idPar);
 
+            // Lo reservado, solo entre dispositivos del superintendente: el
+            // otro lo dice en su saludo (uno sin actualizar no dice nada).
+            bool conReservado =
+                _config.Perfil() == PerfilSincro.Superintendente
+                && saludo?["perfil"]?.GetValue<string>() == SincroReservado.EnElSaludo;
+
+            long reservadoEnviado =
+                conReservado
+                    ? _almacen.ObtenerReservadoEnviado(
+                        idPar)
+                    : 0;
+
             conexion =
                 new ConexionPar
                 {
@@ -873,6 +894,15 @@ public sealed class ServicioSincro
 
                     Recibido =
                         ultimoRecibido,
+
+                    ConReservado =
+                        conReservado,
+
+                    ReservadoEnviado =
+                        reservadoEnviado,
+
+                    ReservadoConfirmado =
+                        reservadoEnviado,
 
                     Visto =
                         DateTime.UtcNow
@@ -949,6 +979,10 @@ public sealed class ServicioSincro
                     try
                     {
                         await EmpujarAsync(
+                            conexion,
+                            token);
+
+                        await EmpujarReservadoAsync(
                             conexion,
                             token);
                     }
@@ -1089,29 +1123,68 @@ public sealed class ServicioSincro
                         conexion.Recibido =
                             resultado.MayorSeq;
 
-                        if (resultado.Aplicados > 0)
-                        {
-                            CambiosRecibidos +=
-                                resultado.Aplicados;
-
-                            UltimaActividad =
-                                DateTime.Now;
-
-                            Avisar(
-                                $"Cambios de {nombrePar}: " +
-                                $"{resultado.Aplicados} aplicados.");
-
-                            Cambio?.Invoke();
-
-                            DatosRecibidos?.Invoke(
-                                resultado.Aplicados);
-                        }
+                        AvisarRecibidos(
+                            nombrePar,
+                            resultado.Aplicados);
 
                         await EnviarConCandadoAsync(
                             conexion,
                             SincroMensajes.Recibido(
                                 resultado.MayorSeq),
                             token);
+
+                        break;
+                    }
+
+                    case "reservado":
+                    {
+                        List<CambioSincro> lote =
+                            SincroMensajes
+                                .LeerLote(
+                                    mensaje);
+
+                        if (lote.Count == 0
+                            || !conexion.ConReservado)
+                        {
+                            break;
+                        }
+
+                        ResultadoAplicacion resultado =
+                            _almacen.AplicarLote(
+                                lote);
+
+                        AvisarRecibidos(
+                            nombrePar,
+                            resultado.Aplicados);
+
+                        await EnviarConCandadoAsync(
+                            conexion,
+                            SincroMensajes.ReservadoRecibido(
+                                resultado.MayorSeq),
+                            token);
+
+                        break;
+                    }
+
+                    case "reservado_ok":
+                    {
+                        long hasta =
+                            mensaje["hasta"]
+                                ?.GetValue<long>()
+                            ?? 0;
+
+                        if (hasta > conexion.ReservadoConfirmado)
+                        {
+                            conexion.ReservadoConfirmado =
+                                hasta;
+
+                            _almacen.GuardarReservadoEnviado(
+                                idPar,
+                                hasta);
+
+                            UltimaActividad =
+                                DateTime.Now;
+                        }
 
                         break;
                     }
@@ -1170,6 +1243,32 @@ public sealed class ServicioSincro
     }
 
 
+    private void AvisarRecibidos(
+        string nombrePar,
+        int aplicados)
+    {
+        if (aplicados == 0)
+        {
+            return;
+        }
+
+        CambiosRecibidos +=
+            aplicados;
+
+        UltimaActividad =
+            DateTime.Now;
+
+        Avisar(
+            $"Cambios de {nombrePar}: " +
+            $"{aplicados} aplicados.");
+
+        Cambio?.Invoke();
+
+        DatosRecibidos?.Invoke(
+            aplicados);
+    }
+
+
     // ========================================================
     // EMPUJAR CAMBIOS NUEVOS
     // ========================================================
@@ -1220,6 +1319,10 @@ public sealed class ServicioSincro
                         poniendoAlDia =
                             true;
                     }
+
+                    await EmpujarReservadoAsync(
+                        conexion,
+                        token);
 
                     // Latido para mantener viva la conexión
                     // (importante en redes móviles).
@@ -1342,6 +1445,75 @@ public sealed class ServicioSincro
     }
 
 
+    // Si la confirmación de lo reservado no llega (un archivo grande por una
+    // conexión lenta tarda), no se repite antes de esto.
+    private static readonly TimeSpan EsperaReservado =
+        TimeSpan.FromMinutes(5);
+
+    /// <summary>
+    /// Lo reservado, aparte de los cambios de siempre y con su propia cuenta:
+    /// solo a otro dispositivo del superintendente (SincroReservado).
+    /// </summary>
+    private async Task EmpujarReservadoAsync(
+        ConexionPar conexion,
+        CancellationToken token)
+    {
+        if (!conexion.ConReservado
+            || (conexion.ReservadoConfirmado < conexion.ReservadoEnviado
+                && DateTime.UtcNow - conexion.UltimoReservado < EsperaReservado))
+        {
+            return;
+        }
+
+        // Como en EmpujarAsync: si la base no ha cambiado, no hay nada nuevo.
+        long marca =
+            _almacen.MarcaCambios();
+
+        if (marca == conexion.MarcaSinReservado
+            && (DateTime.UtcNow - conexion.ConsultaReservado).TotalSeconds < 30)
+        {
+            return;
+        }
+
+        conexion.ConsultaReservado =
+            DateTime.UtcNow;
+
+        List<CambioSincro> pendientes =
+            _almacen.ObtenerReservados(
+                conexion.ReservadoConfirmado,
+                conexion.Id);
+
+        if (pendientes.Count == 0)
+        {
+            conexion.MarcaSinReservado =
+                marca;
+
+            return;
+        }
+
+        conexion.MarcaSinReservado =
+            -1;
+
+        await EnviarConCandadoAsync(
+            conexion,
+            SincroMensajes.Reservado(
+                pendientes),
+            token);
+
+        conexion.ReservadoEnviado =
+            pendientes[^1].Seq;
+
+        conexion.UltimoReservado =
+            DateTime.UtcNow;
+
+        CambiosEnviados +=
+            pendientes.Count;
+
+        UltimaActividad =
+            DateTime.Now;
+    }
+
+
     private async Task EnviarConCandadoAsync(
         ConexionPar conexion,
         string texto,
@@ -1412,6 +1584,10 @@ public sealed class ServicioSincro
                         final - DateTime.UtcNow);
 
                 await EmpujarAsync(
+                    conexion,
+                    caducidad.Token);
+
+                await EmpujarReservadoAsync(
                     conexion,
                     caducidad.Token);
             }
@@ -1668,6 +1844,23 @@ public sealed class ServicioSincro
             -1;
 
         public DateTime UltimaConsulta =
+            DateTime.MinValue;
+
+        // Los dos dispositivos son del superintendente: también se mandan lo
+        // reservado, con su propia cuenta.
+        public bool ConReservado;
+
+        public long ReservadoEnviado;
+
+        public long ReservadoConfirmado;
+
+        public DateTime UltimoReservado =
+            DateTime.MinValue;
+
+        public long MarcaSinReservado =
+            -1;
+
+        public DateTime ConsultaReservado =
             DateTime.MinValue;
 
         public DateTime Visto =

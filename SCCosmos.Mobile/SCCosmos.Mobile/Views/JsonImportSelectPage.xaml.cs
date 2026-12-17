@@ -492,6 +492,23 @@ public partial class JsonImportSelectPage
                     "Revisa el archivo antes de continuar.");
             }
 
+            // Ya se ha importado una visita posterior: no hay nada que revisar, las fichas de ahora no cambian.
+            if (await Task.Run(
+                    () =>
+                        DatabaseHelper.HayVisitaPosteriorMobile(
+                            _congregacionCodigo,
+                            _mesReferencia)))
+            {
+                if (await ImportarVisitaPasadaAsync(
+                        personas,
+                        territorios))
+                {
+                    await CerrarImportacionAsync();
+                }
+
+                return;
+            }
+
             ResultadoImportacionJsonMobile resultado =
                 await Task.Run(
                     () =>
@@ -528,6 +545,43 @@ public partial class JsonImportSelectPage
             BtnAnalizar.IsEnabled =
                 true;
         }
+    }
+
+
+    // El S-21 de una visita anterior a la última importada. Falso si se deja para otro momento.
+    private async Task<bool> ImportarVisitaPasadaAsync(
+        List<PersonaJsonMobile> personas,
+        List<TerritorioJsonMobile>? territorios)
+    {
+        if (!await DisplayAlert(
+                "Visita anterior",
+                ImportadorVisitaPasada.Pregunta(
+                    _semana.Congregacion ?? "",
+                    _mesReferencia),
+                "Continuar",
+                "Cancelar"))
+        {
+            return false;
+        }
+
+        ImportadorVisitaPasada.Resultado resultado =
+            await Task.Run(
+                () =>
+                    DatabaseHelper.ImportarVisitaPasadaMobile(
+                        _congregacionCodigo,
+                        _mesReferencia,
+                        _semana.Id,
+                        personas,
+                        territorios));
+
+        await DisplayAlert(
+            "Visita anterior",
+            ImportadorVisitaPasada.Resumen(
+                resultado,
+                _mesReferencia),
+            "Aceptar");
+
+        return true;
     }
 
 

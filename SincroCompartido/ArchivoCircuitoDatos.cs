@@ -100,11 +100,14 @@ public static class ArchivoCircuitoDatos
     /// <summary>La sección «S-303 y S-2».</summary>
     public const string SeccionS303 = "s1";
 
+    /// <summary>«Archivos judiciales» y «Asuntos complejos»: no llegan al dispositivo de la esposa (SincroReservado).</summary>
+    internal static readonly IReadOnlySet<string> SeccionesReservadas = new HashSet<string> { "s3", "s6" };
+
     /// <summary>Lo máximo por archivo: la sincronización no admite mensajes de más de 32 MB (ya codificados).</summary>
     public const int MaxBytes = 20 * 1024 * 1024;
 
     private const string ClaveSeccion = "Archivo_Seccion_";
-    private const string ClaveCarpeta = "Archivo_Carpeta_";
+    internal const string ClaveCarpeta = "Archivo_Carpeta_";
     private const string ClavePotencial = "Archivo_Potencial_";
     private const string ClaveProblema = "Archivo_Problema_";
     private const string EntreVisitas = "entre";

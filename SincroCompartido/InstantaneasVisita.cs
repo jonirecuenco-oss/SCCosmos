@@ -21,6 +21,11 @@ namespace SCCosmos.Sincro;
 // la que estuvo, con lo que tenía entonces. Y quien llegó después (su
 // ficha se creó más tarde y solo está en las instantáneas siguientes) no
 // sale en las anteriores.
+//
+// Una visita puede estar «cerrada»: la que se importó cuando ya había pasado
+// (ImportadorVisitaPasada). Sus instantáneas son todo lo que hubo entonces, así
+// que se enseñan ellas y nada más, y no se congelan con lo de la ficha de hoy.
+// Anotado en Configuracion («Visita_Cerrada_{código}_{mes}»).
 // =============================================================
 
 public static class InstantaneasVisita
@@ -31,6 +36,36 @@ public static class InstantaneasVisita
     /// </summary>
     public const string IdsDelMes =
         """
+        WITH cerrada AS MATERIALIZED
+        (
+            -- La visita que se ve en ese mes (la última hasta él; si no hay, la primera), si está cerrada.
+            SELECT v.Mes
+            FROM
+            (
+                SELECT
+                    COALESCE
+                    (
+                        MAX(CASE WHEN c.MesHistorico <= $mes THEN c.MesHistorico END),
+                        MIN(c.MesHistorico)
+                    ) AS Mes,
+                    MAX(c.MesHistorico) AS Ultimo
+                FROM Personas c
+                WHERE c.CongregacionCodigo = $codigo
+                  AND c.MesHistorico IS NOT NULL
+            ) v
+            WHERE $mes <= v.Ultimo
+              AND EXISTS
+              (
+                  SELECT 1
+                  FROM Configuracion k
+                  WHERE k.Clave = 'Visita_Cerrada_' || $codigo || '_' || v.Mes
+              )
+        )
+        SELECT suya.Id
+        FROM Personas suya
+        WHERE suya.CongregacionCodigo = $codigo
+          AND suya.MesHistorico = (SELECT Mes FROM cerrada)
+        UNION ALL
         SELECT elegida.Id
         FROM
         (
@@ -103,13 +138,47 @@ public static class InstantaneasVisita
               )
         ) elegida
         WHERE elegida.Orden = 1
+          AND NOT EXISTS (SELECT 1 FROM cerrada)
         """;
+
+
+    public static string ClaveCerrada(string congregacion, string mes) =>
+        $"Visita_Cerrada_{congregacion}_{mes}";
+
+
+    /// <summary>Deja cerrada esa visita («yyyy-MM»): sus instantáneas son todo lo que hubo.</summary>
+    public static void Cerrar(
+        SqliteConnection conexion,
+        SqliteTransaction? transaccion,
+        string congregacion,
+        string mes)
+    {
+        using SqliteCommand cmd = conexion.CreateCommand();
+        cmd.Transaction = transaccion;
+        cmd.CommandText = "INSERT INTO Configuracion (Clave, Valor) VALUES ($clave, '1') ON CONFLICT(Clave) DO NOTHING;";
+        cmd.Parameters.AddWithValue("$clave", ClaveCerrada(congregacion, mes));
+        cmd.ExecuteNonQuery();
+    }
+
+
+    private static bool EstaCerrada(
+        SqliteConnection conexion,
+        SqliteTransaction? transaccion,
+        string congregacion,
+        string mes)
+    {
+        using SqliteCommand cmd = conexion.CreateCommand();
+        cmd.Transaction = transaccion;
+        cmd.CommandText = "SELECT 1 FROM Configuracion WHERE Clave = $clave;";
+        cmd.Parameters.AddWithValue("$clave", ClaveCerrada(congregacion, mes));
+        return cmd.ExecuteScalar() is not null;
+    }
 
 
     /// <summary>
     /// Congela la que hasta ahora era la última visita, antes de importar otra
     /// más reciente: sus instantáneas pasan a tener lo que muestra la ficha.
-    /// Reimportar el mismo mes o uno anterior no cambia nada.
+    /// Reimportar el mismo mes o uno anterior no cambia nada, ni una cerrada.
     /// </summary>
     public static void CongelarAnterior(
         SqliteConnection conexion,
@@ -144,7 +213,8 @@ public static class InstantaneasVisita
             congregacion);
 
         if (string.IsNullOrEmpty(ultima)
-            || string.CompareOrdinal(ultima, mesNuevo) >= 0)
+            || string.CompareOrdinal(ultima, mesNuevo) >= 0
+            || EstaCerrada(conexion, transaccion, congregacion, ultima))
         {
             return;
         }

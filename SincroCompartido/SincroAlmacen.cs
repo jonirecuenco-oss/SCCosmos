@@ -80,6 +80,16 @@ public sealed class SincroAlmacen
     public string Ruta =>
         _rutaDb;
 
+    /// <summary>
+    /// De quién es este dispositivo: lo reservado solo se guarda en los del
+    /// superintendente (SincroReservado).
+    /// </summary>
+    public Func<PerfilSincro> Perfil
+    {
+        get;
+        init;
+    } = () => PerfilSincro.SinPerfil;
+
 
     // ========================================================
     // ABRIR
@@ -703,6 +713,9 @@ public sealed class SincroAlmacen
         long bytes =
             0;
 
+        Dictionary<string, string>? secciones =
+            null;
+
         for (int i = 0; i < resultado.Count; i++)
         {
             CambioSincro cambio =
@@ -737,6 +750,22 @@ public sealed class SincroAlmacen
             {
                 cambio.Tipo =
                     "D";
+
+                continue;
+            }
+
+            // Lo reservado sale solo como aviso, sin su contenido
+            // (ObtenerReservados).
+            if (SincroReservado.Es(
+                    cambio.Tabla,
+                    fila,
+                    () => secciones ??=
+                        SincroReservado.Secciones(
+                            conexion),
+                    sinSaberlo: true))
+            {
+                cambio.Tipo =
+                    SincroReservado.Aviso;
 
                 continue;
             }
@@ -786,6 +815,260 @@ public sealed class SincroAlmacen
         }
 
         return resultado;
+    }
+
+
+    /// <summary>
+    /// Lo reservado con Seq mayor que <paramref name="desdeSeq"/>, con su
+    /// contenido, para otro dispositivo del superintendente. Lo que cambió él
+    /// mismo no se le devuelve.
+    /// </summary>
+    public List<CambioSincro> ObtenerReservados(
+        long desdeSeq,
+        string idPar)
+    {
+        var pendientes =
+            new List<CambioSincro>();
+
+        using var conexion =
+            Abrir();
+
+        foreach ((string tabla, string clave) in
+                 SincroReservado.Filas(
+                     conexion))
+        {
+            using var cmd =
+                conexion.CreateCommand();
+
+            cmd.CommandText =
+                $"""
+                SELECT Tipo, Momento, Origen, Seq
+                FROM {TablaCambios}
+                WHERE Tabla = $tabla AND Clave = $clave
+                  AND Seq > $desde AND Origen <> $par;
+                """;
+
+            cmd.Parameters.AddWithValue("$tabla", tabla);
+            cmd.Parameters.AddWithValue("$clave", clave);
+            cmd.Parameters.AddWithValue("$desde", desdeSeq);
+            cmd.Parameters.AddWithValue("$par", idPar);
+
+            using var lector =
+                cmd.ExecuteReader();
+
+            if (lector.Read())
+            {
+                pendientes.Add(
+                    new CambioSincro
+                    {
+                        Tabla = tabla,
+                        Clave = clave,
+                        Tipo = lector.GetString(0),
+                        Momento = lector.GetString(1),
+                        Origen = lector.GetString(2),
+                        Seq = lector.GetInt64(3)
+                    });
+            }
+        }
+
+        // Por orden, y sin pasar del tamaño de un lote (salvo que uno solo ya
+        // lo pase).
+        var resultado =
+            new List<CambioSincro>();
+
+        long bytes =
+            0;
+
+        foreach (CambioSincro cambio in
+                 pendientes
+                     .OrderBy(c => c.Seq)
+                     .Take(TamanoLote))
+        {
+            cambio.Fila =
+                LeerFila(
+                    conexion,
+                    cambio.Tabla,
+                    ClavesDeTabla(
+                        conexion,
+                        cambio.Tabla),
+                    cambio.Clave);
+
+            bytes +=
+                cambio.Fila.Values.Sum(
+                    valor => valor is byte[] contenido
+                        ? contenido.LongLength
+                        : 0L);
+
+            if (resultado.Count > 0
+                && bytes > MaxBytesLote)
+            {
+                break;
+            }
+
+            resultado.Add(
+                cambio);
+        }
+
+        return resultado;
+    }
+
+
+    private const string EstadoReservado =
+        "Reservado::";
+
+    /// <summary>
+    /// Hasta qué Seq tiene ese dispositivo lo reservado (aparte de
+    /// ObtenerPar: son dos envíos distintos).
+    /// </summary>
+    public long ObtenerReservadoEnviado(
+        string idPar)
+    {
+        return long.TryParse(
+            ObtenerEstado(
+                EstadoReservado + idPar),
+            out long hasta)
+            ? hasta
+            : 0;
+    }
+
+
+    public void GuardarReservadoEnviado(
+        string idPar,
+        long hasta)
+    {
+        GuardarEstado(
+            EstadoReservado + idPar,
+            hasta.ToString(
+                CultureInfo.InvariantCulture));
+    }
+
+
+    /// <summary>
+    /// En el dispositivo de la esposa no se queda nada reservado, si llegó
+    /// antes de que se apartara. No se anota como borrado: los demás lo
+    /// conservan.
+    /// </summary>
+    public void QuitarReservado()
+    {
+        if (Perfil() != PerfilSincro.Esposa)
+        {
+            return;
+        }
+
+        using var conexion =
+            Abrir();
+
+        using var transaccion =
+            conexion.BeginTransaction();
+
+        List<(string Tabla, string Clave)> filas =
+            SincroReservado.Filas(
+                conexion,
+                transaccion);
+
+        if (filas.Count == 0)
+        {
+            return;
+        }
+
+        Ejecutar(
+            conexion,
+            $"INSERT OR IGNORE INTO {TablaSilencio} (Id) VALUES (1);",
+            transaccion);
+
+        foreach ((string tabla, string clave) in filas)
+        {
+            SincroReservado.RecordarCarpeta(
+                conexion,
+                transaccion,
+                tabla,
+                clave);
+
+            QuitarSinAnotar(
+                conexion,
+                transaccion,
+                tabla,
+                clave);
+        }
+
+        Ejecutar(
+            conexion,
+            $"DELETE FROM {TablaSilencio};",
+            transaccion);
+
+        transaccion.Commit();
+    }
+
+
+    // Algo reservado que ha llegado a un dispositivo que no lo guarda. En el de
+    // la esposa, si había una copia de antes, se quita; de una carpeta, también
+    // sus archivos, que pueden haber llegado primero.
+    private static void DejarFuera(
+        SqliteConnection conexion,
+        SqliteTransaction transaccion,
+        CambioSincro cambio,
+        PerfilSincro perfil)
+    {
+        string? carpeta =
+            SincroReservado.RecordarCarpeta(
+                conexion,
+                transaccion,
+                cambio.Tabla,
+                cambio.Clave);
+
+        if (perfil != PerfilSincro.Esposa)
+        {
+            return;
+        }
+
+        QuitarSinAnotar(
+            conexion,
+            transaccion,
+            cambio.Tabla,
+            cambio.Clave);
+
+        if (carpeta is null)
+        {
+            return;
+        }
+
+        foreach ((string tabla, string clave) in
+                 SincroReservado.Filas(
+                     conexion,
+                     transaccion))
+        {
+            QuitarSinAnotar(
+                conexion,
+                transaccion,
+                tabla,
+                clave);
+        }
+    }
+
+
+    // La fila y su cambio: si el cambio se quedara, este dispositivo la daría
+    // por borrada ante los demás.
+    private static void QuitarSinAnotar(
+        SqliteConnection conexion,
+        SqliteTransaction transaccion,
+        string tabla,
+        string clave)
+    {
+        Borrar(
+            conexion,
+            transaccion,
+            tabla,
+            ClavesDeTabla(
+                conexion,
+                tabla),
+            clave);
+
+        Ejecutar(
+            conexion,
+            $"DELETE FROM {TablaCambios} WHERE Tabla = $tabla AND Clave = $clave;",
+            transaccion,
+            ("$tabla", tabla),
+            ("$clave", clave));
     }
 
 
@@ -847,6 +1130,9 @@ public sealed class SincroAlmacen
                 $"INSERT OR IGNORE INTO {TablaSilencio} (Id) VALUES (1);",
                 transaccion);
 
+            PerfilSincro perfil =
+                Perfil();
+
             foreach (CambioSincro cambio in
                      cambios)
             {
@@ -860,7 +1146,8 @@ public sealed class SincroAlmacen
                     if (AplicarCambio(
                             conexion,
                             transaccion,
-                            cambio))
+                            cambio,
+                            perfil))
                     {
                         resultado.Aplicados++;
                     }
@@ -1116,7 +1403,8 @@ public sealed class SincroAlmacen
     private bool AplicarCambio(
         SqliteConnection conexion,
         SqliteTransaction transaccion,
-        CambioSincro cambio)
+        CambioSincro cambio,
+        PerfilSincro perfil)
     {
         string claves =
             ClavesDeTabla(
@@ -1210,6 +1498,34 @@ public sealed class SincroAlmacen
             {
                 return false;
             }
+        }
+
+        // ---- Lo reservado ----
+
+        // El aviso no trae nada que guardar. Con su contenido solo lo mandaría
+        // un dispositivo sin actualizar: en el que no es del superintendente
+        // tampoco se guarda.
+        if (cambio.Tipo == SincroReservado.Aviso
+            || (perfil != PerfilSincro.Superintendente
+                && cambio.Fila is not null
+                && SincroReservado.Es(
+                    cambio.Tabla,
+                    cambio.Fila,
+                    () => SincroReservado.Secciones(
+                        conexion,
+                        transaccion),
+                    sinSaberlo: false)))
+        {
+            if (perfil != PerfilSincro.Superintendente)
+            {
+                DejarFuera(
+                    conexion,
+                    transaccion,
+                    cambio,
+                    perfil);
+            }
+
+            return false;
         }
 
         // ---- Aplicar la fila ----
@@ -1314,6 +1630,10 @@ public sealed class SincroAlmacen
         Ejecutar(
             conexion,
             $"DELETE FROM {TablaPares};");
+
+        Ejecutar(
+            conexion,
+            $"DELETE FROM SCCosmos_SincroEstado WHERE substr(Clave, 1, {EstadoReservado.Length}) = '{EstadoReservado}';");
     }
 
 

@@ -39,9 +39,20 @@ public static partial class ConvertidorS13
             return registro;
         }
 
-        // Si no, el tablero de la primera hoja.
-        var celdas = hojas.FirstOrDefault() ?? new Dictionary<Posicion, string>();
+        // Si no, el tablero, que puede ir repartido en varias hojas («1-12», «13-24»…, o una por pueblo).
+        List<TerritorioS13> tablero = hojas.SelectMany(ConvertirTablero).ToList();
 
+        // Un número en dos hojas (una copia, o la del año pasado): lo más reciente.
+        return tablero
+            .GroupBy(t => t.Nombre, StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.OrderByDescending(t => Math.Max(ClaveFecha(t.FechaAsignado), ClaveFecha(t.UltimaFechaCompletado))).First())
+            .OrderBy(t => Regex.Match(t.Nombre, @"\d+") is { Success: true } m ? int.Parse(m.Value) : 0)
+            .ToList();
+    }
+
+
+    private static List<TerritorioS13> ConvertirTablero(Dictionary<Posicion, string> celdas)
+    {
         if (celdas.Count == 0)
         {
             return new List<TerritorioS13>();
@@ -102,6 +113,13 @@ public static partial class ConvertidorS13
             return new List<TerritorioS13>();
         }
 
+        // Una hoja por pueblo: «Pueblo | Cedrillas», encima de los números («1 Cedrillas»).
+        string pueblo = celdas
+            .Where(c => c.Key.Fila < filaCabecera && Plano(c.Value).Trim(':', ' ') is "pueblo" or "localidad" or "poblacion" or "zona")
+            .OrderBy(c => c.Key.Fila)
+            .Select(c => Enumerable.Range(c.Key.Columna + 1, 4).Select(x => Obtener(celdas, c.Key.Fila, x).Trim()).FirstOrDefault(t => t.Length > 0))
+            .FirstOrDefault() ?? "";
+
         var resultado = new List<TerritorioS13>();
 
         foreach (var par in numeros)
@@ -156,7 +174,7 @@ public static partial class ConvertidorS13
 
             resultado.Add(new TerritorioS13
             {
-                Nombre = par.Key,
+                Nombre = pueblo.Length > 0 ? par.Key + " " + NormalizarZona(pueblo) : par.Key,
                 UltimaFechaCompletado = ultima,
                 AsignadoA = publicador,
                 FechaAsignado = entregado,
@@ -164,13 +182,7 @@ public static partial class ConvertidorS13
             });
         }
 
-        return resultado
-            .OrderBy(t =>
-            {
-                var m = Regex.Match(t.Nombre, @"\d+");
-                return m.Success ? int.Parse(m.Value) : 0;
-            })
-            .ToList();
+        return resultado;
     }
 
 
@@ -215,7 +227,7 @@ public static partial class ConvertidorS13
             }
 
             Posicion cabecera = celdas
-                .Where(c => c.Key.Fila <= 20 && Plano(c.Value).Contains("terr") && Plano(c.Value).Contains("num"))
+                .Where(c => c.Key.Fila <= 20 && EsCabeceraDeNumero(c.Value))
                 .Select(c => c.Key)
                 .OrderBy(c => c.Fila)
                 .FirstOrDefault();
@@ -257,12 +269,22 @@ public static partial class ConvertidorS13
 
             for (int f = filaCabecera + 2; f <= filas; f++)
             {
-                string territorio = Obtener(celdas, f, columnaNumero).Trim();
+                // «1.0»: un 1 guardado como número con decimales.
+                string territorio = Regex.Replace(Obtener(celdas, f, columnaNumero).Trim(), @"^(\d+)\.0+$", "$1");
 
                 // Filas vacías o la cabecera repetida en otra página.
-                if (territorio.Length == 0 || Plano(territorio).Contains("terr"))
+                if (territorio.Length == 0 || Plano(territorio).Contains("terr") || EsCabeceraDeNumero(territorio))
                 {
                     continue;
+                }
+
+                // «CEDRILLAS» y, debajo, «CED01»: el pueblo y su territorio («CED01 Cedrillas»).
+                string codigo = Obtener(celdas, f + 1, columnaNumero).Trim();
+                bool codigoDebajo = !territorio.Any(char.IsDigit) && Regex.IsMatch(codigo, @"^\p{Lu}{2,6}\s?\d{1,4}[A-Z]?$");
+
+                if (codigoDebajo)
+                {
+                    territorio = codigo + " " + NormalizarZona(territorio);
                 }
 
                 if (!asignaciones.ContainsKey(territorio))
@@ -310,7 +332,7 @@ public static partial class ConvertidorS13
                 }
 
                 // La fila de las fechas ya está leída (si no empieza otro territorio en ella).
-                if (Obtener(celdas, f + 1, columnaNumero).Trim().Length == 0)
+                if (codigoDebajo || codigo.Length == 0)
                 {
                     f++;
                 }
@@ -383,6 +405,16 @@ public static partial class ConvertidorS13
         }
 
         return resultado;
+    }
+
+
+    // El título de la primera columna: «Núm. de terr.», «Terr. No.» o «Número».
+    private static bool EsCabeceraDeNumero(string texto)
+    {
+        string plano = Plano(texto);
+
+        return plano is "numero" or "num."
+            || (plano.Contains("terr") && (plano.Contains("num") || Regex.IsMatch(plano, @"\b(no\b|n[º°])")));
     }
 
 

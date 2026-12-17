@@ -71,6 +71,16 @@ public sealed class CanalArchivosSincro
     private const long VentanaCarpeta =
         2000;
 
+    // Los saltos: hasta dónde hay cambios que la carpeta no ha publicado
+    // (una ráfaga mayor que la ventana) o ya ha quitado (al compactar). A
+    // quien no los tuviera se los manda la conexión directa: lo que
+    // confirme de después del salto no puede darlos por recibidos.
+    private const string EstadoSaltos =
+        "ArchivoSaltos";
+
+    private const int MaxSaltos =
+        20;
+
     /// <summary>
     /// Enganche opcional para anotar mediciones en el registro de la app
     /// (Perf). Si nadie se engancha, no se anota nada.
@@ -226,8 +236,40 @@ public sealed class CanalArchivosSincro
         long ultimoSeq =
             _almacen.ObtenerUltimoSeq();
 
+
+        // Más allá del registro: la carpeta estaba en pausa (mientras se
+        // importaba mucho de golpe). Sigue desde el final, y lo de antes, a
+        // quien le falte, por la conexión directa.
+        if (ultimoSeq > 0 && escrito > ultimoSeq)
+        {
+            escrito =
+                ultimoSeq;
+
+            AnotarSalto(
+                escrito);
+
+            _almacen.GuardarEstado(
+                "ArchivoSeqEscrito",
+                escrito.ToString());
+        }
+
+        if (_almacen.ObtenerEstado(EstadoSaltos) is null)
+        {
+            // La primera vez no se sabe qué quitó la carpeta antes: lo de
+            // hasta ahora, a quien le falte, por la conexión directa.
+            AnotarSalto(
+                escrito);
+        }
+
         if (escrito < ultimoSeq - VentanaCarpeta)
         {
+            if (_almacen.ObtenerPendientes(escrito) is { Count: > 0 } saltados
+                && saltados[0].Seq <= ultimoSeq - VentanaCarpeta)
+            {
+                AnotarSalto(
+                    ultimoSeq - VentanaCarpeta);
+            }
+
             escrito =
                 ultimoSeq - VentanaCarpeta;
         }
@@ -256,6 +298,10 @@ public sealed class CanalArchivosSincro
 
         if (!existe)
         {
+            // Un archivo nuevo empieza aquí: lo publicado antes ya no está.
+            AnotarSalto(
+                escrito);
+
             lineas.Add(
                 CanalCifrado.CifrarMensaje(
                     SincroMensajes.Hola(
@@ -388,6 +434,10 @@ public sealed class CanalArchivosSincro
                     _clave)
             };
 
+        // El último cambio de cada lote, para saber dónde empieza lo que queda.
+        var ultimos =
+            new List<long>();
+
         List<CambioSincro> pendientes =
             _almacen.ObtenerPendientes(
                 desde);
@@ -410,6 +460,9 @@ public sealed class CanalArchivosSincro
                         publicados),
                     _clave));
 
+            ultimos.Add(
+                publicados[^1].Seq);
+
             if (publicados.Count < pendientes.Count)
             {
                 break;
@@ -429,11 +482,70 @@ public sealed class CanalArchivosSincro
         {
             total -= lineas[1].Length;
             lineas.RemoveAt(1);
+
+            desde =
+                ultimos[0];
+
+            ultimos.RemoveAt(0);
         }
+
+        AnotarSalto(
+            desde);
 
         await _canal.EscribirAsync(
             MiArchivo,
             lineas);
+    }
+
+
+    private List<long> Saltos() =>
+        (_almacen.ObtenerEstado(EstadoSaltos) ?? "")
+            .Split(',', StringSplitOptions.RemoveEmptyEntries)
+            .Select(s => long.TryParse(s, out long seq) ? seq : 0)
+            .Where(s => s > 0)
+            .ToList();
+
+
+    private void AnotarSalto(
+        long hasta)
+    {
+        List<long> saltos =
+            Saltos();
+
+        if (saltos.Contains(hasta))
+        {
+            return;
+        }
+
+        saltos.Add(
+            hasta);
+
+        _almacen.GuardarEstado(
+            EstadoSaltos,
+            string.Join(
+                ",",
+                saltos
+                    .Where(s => s > 0)
+                    .OrderBy(s => s)
+                    .TakeLast(MaxSaltos)));
+    }
+
+
+    /// <summary>
+    /// ¿Tiene ese dispositivo todo lo mío hasta ahí, si confirma un lote de
+    /// la carpeta? No, si por medio hubo un salto y le faltaba algo de antes.
+    /// </summary>
+    private bool SinHuecos(
+        string idPar,
+        long hasta)
+    {
+        long tenia =
+            _almacen.ObtenerPar(
+                    idPar)
+                .UltimoEnviado;
+
+        return !Saltos().Any(
+            s => tenia < s && s < hasta);
     }
 
 
@@ -626,7 +738,11 @@ public sealed class CanalArchivosSincro
                                 _config.IdDispositivo,
                                 StringComparison.OrdinalIgnoreCase)
                             &&
-                            hasta > 0)
+                            hasta > 0
+                            &&
+                            SinHuecos(
+                                idPar,
+                                hasta))
                         {
                             _almacen.GuardarUltimoEnviado(
                                 idPar,

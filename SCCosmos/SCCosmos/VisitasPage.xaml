@@ -937,7 +937,7 @@
 
                             <StackPanel Orientation="Horizontal"
                                         HorizontalAlignment="Left">
-                                <ui:Button Content="Importar PDF / Excel (S-13)"
+                                <ui:Button Content="Importar PDF / Excel / Word (S-13)"
                                            Icon="{ui:SymbolIcon DocumentPdf24}"
                                            Appearance="Primary"
                                            Cursor="Hand"

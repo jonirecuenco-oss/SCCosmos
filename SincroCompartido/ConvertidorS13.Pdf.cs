@@ -357,8 +357,19 @@ public static partial class ConvertidorS13
                     }
                 }
 
+                string anterior = "";
+                int repetidos = 1;
+
                 foreach (var territorio in dePagina)
                 {
+                    repetidos = territorio.Nombre == anterior && EsNumeroCortado(anterior) ? repetidos + 1 : 1;
+                    anterior = territorio.Nombre;
+
+                    if (repetidos > 1)
+                    {
+                        territorio.Nombre += $" ({repetidos})";
+                    }
+
                     Fusionar(territorios, orden, territorio);
                 }
             }
@@ -424,6 +435,15 @@ public static partial class ConvertidorS13
     private static readonly Regex NumeroTerritorio =
         new(@"^[A-Za-z]{0,5}\d{1,4}(?:-\d{1,4})?[A-Za-z]?$");
 
+    // Con las siglas o el nombre de la zona y un guion («Ced-3», «T-1-CEDRILLAS», «T6-RURAL», «NEGOCIOS-1-…»);
+    // a veces, con el pueblo detrás en la misma palabra del PDF («T-1 CEDRILLAS»).
+    private static readonly Regex CodigoTerritorio =
+        new(@"^(?:\p{L}{1,12}-\d{1,4}(?:…|-[\p{L}.…-]*)?|\p{L}{1,5}\d{1,4}-[\p{L}.…-]+)(?:\s+\D*)?$");
+
+    // Ni una fecha («sep-24») ni el nombre del formulario («S-13-S»).
+    private static bool EsCodigoDeTerritorio(string texto) =>
+        CodigoTerritorio.IsMatch(texto) && !EsFecha(texto) && !Regex.IsMatch(texto, @"^S-13(-\p{L}{1,2})?$");
+
 
     private static List<TerritorioS13> LeerPagina(
         List<PalabraPdf> palabras,
@@ -449,7 +469,7 @@ public static partial class ConvertidorS13
         var numeros = palabras
             .Where(p => p.Y0 > yCabecera
                         && p.X0 < limiteIzquierda
-                        && NumeroTerritorio.IsMatch(p.Texto.Trim()))
+                        && (NumeroTerritorio.IsMatch(p.Texto.Trim()) || EsCodigoDeTerritorio(p.Texto.Trim())))
             .OrderBy(p => p.CentroY)
             .ToList();
 
@@ -620,13 +640,26 @@ public static partial class ConvertidorS13
             elegido.UltimaFechaCompletado = ultima;
             elegido.Area = area;
 
-            // Localidad escrita debajo del número.
+            // La localidad, junto al número o debajo (los nombres de las asignaciones, no: en una
+            // hoja reducida empiezan muy cerca).
             elegido.Localidad = string.Join(" ",
-                banda
-                    .Where(p => p.X0 < limiteIzquierda
-                                && !ReferenceEquals(p, numeros[i])
-                                && EsNombre(p.Texto))
+                AgruparLineas(
+                        banda
+                            .Where(p => p.X0 < limiteIzquierda
+                                        && p.CentroX < x1Ultima
+                                        && !ReferenceEquals(p, numeros[i])
+                                        && EsNombre(p.Texto))
+                            .ToList(),
+                        4f)
+                    .SelectMany(l => l.Palabras.OrderBy(p => p.X0))
                     .Select(p => p.Texto));
+
+            // «T-1» puede haber uno en cada pueblo: es parte de su nombre.
+            if (EsCodigoDeTerritorio(elegido.Nombre))
+            {
+                elegido.Nombre = Regex.Replace(elegido.Nombre + " " + elegido.Localidad, @"\s+", " ").Trim();
+                elegido.Localidad = "";
+            }
 
             resultado.Add(elegido);
         }
@@ -836,7 +869,34 @@ public static partial class ConvertidorS13
                 ' ', StringSplitOptions.RemoveEmptyEntries));
         }
 
-        return "";
+        return ZonaSobreElTitulo(palabras, titulo);
+    }
+
+
+    // La zona, encima del título («CEDRILLAS» y, debajo, «REGISTRO DE ASIGNACIÓN DE TERRITORIO»): solo si
+    // es lo único que hay encima, en mayúsculas.
+    private static string ZonaSobreElTitulo(List<PalabraPdf> palabras, List<PalabraPdf> titulo)
+    {
+        if (titulo.Count == 0)
+        {
+            return "";
+        }
+
+        float yTitulo = titulo.Min(p => p.Y0);
+        var lineas = AgruparLineas(palabras.Where(p => p.CentroY < yTitulo && p.Texto.Trim().Length > 0).ToList(), 4f);
+
+        if (lineas.Count != 1 || lineas[0].Palabras.Count > 6)
+        {
+            return "";
+        }
+
+        string zona = string.Join(" ", lineas[0].Palabras.OrderBy(p => p.X0).Select(p => p.Texto.Trim()));
+
+        return Regex.IsMatch(zona, @"^[\p{Lu}\s.,'()-]+$")
+               && zona.Count(char.IsLetter) >= 3
+               && !Regex.IsMatch(Plano(zona), @"congregacion|territorio|servicio|registro|^s-?13")
+            ? zona
+            : "";
     }
 
 

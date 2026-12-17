@@ -69,10 +69,17 @@ namespace SCCosmos
                 _config.Guardar(
                     RutaConfig);
 
+                _config.Perfil =
+                    PerfilAcceso.ParaSincro;
+
                 _almacen =
                     new SincroAlmacen(
                         DatabaseHelper.RutaBaseDatos,
-                        _config.IdDispositivo);
+                        _config.IdDispositivo)
+                    {
+                        Perfil =
+                            PerfilAcceso.ParaSincro
+                    };
 
                 _almacen.Asegurar();
 

@@ -142,6 +142,19 @@ public static class PerfilAccesoService
             };
 
 
+    /// <summary>
+    /// De quién es este dispositivo, para la sincronización: lo reservado
+    /// del Archivo del circuito solo va a los del superintendente (con su
+    /// código).
+    /// </summary>
+    public static PerfilSincro ParaSincro() =>
+        EsEsposa
+            ? PerfilSincro.Esposa
+            : EsHombre && CodigoValidado
+                ? PerfilSincro.Superintendente
+                : PerfilSincro.SinPerfil;
+
+
     public static void EstablecerRol(
         string rol)
     {

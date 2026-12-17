@@ -77,6 +77,13 @@ public partial class PerfilInicialPage : ContentPage
         {
             (Shell.Current as AppShell)
                 ?.AplicarPerfilAcceso();
+
+            // Los demás dispositivos tienen que saber de quién es este (SincroReservado). Si la
+            // sincronización aún no ha arrancado, ya lo dirá al conectarse.
+            if (SincronizacionMobile.Activa)
+            {
+                SincronizacionMobile.Aplicar();
+            }
         }
         catch
         {

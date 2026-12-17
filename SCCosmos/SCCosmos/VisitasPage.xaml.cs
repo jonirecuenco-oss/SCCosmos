@@ -863,8 +863,8 @@ namespace SCCosmos
 
 
         /// <summary>
-        /// Importa el registro de territorios directamente desde el PDF
-        /// o el Excel del S-13 (sin pasar por el JSON).
+        /// Importa el registro de territorios directamente desde el PDF,
+        /// el Excel o el Word del S-13 (sin pasar por el JSON).
         /// </summary>
         private async void BtnImportarTerritoriosPdf_Click(
             object sender,
@@ -883,7 +883,7 @@ namespace SCCosmos
 
             var dialogo = new Microsoft.Win32.OpenFileDialog
             {
-                Filter = "Registro de territorios (*.pdf;*.xlsx)|*.pdf;*.xlsx|Todos los archivos (*.*)|*.*",
+                Filter = "Registro de territorios (*.pdf;*.xlsx;*.docx)|*.pdf;*.xlsx;*.docx|Todos los archivos (*.*)|*.*",
                 Title = "Seleccionar el registro de territorios (S-13)"
             };
 

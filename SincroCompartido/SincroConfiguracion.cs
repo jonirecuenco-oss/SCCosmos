@@ -122,6 +122,17 @@ public sealed class SincroConfiguracion
     } = true;
 
 
+    /// <summary>
+    /// De quién es este dispositivo: lo pone la aplicación y no se guarda
+    /// aquí (ver SincroReservado).
+    /// </summary>
+    [JsonIgnore]
+    public Func<PerfilSincro> Perfil
+    {
+        get;
+        set;
+    } = () => PerfilSincro.SinPerfil;
+
     [JsonIgnore]
     public const int PuertoPredeterminado =
         47311;

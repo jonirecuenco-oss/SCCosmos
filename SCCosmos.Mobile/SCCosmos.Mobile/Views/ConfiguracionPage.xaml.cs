@@ -881,6 +881,9 @@ public partial class ConfiguracionPage : ContentPage
             (Shell.Current as AppShell)
                 ?.AplicarPerfilAcceso();
 
+            // Los demás dispositivos tienen que saber de quién es este (SincroReservado).
+            SincronizacionMobile.Aplicar();
+
             await DisplayAlert(
                 "Perfil de usuario",
                 PerfilAccesoService.AccesoCompleto

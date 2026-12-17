@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 
 using iText.Forms;
 using iText.Kernel.Pdf;
@@ -145,12 +146,39 @@ public static class ImportadorProgramaVisita
                 }
             }
 
-            return Limpio(texto);
+            // Con una errata: «Domigo», «Miécoles».
+            return Dias.FirstOrDefault(dia => NombresPersona.UnaLetraDistinta("xx " + dia, "xx " + buscado))
+                   ?? Limpio(texto);
+        }
+
+        // «10.30», «10'30 h» o «10h» son «10:30» y «10:00»; lo que no es una hora, como está. Si en su
+        // sitio dice que no hay salida, no hay hora.
+        string NormalizarHora(string texto)
+        {
+            string limpio =
+                Limpio(texto);
+
+            if (Regex.IsMatch(limpio, @"^(—+|no\s+hay\b.*|descanso)$", RegexOptions.IgnoreCase))
+            {
+                return "";
+            }
+
+            Match hora =
+                Regex.Match(
+                    limpio,
+                    @"^\W*(\d{1,2})\s*(?:[:.,;'’´`h]\s*(\d{2}))?\s*(?:h(?:rs?|oras?)?)?\s*\.?$",
+                    RegexOptions.IgnoreCase);
+
+            return hora.Success
+                   && int.Parse(hora.Groups[1].Value, CultureInfo.InvariantCulture) < 24
+                   && (!hora.Groups[2].Success || int.Parse(hora.Groups[2].Value, CultureInfo.InvariantCulture) < 60)
+                ? hora.Groups[1].Value + ":" + (hora.Groups[2].Success ? hora.Groups[2].Value : "00")
+                : limpio;
         }
 
         // ---- Reuniones ----
         string horaMartes =
-            Limpio(Valor("HoraMartes"));
+            NormalizarHora(Valor("HoraMartes"));
 
         if (!EsVacio(horaMartes))
         {
@@ -169,7 +197,7 @@ public static class ImportadorProgramaVisita
                 Valor("MartesEntre semana"));
 
         string horaFinde =
-            Limpio(
+            NormalizarHora(
                 Valor("HoraEntre semana"));
 
         if (!EsVacio(diaFinde) && !EsVacio(horaFinde))
@@ -193,7 +221,7 @@ public static class ImportadorProgramaVisita
                 ?? "");
 
         string horaAsm =
-            Limpio(
+            NormalizarHora(
                 campos
                     .Where(c => c.Key.StartsWith(
                                     "HoraEntre semana",
@@ -216,7 +244,7 @@ public static class ImportadorProgramaVisita
         }
 
         string horaViernes =
-            Limpio(Valor("HoraViernes"));
+            NormalizarHora(Valor("HoraViernes"));
 
         string notaViernes =
             Limpio(Valor("Salón del ReinoViernes"));
@@ -256,7 +284,7 @@ public static class ImportadorProgramaVisita
                 Franjas[i];
 
             string hora =
-                Limpio(Valor("Hora" + franja));
+                NormalizarHora(Valor("Hora" + franja));
 
             string lugar =
                 Limpio(Valor("Salón del Reino" + franja));

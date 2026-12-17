@@ -146,16 +146,17 @@ public static class VisitasGuardadas
         var recibido = new HashSet<(string Codigo, string Mes)>();
         var agenda = new HashSet<(string Codigo, string Mes)>();
         var s303 = new HashSet<(string Codigo, string Mes)>();
+        var cerradas = new HashSet<(string Codigo, string Mes)>();
         var territorios = new HashSet<(string Codigo, string Mes)>();
         var conNotas = new HashSet<long>();
         var conAnotaciones = new HashSet<long>();
 
         // «[]»: los puntos de la agenda, si se han quitado todos.
-        foreach (string clave in Textos(conexion, "SELECT Clave FROM Configuracion WHERE COALESCE(Valor, '') NOT IN ('', '[]') AND (Clave GLOB 'ProgramaWeb_Recibido_*' OR Clave GLOB 'ProgramaWeb_AgendaPuntos_*' OR Clave GLOB 'Visita_S303_*');"))
+        foreach (string clave in Textos(conexion, "SELECT Clave FROM Configuracion WHERE COALESCE(Valor, '') NOT IN ('', '[]') AND (Clave GLOB 'ProgramaWeb_Recibido_*' OR Clave GLOB 'ProgramaWeb_AgendaPuntos_*' OR Clave GLOB 'Visita_S303_*' OR Clave GLOB 'Visita_Cerrada_*');"))
         {
-            if (Regex.Match(clave, @"^(ProgramaWeb_Recibido|ProgramaWeb_AgendaPuntos|Visita_S303)_(.+)_(\d{4}-\d{2})$") is { Success: true } m)
+            if (Regex.Match(clave, @"^(ProgramaWeb_Recibido|ProgramaWeb_AgendaPuntos|Visita_S303|Visita_Cerrada)_(.+)_(\d{4}-\d{2})$") is { Success: true } m)
             {
-                (m.Groups[1].Value switch { "ProgramaWeb_Recibido" => recibido, "Visita_S303" => s303, _ => agenda }).Add((m.Groups[2].Value, m.Groups[3].Value));
+                (m.Groups[1].Value switch { "ProgramaWeb_Recibido" => recibido, "Visita_S303" => s303, "Visita_Cerrada" => cerradas, _ => agenda }).Add((m.Groups[2].Value, m.Groups[3].Value));
             }
         }
 
@@ -227,7 +228,9 @@ public static class VisitasGuardadas
                 string? ultimaAsistencia = UltimoEnSuAnio(asistencia[codigo], v.Martes);
                 string? ultimasCuentas = UltimoEnSuAnio(cuentas[codigo], v.Martes);
 
-                Si(instantaneas[codigo].Any(m => string.CompareOrdinal(m, v.Mes) <= 0), PartesVisita.Publicadores);
+                // Las de la última importada hasta ella; si es una cerrada (InstantaneasVisita), solo son las suyas.
+                string? importada = instantaneas[codigo].Where(m => string.CompareOrdinal(m, v.Mes) <= 0).Max();
+                Si(importada is not null && (importada == v.Mes || !cerradas.Contains((codigo, importada))), PartesVisita.Publicadores);
                 Si(programa[codigo].Contains(v.Mes) || recibido.Contains(clave), PartesVisita.Programa);
                 Si(ultimaAsistencia is not null, PartesVisita.Reuniones);
                 Si(ultimasCuentas is not null, PartesVisita.Cuentas);
