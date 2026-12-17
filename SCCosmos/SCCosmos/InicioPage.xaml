@@ -42,6 +42,7 @@
                         <Grid.RowDefinitions>
                             <RowDefinition Height="*"/>
                             <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
@@ -88,8 +89,14 @@
                                    Style="{StaticResource TextoSecundario}" FontSize="15" TextWrapping="Wrap"
                                    HorizontalAlignment="Left" VerticalAlignment="Center" Visibility="Collapsed"/>
 
-                        <!-- PRÓXIMA ACTIVIDAD (enlace al calendario) -->
-                        <TextBlock x:Name="TxtProximaActividad" Grid.Row="1" Grid.ColumnSpan="2" Margin="0,16,0,0" FontSize="14"
+                        <!-- LAS DEMÁS DE ESTA SEMANA, si hay varias (enlace al calendario) -->
+                        <TextBlock x:Name="TxtOtrasSemana" Grid.Row="1" Grid.ColumnSpan="2" Margin="0,16,0,0" FontSize="14"
+                                   Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" TextDecorations="Underline"
+                                   TextWrapping="Wrap" Cursor="Hand" Visibility="Collapsed"
+                                   MouseLeftButtonUp="TxtOtrasSemana_Click"/>
+
+                        <!-- PRÓXIMA ACTIVIDAD, o próximas (enlace al calendario) -->
+                        <TextBlock x:Name="TxtProximaActividad" Grid.Row="2" Grid.ColumnSpan="2" Margin="0,16,0,0" FontSize="14"
                                    Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" TextDecorations="Underline"
                                    TextWrapping="Wrap" Cursor="Hand" Visibility="Collapsed"
                                    MouseLeftButtonUp="TxtProximaActividad_Click"/>

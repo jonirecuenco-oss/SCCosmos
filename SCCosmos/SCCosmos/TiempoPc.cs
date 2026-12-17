@@ -125,7 +125,7 @@ namespace SCCosmos
                 using var cmd =
                     conexion.CreateCommand();
 
-                cmd.CommandText = @"
+                cmd.CommandText = $@"
                     SELECT s.Congregacion,
                            COALESCE(c.Municipio, ''),
                            COALESCE(c.Provincia, ''),
@@ -137,6 +137,7 @@ namespace SCCosmos
                         ON c.Nombre = s.Congregacion
                     WHERE date(s.FechaMartes) = date($martes)
                       AND s.Actividad LIKE '%isita%'
+                    ORDER BY {ActividadesSemana.Orden("s")}
                     LIMIT 1;";
 
                 cmd.Parameters.AddWithValue(

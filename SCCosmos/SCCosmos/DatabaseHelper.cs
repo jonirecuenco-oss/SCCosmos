@@ -3522,13 +3522,30 @@ namespace SCCosmos
         }
 
 
+        /// <summary>Las actividades de esa semana (la principal, la primera).</summary>
+        public static List<SCCosmos.Sincro.ActividadesSemana.Actividad> ObtenerActividadesDeLaSemana(DateTime martes)
+        {
+            using var connection = new SqliteConnection(ConnectionString);
+            connection.Open();
+            return SCCosmos.Sincro.ActividadesSemana.DeLaSemana(connection, martes);
+        }
+
+        /// <summary>Las de la próxima semana con algo programado.</summary>
+        public static List<SCCosmos.Sincro.ActividadesSemana.Actividad> ObtenerProximasActividades(DateTime martes)
+        {
+            using var connection = new SqliteConnection(ConnectionString);
+            connection.Open();
+            return SCCosmos.Sincro.ActividadesSemana.Proximas(connection, martes);
+        }
+
+        // Si la semana tiene varias actividades, la principal (ActividadesSemana).
         public static SemanaCalendario ObtenerSemana(string fechaIso)
         {
             using (var connection = new SqliteConnection(ConnectionString))
             {
                 connection.Open();
                 var cmd = connection.CreateCommand();
-                cmd.CommandText = "SELECT * FROM Semanas WHERE date(FechaMartes) = date(@FechaIso) OR FechaMartes LIKE @FechaIso || '%' LIMIT 1";
+                cmd.CommandText = $"SELECT * FROM Semanas WHERE date(FechaMartes) = date(@FechaIso) OR FechaMartes LIKE @FechaIso || '%' ORDER BY {SCCosmos.Sincro.ActividadesSemana.Orden()} LIMIT 1";
                 cmd.Parameters.AddWithValue("@FechaIso", fechaIso);
 
                 using (var reader = cmd.ExecuteReader())

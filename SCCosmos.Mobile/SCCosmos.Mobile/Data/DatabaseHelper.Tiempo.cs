@@ -32,7 +32,7 @@ public static partial class DatabaseHelper
                 connection.CreateCommand();
 
             cmd.CommandText =
-                """
+                $"""
                 SELECT s.Congregacion,
                        COALESCE(c.Municipio, ''),
                        COALESCE(c.Provincia, ''),
@@ -44,6 +44,7 @@ public static partial class DatabaseHelper
                     ON c.Nombre = s.Congregacion
                 WHERE date(s.FechaMartes) = date($martes)
                   AND s.Actividad LIKE '%isita%'
+                ORDER BY {SCCosmos.Sincro.ActividadesSemana.Orden("s")}
                 LIMIT 1;
                 """;
 

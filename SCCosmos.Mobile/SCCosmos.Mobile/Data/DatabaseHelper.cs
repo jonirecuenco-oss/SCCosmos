@@ -177,6 +177,7 @@ public static partial class DatabaseHelper
             cmd.ExecuteScalar());
     }
 
+    // Si la semana tiene varias actividades, la principal (ActividadesSemana).
     public static SemanaCalendario? ObtenerSemana(string fechaIso)
     {
         using var connection =
@@ -187,11 +188,12 @@ public static partial class DatabaseHelper
         using var cmd =
             connection.CreateCommand();
 
-        cmd.CommandText = @"
+        cmd.CommandText = $@"
         SELECT *
         FROM Semanas
         WHERE date(FechaMartes) = date($fechaIso)
            OR FechaMartes LIKE $fechaIso || '%'
+        ORDER BY {SCCosmos.Sincro.ActividadesSemana.Orden()}
         LIMIT 1;";
 
         cmd.Parameters.AddWithValue(
@@ -270,102 +272,36 @@ public static partial class DatabaseHelper
     }
 
 
-    /// <summary>
-    /// Primera semana con actividad programada después de la fecha dada
-    /// (para el enlace «Próxima» del Inicio).
-    /// </summary>
-    public static SemanaCalendario? ObtenerProximaActividad(
-        DateTime desdeExclusivo)
+    /// <summary>Las actividades de esa semana (la principal, la primera).</summary>
+    public static List<SCCosmos.Sincro.ActividadesSemana.Actividad> ObtenerActividadesDeLaSemana(
+        DateTime martes)
     {
         using var connection =
             new SqliteConnection(ConnectionString);
 
         connection.Open();
 
-        using var cmd =
-            connection.CreateCommand();
+        return SCCosmos.Sincro.ActividadesSemana.DeLaSemana(
+            connection,
+            martes);
+    }
 
-        cmd.CommandText = @"
-        SELECT *
-        FROM Semanas
-        WHERE date(FechaMartes) > date($fecha)
-          AND TRIM(COALESCE(Actividad, '')) <> ''
-        ORDER BY date(FechaMartes) ASC, Id ASC
-        LIMIT 1;";
 
-        cmd.Parameters.AddWithValue(
-            "$fecha",
-            desdeExclusivo.ToString("yyyy-MM-dd"));
+    /// <summary>
+    /// Las de la próxima semana con algo programado (para el enlace
+    /// «Próxima» del Inicio).
+    /// </summary>
+    public static List<SCCosmos.Sincro.ActividadesSemana.Actividad> ObtenerProximasActividades(
+        DateTime martes)
+    {
+        using var connection =
+            new SqliteConnection(ConnectionString);
 
-        using var reader =
-            cmd.ExecuteReader();
+        connection.Open();
 
-        if (!reader.Read())
-            return null;
-
-        return new SemanaCalendario
-        {
-            Id = Convert.ToInt32(reader["Id"]),
-
-            FechaMartes =
-                reader.GetDateTime(
-                    reader.GetOrdinal("FechaMartes")),
-
-            Actividad =
-                ObtenerString(reader, "Actividad"),
-
-            Congregacion =
-                ObtenerString(reader, "Congregacion"),
-
-            Tipo =
-                ObtenerString(reader, "Tipo"),
-
-            Acompanante =
-                ObtenerString(reader, "Acompanante"),
-
-            Alojamiento =
-                ObtenerString(reader, "Alojamiento"),
-
-            S302Enviado =
-                ObtenerBool(reader, "S302Enviado"),
-
-            DocEnviada =
-                ObtenerBool(reader, "DocEnviada"),
-
-            SeccionAsamblea =
-                ObtenerString(reader, "SeccionAsamblea"),
-
-            FechaAsamblea =
-                ObtenerString(reader, "FechaAsamblea"),
-
-            NotificacionEnviada =
-                ObtenerBool(reader, "NotificacionEnviada"),
-
-            RecordatorioEnviado =
-                ObtenerBool(reader, "RecordatorioEnviado"),
-
-            TieneDatosImportados =
-                ObtenerBool(reader, "DatosImportados"),
-
-            TipoAsamblea =
-                ObtenerString(reader, "TipoAsamblea"),
-
-            RepBetelNombre =
-                ObtenerString(reader, "RepBetelNombre"),
-
-            RepBetelTelefono =
-                ObtenerString(reader, "RepBetelTelefono"),
-
-            RepBetelEmail =
-                ObtenerString(reader, "RepBetelEmail"),
-
-            RepBetelMensajeEnviado =
-                ObtenerBoolOpcional(
-                    reader,
-                    "RepBetelMensajeEnviado"),
-
-            EsClonada = false
-        };
+        return SCCosmos.Sincro.ActividadesSemana.Proximas(
+            connection,
+            martes);
     }
 
 

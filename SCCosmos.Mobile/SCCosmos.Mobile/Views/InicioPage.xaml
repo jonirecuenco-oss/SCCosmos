@@ -191,7 +191,25 @@
 
                     </VerticalStackLayout>
 
-                    <!-- PRÓXIMA ACTIVIDAD (enlace al calendario) -->
+                    <!-- LAS DEMÁS DE ESTA SEMANA, si hay varias (enlace al calendario) -->
+
+                    <Label
+                        x:Name="LblOtrasSemana"
+                        Text=""
+                        TextColor="#80C4FF"
+                        FontSize="13.5"
+                        TextDecorations="Underline"
+                        LineBreakMode="WordWrap"
+                        IsVisible="False">
+
+                        <Label.GestureRecognizers>
+                            <TapGestureRecognizer
+                                Tapped="OtrasSemana_Tapped"/>
+                        </Label.GestureRecognizers>
+
+                    </Label>
+
+                    <!-- PRÓXIMA ACTIVIDAD, o próximas (enlace al calendario) -->
 
                     <Label
                         x:Name="LblProximaActividad"

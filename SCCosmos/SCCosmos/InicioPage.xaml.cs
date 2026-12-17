@@ -13,7 +13,7 @@ namespace SCCosmos
     public partial class InicioPage : Page, IActualizablePorSincro
     {
         private SemanaCalendario _semanaActual;
-        private SemanaCalendario _proximaActividad;
+        private DateTime? _martesProximo;
         private DateTime _lunesSemanaActual;
         private DateTime _domingoSemanaActual;
         private DateTime _fechaProgramaSeleccionada;
@@ -171,6 +171,12 @@ namespace SCCosmos
 
                 CargarHorasMes();
 
+                // Otra visita a la vez, dos asambleas…
+                string otras = ActividadesSemana.TextoDeEstaSemana(
+                    DatabaseHelper.ObtenerActividadesDeLaSemana(martesIdentificador));
+                TxtOtrasSemana.Text = otras;
+                TxtOtrasSemana.Visibility = otras.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+
                 PanelVisita.Visibility = Visibility.Collapsed;
                 PanelOtraActividad.Visibility = Visibility.Collapsed;
                 PanelProgramaDia.Visibility = Visibility.Collapsed;
@@ -257,32 +263,17 @@ namespace SCCosmos
                 DateTime martesActual =
                     _lunesSemanaActual.AddDays(1);
 
-                _proximaActividad =
-                    DatabaseHelper
-                        .ObtenerTodasLasSemanas()
-                        .Where(s =>
-                            s.FechaMartes.Date > martesActual.Date
-                            && !string.IsNullOrWhiteSpace(
-                                s.Actividad))
-                        .OrderBy(s => s.FechaMartes)
-                        .ThenBy(s => s.Id)
-                        .FirstOrDefault();
+                List<ActividadesSemana.Actividad> proximas =
+                    DatabaseHelper.ObtenerProximasActividades(martesActual);
 
-                if (_proximaActividad == null)
-                {
-                    TxtProximaActividad.Visibility =
-                        Visibility.Collapsed;
-
-                    return;
-                }
+                _martesProximo =
+                    proximas.Count > 0 ? proximas[0].Martes : null;
 
                 TxtProximaActividad.Text =
-                    "Próxima: " +
-                    TextoProximaActividad(
-                        _proximaActividad);
+                    ActividadesSemana.TextoProximas(proximas);
 
                 TxtProximaActividad.Visibility =
-                    Visibility.Visible;
+                    proximas.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             }
             catch
             {
@@ -291,58 +282,30 @@ namespace SCCosmos
             }
         }
 
-        private static string TextoProximaActividad(
-            SemanaCalendario semana)
-        {
-            string actividad =
-                semana.Actividad?.Trim() ?? "";
-
-            if (string.Equals(
-                    actividad,
-                    "Visita",
-                    StringComparison.OrdinalIgnoreCase)
-                && !string.IsNullOrWhiteSpace(
-                    semana.Congregacion))
-            {
-                actividad =
-                    "Visita · " + semana.Congregacion;
-            }
-            else if (string.Equals(
-                    actividad,
-                    "Asamblea de circuito",
-                    StringComparison.OrdinalIgnoreCase)
-                && !string.IsNullOrWhiteSpace(
-                    semana.SeccionAsamblea))
-            {
-                actividad =
-                    "Asamblea de circuito · Sección " +
-                    semana.SeccionAsamblea;
-            }
-
-            return actividad;
-        }
-
         private void TxtProximaActividad_Click(
             object sender,
             System.Windows.Input.MouseButtonEventArgs e)
         {
-            if (_proximaActividad == null)
+            if (_martesProximo is DateTime martes)
             {
-                return;
+                VerEnCalendario(martes);
             }
+        }
 
+        private void TxtOtrasSemana_Click(
+            object sender,
+            System.Windows.Input.MouseButtonEventArgs e) =>
+            VerEnCalendario(_lunesSemanaActual.AddDays(1));
+
+        private static void VerEnCalendario(DateTime martes)
+        {
             CalendarioPage.SemanaDestacadaPendiente =
-                _proximaActividad.FechaMartes
-                    .ToString("yyyy-MM-dd");
+                martes.ToString("yyyy-MM-dd");
 
-            var ventanaPrincipal =
-                Application.Current.MainWindow as MainWindow;
-
-            ventanaPrincipal
+            (Application.Current.MainWindow as MainWindow)
                 ?.MenuPrincipal
                 .Navigate(typeof(CalendarioPage));
         }
-
 
         private void CargarProgramaFecha(DateTime fecha)
         {

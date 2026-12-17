@@ -75,6 +75,7 @@ internal static partial class Programa
             TerritoriosDeCadaVisita();
             S303EnVisitasPasadas();
             NotasSinCrearlas();
+            SemanaConVariasActividades();
             AgendaEnLaBase();
             ArchivoDelCircuito();
             ResumenDeDescargas();

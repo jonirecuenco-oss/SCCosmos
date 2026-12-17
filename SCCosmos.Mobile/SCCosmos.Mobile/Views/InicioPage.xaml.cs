@@ -21,7 +21,7 @@ public partial class InicioPage : ContentPage, IActualizableMobile
     private DateTime _diaPrograma;
     private DateTime _lunesVisitaActual;
 
-    private SemanaCalendario? _proximaActividad;
+    private DateTime? _martesProximo;
 
     public InicioPage()
     {
@@ -413,6 +413,19 @@ public partial class InicioPage : ContentPage, IActualizableMobile
 
         await CargarProximaActividadAsync(
             martesDeEstaSemana);
+
+        // Otra visita a la vez, dos asambleas…
+        string otras =
+            await Task.Run(() =>
+                SCCosmos.Sincro.ActividadesSemana.TextoDeEstaSemana(
+                    DatabaseHelper.ObtenerActividadesDeLaSemana(
+                        martesDeEstaSemana)));
+
+        LblOtrasSemana.Text =
+            otras;
+
+        LblOtrasSemana.IsVisible =
+            otras.Length > 0;
 
         SemanaCalendario? semana =
             await Task.Run(() =>
@@ -2050,26 +2063,22 @@ public partial class InicioPage : ContentPage, IActualizableMobile
     {
         try
         {
-            _proximaActividad =
+            var proximas =
                 await Task.Run(() =>
-                    DatabaseHelper.ObtenerProximaActividad(
+                    DatabaseHelper.ObtenerProximasActividades(
                         martesDeEstaSemana));
 
-            if (_proximaActividad is null)
-            {
-                LblProximaActividad.IsVisible =
-                    false;
-
-                return;
-            }
+            _martesProximo =
+                proximas.Count > 0
+                    ? proximas[0].Martes
+                    : null;
 
             LblProximaActividad.Text =
-                "Próxima: " +
-                TextoActividadProxima(
-                    _proximaActividad);
+                SCCosmos.Sincro.ActividadesSemana.TextoProximas(
+                    proximas);
 
             LblProximaActividad.IsVisible =
-                true;
+                proximas.Count > 0;
         }
         catch
         {
@@ -2079,52 +2088,34 @@ public partial class InicioPage : ContentPage, IActualizableMobile
     }
 
 
-    private static string TextoActividadProxima(
-        SemanaCalendario semana)
-    {
-        string actividad =
-            semana.Actividad?.Trim() ?? "";
-
-        if (string.Equals(
-                actividad,
-                "Visita",
-                StringComparison.OrdinalIgnoreCase)
-            && !string.IsNullOrWhiteSpace(
-                semana.Congregacion))
-        {
-            actividad =
-                "Visita · " + semana.Congregacion;
-        }
-        else if (string.Equals(
-                actividad,
-                "Asamblea de circuito",
-                StringComparison.OrdinalIgnoreCase)
-            && !string.IsNullOrWhiteSpace(
-                semana.SeccionAsamblea))
-        {
-            actividad =
-                "Asamblea de circuito · Sección " +
-                semana.SeccionAsamblea;
-        }
-
-        return actividad;
-    }
-
-
     private async void ProximaActividad_Tapped(
         object sender,
         TappedEventArgs e)
     {
-        if (_proximaActividad is null)
+        if (_martesProximo is DateTime martes)
         {
-            return;
+            await VerEnCalendarioAsync(
+                martes);
         }
+    }
 
+
+    private async void OtrasSemana_Tapped(
+        object sender,
+        TappedEventArgs e)
+    {
+        await VerEnCalendarioAsync(
+            _martesAnotaciones);
+    }
+
+
+    private static Task VerEnCalendarioAsync(
+        DateTime martes)
+    {
         CalendarioPage.SemanaDestacadaPendiente =
-            _proximaActividad.FechaMartes
-                .ToString("yyyy-MM-dd");
+            martes.ToString("yyyy-MM-dd");
 
-        await Shell.Current.GoToAsync(
+        return Shell.Current.GoToAsync(
             "//Calendario");
     }
 
