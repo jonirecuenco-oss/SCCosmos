@@ -7,9 +7,9 @@ namespace SCCosmos.Sincro;
 // =============================================================
 // LO QUE NO SALE DE LOS DISPOSITIVOS DEL SUPERINTENDENTE
 //
-// «Archivos judiciales» y «Asuntos complejos», del Archivo del circuito: sus
-// archivos y sus carpetas (el nombre ya dice algo). No llegan al dispositivo
-// de su esposa.
+// «Archivos judiciales», «Asuntos complejos», «Hermanos con potencial» y
+// «Problemas pendientes», del Archivo del circuito: sus listas, sus archivos y
+// sus carpetas (el nombre ya dice algo). No llegan al dispositivo de su esposa.
 //
 // En la sincronización de siempre, por la red y por la carpeta, de estas
 // filas solo va un aviso sin contenido (tipo «P»), que nadie guarda. El
@@ -60,9 +60,16 @@ public static class SincroReservado
                 && EsDestino(categoria[ArchivoCircuitoDatos.PrefijoCategoria.Length..], secciones, sinSaberlo);
         }
 
-        return string.Equals(tabla, TablaCarpetas, StringComparison.OrdinalIgnoreCase)
-            && Texto("Clave").StartsWith(ArchivoCircuitoDatos.ClaveCarpeta, StringComparison.Ordinal)
-            && ArchivoCircuitoDatos.SeccionesReservadas.Contains(SeccionDe(Texto("Valor")));
+        if (!string.Equals(tabla, TablaCarpetas, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        string clave = Texto("Clave");
+
+        return ArchivoCircuitoDatos.ListasReservadas.Any(l => clave.StartsWith(l, StringComparison.Ordinal))
+            || (clave.StartsWith(ArchivoCircuitoDatos.ClaveCarpeta, StringComparison.Ordinal)
+                && ArchivoCircuitoDatos.SeccionesReservadas.Contains(SeccionDe(Texto("Valor"))));
     }
 
     private static bool EsDestino(string destino, Func<Dictionary<string, string>> secciones, bool sinSaberlo)
@@ -157,6 +164,21 @@ public static class SincroReservado
             .Where(c => ArchivoCircuitoDatos.SeccionesReservadas.Contains(c.Value))
             .Select(c => (TablaCarpetas, ArchivoCircuitoDatos.ClaveCarpeta + c.Key))
             .ToList();
+
+        foreach (string lista in ArchivoCircuitoDatos.ListasReservadas)
+        {
+            using SqliteCommand suyas = conexion.CreateCommand();
+            suyas.Transaction = transaccion;
+            suyas.CommandText = $"SELECT Clave FROM {TablaCarpetas} WHERE substr(Clave, 1, length($prefijo)) = $prefijo;";
+            suyas.Parameters.AddWithValue("$prefijo", lista);
+
+            using SqliteDataReader claves = suyas.ExecuteReader();
+
+            while (claves.Read())
+            {
+                filas.Add((TablaCarpetas, claves.GetString(0)));
+            }
+        }
 
         using SqliteCommand cmd = conexion.CreateCommand();
         cmd.Transaction = transaccion;

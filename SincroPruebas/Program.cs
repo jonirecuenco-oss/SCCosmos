@@ -3192,7 +3192,7 @@ internal static class Program
             });
 
         await Probar(
-            "37. Lo reservado (archivos judiciales y asuntos complejos) solo llega a los dispositivos del superintendente",
+            "37. Lo reservado (judiciales, asuntos complejos, potencial y problemas pendientes) solo llega a los dispositivos del superintendente",
             ReservadoSoloAlSuperintendenteAsync);
 
         await Probar(
@@ -3301,7 +3301,8 @@ internal static class Program
             LeerTexto(
                 Base(d),
                 "SELECT COALESCE((SELECT group_concat(NombreArchivo || '=' || hex(ContenidoArchivo), ' ') FROM (SELECT * FROM Documentos ORDER BY Id)), '-') || ' / ' "
-                + "|| COALESCE((SELECT group_concat(substr(Clave, 17), ' ') FROM (SELECT * FROM Configuracion WHERE Clave LIKE 'Archivo_Carpeta_%' ORDER BY Clave)), '-');");
+                + "|| COALESCE((SELECT group_concat(substr(Clave, 17), ' ') FROM (SELECT * FROM Configuracion WHERE Clave LIKE 'Archivo_Carpeta_%' ORDER BY Clave)), '-') || ' / ' "
+                + "|| COALESCE((SELECT group_concat(substr(Clave, 9) || '=' || json_extract(Valor, '$.descripcion'), ' ') FROM (SELECT * FROM Configuracion WHERE Clave LIKE 'Archivo_P%' ORDER BY Clave)), '-');");
 
         foreach (string d in perfiles.Keys)
         {
@@ -3314,15 +3315,20 @@ internal static class Program
         const string archivoViejo =
             "INSERT INTO Documentos (Id, Categoria, NombreArchivo, RutaLocal, ContenidoArchivo) VALUES (900, 'Archivo del circuito|s3', 'Viejo', '', x'01');";
 
+        const string listaVieja =
+            "INSERT INTO Configuracion (Clave, Valor) VALUES ('Archivo_Potencial_p1', '{\"persona\":7,\"descripcion\":\"Potencial\"}');";
+
         Escribir(
             Base("L"),
-            archivoViejo);
+            archivoViejo + listaVieja);
 
         Escribir(
             Base("J"),
             archivoViejo
+            + listaVieja
+            + "INSERT INTO Configuracion (Clave, Valor) VALUES ('Archivo_Problema_q1', '{\"congregacion\":\"Inventada\",\"descripcion\":\"Pendiente\"}');"
             + "INSERT INTO Documentos (Id, Categoria, NombreArchivo, RutaLocal, ContenidoArchivo) VALUES "
-            + "(901, 'Archivo del circuito|f-1', 'Complejo', '', x'02'), (902, 'Archivo del circuito|f-2', 'Normal', '', x'03'), (903, 'Archivo del circuito|c1|2026-05', 'Carta', '', x'04');"
+            + "(904, 'Archivo del circuito|s14', 'Problema', '', x'05'), (901, 'Archivo del circuito|f-1', 'Complejo', '', x'02'), (902, 'Archivo del circuito|f-2', 'Normal', '', x'03'), (903, 'Archivo del circuito|c1|2026-05', 'Carta', '', x'04');"
             + "INSERT INTO Configuracion (Clave, Valor) VALUES ('Archivo_Carpeta_f-1', '{\"seccion\":\"s6\",\"padre\":\"\",\"nombre\":\"Asunto inventado\"}'), "
             + "('Archivo_Carpeta_f-2', '{\"seccion\":\"s10\",\"padre\":\"\",\"nombre\":\"Otra\"}');");
 
@@ -3339,10 +3345,10 @@ internal static class Program
         }
 
         const string todo =
-            "Viejo=01 Complejo=02 Normal=03 Carta=04 / f-1 f-2";
+            "Viejo=01 Complejo=02 Normal=03 Carta=04 Problema=05 / f-1 f-2 / Potencial_p1=Potencial Problema_q1=Pendiente";
 
         const string sinReservado =
-            "Normal=03 Carta=04 / f-2";
+            "Normal=03 Carta=04 / f-2 / -";
 
         var pasos =
             new List<(string Que, bool Bien)>();
@@ -3360,11 +3366,12 @@ internal static class Program
         // Un cambio en K llega a J, y no a los otros.
         Escribir(
             Base("K"),
-            "UPDATE Documentos SET ContenidoArchivo = x'22' WHERE Id = 901; UPDATE Documentos SET NombreArchivo = 'Normal 2' WHERE Id = 902;");
+            "UPDATE Documentos SET ContenidoArchivo = x'22' WHERE Id = 901; UPDATE Documentos SET NombreArchivo = 'Normal 2' WHERE Id = 902;"
+            + "UPDATE Configuracion SET Valor = replace(Valor, 'Pendiente', 'Resuelto') WHERE Clave = 'Archivo_Problema_q1';");
 
         await Paso(
             "un cambio",
-            () => Hay("J").Contains("Complejo=22") && Hay("L") == sinReservado.Replace("Normal", "Normal 2") && Hay("N") == sinReservado.Replace("Normal", "Normal 2"));
+            () => Hay("J").Contains("Complejo=22") && Hay("J").Contains("Problema_q1=Resuelto") && Hay("L") == sinReservado.Replace("Normal", "Normal 2") && Hay("N") == sinReservado.Replace("Normal", "Normal 2"));
 
         // Por la carpeta compartida no sale el contenido, ni el nombre.
         var canal =
@@ -3387,7 +3394,8 @@ internal static class Program
                     .Select(linea => CanalCifrado.DescifrarMensaje(linea, clave)));
 
         pasos.Add(
-            ("por la carpeta", publicado.Contains("Normal 2") && !publicado.Contains("Viejo") && !publicado.Contains("Complejo") && !publicado.Contains("Asunto inventado")));
+            ("por la carpeta", publicado.Contains("Normal 2") && !publicado.Contains("Viejo") && !publicado.Contains("Complejo") && !publicado.Contains("Asunto inventado")
+                && !publicado.Contains("Potencial\"") && !publicado.Contains("Resuelto") && !publicado.Contains("Inventada")));
 
         // Al decir N que es del superintendente, le llega lo que no se le mandó.
         servicios["N"].Detener();
@@ -3402,16 +3410,16 @@ internal static class Program
 
         await Paso(
             "al poner el perfil",
-            () => Hay("N") == "Viejo=01 Complejo=22 Normal 2=03 Carta=04 / f-1 f-2");
+            () => Hay("N") == "Viejo=01 Complejo=22 Normal 2=03 Carta=04 Problema=05 / f-1 f-2 / Potencial_p1=Potencial Problema_q1=Resuelto");
 
         // Borrarlo, sí se dice a todos. Y que L no lo tenga no lo borra de los demás.
         Escribir(
             Base("J"),
-            "DELETE FROM Documentos WHERE Id = 901;");
+            "DELETE FROM Documentos WHERE Id = 901; DELETE FROM Configuracion WHERE Clave = 'Archivo_Potencial_p1';");
 
         await Paso(
             "al borrarlo",
-            () => Hay("K") == "Viejo=01 Normal 2=03 Carta=04 / f-1 f-2" && Hay("N") == Hay("K") && Hay("J") == Hay("K") && Hay("L") == "Normal 2=03 Carta=04 / f-2");
+            () => Hay("K") == "Viejo=01 Normal 2=03 Carta=04 Problema=05 / f-1 f-2 / Problema_q1=Resuelto" && Hay("N") == Hay("K") && Hay("J") == Hay("K") && Hay("L") == "Normal 2=03 Carta=04 / f-2 / -");
 
         foreach (ServicioSincro servicio in servicios.Values)
         {
@@ -3445,12 +3453,15 @@ internal static class Program
                     Cambio("Configuracion", "Archivo_Carpeta_f-9", ("Clave", "Archivo_Carpeta_f-9"), ("Valor", "{\"seccion\":\"s6\"}")),
                     Archivo(911, "f-9"),
                     Archivo(912, "s3"),
-                    Archivo(913, "s10")
+                    Archivo(913, "s10"),
+                    Archivo(914, "s12"),
+                    Cambio("Configuracion", "Archivo_Problema_q2", ("Clave", "Archivo_Problema_q2"), ("Valor", "{\"descripcion\":\"Otro\"}"))
                 });
         }
 
         pasos.Add(
-            ("de uno sin actualizar", Hay("L") == "Normal 2=03 Carta=04 A913=09 / f-2" && Hay("K") == "Viejo=01 Normal 2=03 Carta=04 A910=09 A911=09 A912=09 A913=09 / f-1 f-2 f-9"));
+            ("de uno sin actualizar", Hay("L") == "Normal 2=03 Carta=04 A913=09 / f-2 / -"
+                && Hay("K") == "Viejo=01 Normal 2=03 Carta=04 Problema=05 A910=09 A911=09 A912=09 A913=09 A914=09 / f-1 f-2 f-9 / Problema_q1=Resuelto Problema_q2=Otro"));
 
         bool correcto =
             pasos.All(

@@ -100,8 +100,11 @@ public static class ArchivoCircuitoDatos
     /// <summary>La sección «S-303 y S-2».</summary>
     public const string SeccionS303 = "s1";
 
-    /// <summary>«Archivos judiciales» y «Asuntos complejos»: no llegan al dispositivo de la esposa (SincroReservado).</summary>
-    internal static readonly IReadOnlySet<string> SeccionesReservadas = new HashSet<string> { "s3", "s6" };
+    /// <summary>
+    /// «Archivos judiciales», «Asuntos complejos», «Hermanos con potencial» y «Problemas pendientes»: no llegan al
+    /// dispositivo de la esposa (SincroReservado).
+    /// </summary>
+    internal static readonly IReadOnlySet<string> SeccionesReservadas = new HashSet<string> { "s3", "s6", "s12", "s14" };
 
     /// <summary>Lo máximo por archivo: la sincronización no admite mensajes de más de 32 MB (ya codificados).</summary>
     public const int MaxBytes = 20 * 1024 * 1024;
@@ -111,6 +114,9 @@ public static class ArchivoCircuitoDatos
     private const string ClavePotencial = "Archivo_Potencial_";
     private const string ClaveProblema = "Archivo_Problema_";
     private const string EntreVisitas = "entre";
+
+    /// <summary>Las listas de «Hermanos con potencial» y «Problemas pendientes» (una clave por fila), también reservadas.</summary>
+    internal static readonly string[] ListasReservadas = { ClavePotencial, ClaveProblema };
 
     private static readonly CultureInfo Espanol = CultureInfo.GetCultureInfo("es-ES");
 
