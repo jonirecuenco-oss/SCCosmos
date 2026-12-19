@@ -298,6 +298,40 @@ public sealed class JwHubSyncForegroundService
 
 
     // =========================================================
+    // HORARIOS DE LAS REUNIONES (HorariosReuniones)
+    //
+    // Devuelve el resumen si ha cambiado alguno, y "" si no (o
+    // si ha fallado): nunca lanza. Como mucho, diez minutos.
+    // =========================================================
+
+    private static async Task<string> ActualizarHorariosAsync(
+        CancellationToken token)
+    {
+        try
+        {
+            using var limite =
+                CancellationTokenSource.CreateLinkedTokenSource(
+                    token);
+
+            limite.CancelAfter(
+                TimeSpan.FromMinutes(10));
+
+            var horarios =
+                await SCCosmos.Mobile.Data.DatabaseHelper
+                    .ActualizarHorariosReunionesAsync(
+                        limite.Token);
+
+            return horarios.Cambios.Count > 0
+                ? horarios.Resumen()
+                : "";
+        }
+        catch
+        {
+            return "";
+        }
+    }
+
+    // =========================================================
     // EJECUTAR SINCRONIZACIÓN
     // =========================================================
 
@@ -332,10 +366,32 @@ public sealed class JwHubSyncForegroundService
             System.Diagnostics.Stopwatch.GetTimestamp();
 
 
+        // Los horarios de las reuniones van aparte, a la vez que lo
+        // demás (ActualizarHorariosAsync, que nunca lanza).
+        Task<string> tareaHorarios =
+            Task.FromResult(
+                "");
+
+
         try
         {
             token.ThrowIfCancellationRequested();
 
+
+            // =================================================
+            // 0. HORARIOS DE LAS REUNIONES
+            //
+            // El buscador de reuniones de JW Hub es público: no
+            // hace falta la sesión, así que se actualizan aunque
+            // haya caducado. Tardan unos minutos (JW Hub admite
+            // pocas peticiones por minuto): van aparte, mientras
+            // se leen las personas, y al final se esperan.
+            // =================================================
+
+            tareaHorarios =
+                Task.Run(
+                    () => ActualizarHorariosAsync(
+                        token));
 
             // =================================================
             // 1. EXTRAER PERSONAS DE JW HUB
@@ -791,6 +847,11 @@ public sealed class JwHubSyncForegroundService
 
         finally
         {
+            // Los horarios, si aún no han terminado.
+            string resumenHorarios =
+                await tareaHorarios;
+
+
             global::SCCosmos.Mobile.Services.Perf.Registrar(
                 $"JwHub.Ejecucion {(automatico ? "automatica" : "manual")}",
                 (long)System.Diagnostics.Stopwatch
@@ -832,6 +893,15 @@ public sealed class JwHubSyncForegroundService
 
             DetenerPrimerPlano();
 
+
+            // Si ha cambiado algún horario, también en el aviso final (si lo hay).
+            if (resumenHorarios.Length > 0)
+            {
+                mensajeFinal =
+                    string.IsNullOrWhiteSpace(mensajeFinal)
+                        ? resumenHorarios
+                        : mensajeFinal + " · " + resumenHorarios;
+            }
 
             // =================================================
             // NOTIFICACIÓN FINAL

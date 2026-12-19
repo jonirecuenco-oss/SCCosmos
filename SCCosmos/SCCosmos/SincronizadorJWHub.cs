@@ -40,6 +40,11 @@ namespace SCCosmos
             {
                 string urlBase = "https://hub.jw.org";
 
+                // Los horarios de las reuniones: el buscador es público (no hace
+                // falta la sesión ni el navegador). Van en segundo plano, a la
+                // vez que lo demás, y un fallo no lo impide.
+                DatabaseHelper.ActualizarHorariosReunionesAparte();
+
                 // Cargamos la BD en memoria para la validación cruzada anti-conflictos
                 var personasDB = DatabaseHelper.ObtenerPersonas().Where(p => string.IsNullOrEmpty(p.FechaEliminacion)).ToList();
                 // Lo último que dijo JW Hub del teléfono, el email y la dirección (ContactoJwHub).

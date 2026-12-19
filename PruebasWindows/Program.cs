@@ -76,6 +76,7 @@ internal static partial class Programa
             S303EnVisitasPasadas();
             NotasSinCrearlas();
             SemanaConVariasActividades();
+            HorariosDeJwHub();
             AgendaEnLaBase();
             ArchivoDelCircuito();
             ResumenDeDescargas();

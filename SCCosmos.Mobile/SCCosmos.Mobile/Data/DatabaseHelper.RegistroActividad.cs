@@ -1,4 +1,6 @@
 using System;
+using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
 
 using SCCosmos.Mobile.Models;
@@ -56,6 +58,34 @@ public static partial class DatabaseHelper
             );";
 
         cmd.ExecuteNonQuery();
+    }
+
+
+    /// <summary>
+    /// Los horarios de las reuniones de cada congregación, de JW Hub
+    /// (HorariosReuniones): cambia los que no coinciden y anota cada
+    /// cambio en el historial.
+    /// </summary>
+    public static async Task<SCCosmos.Sincro.HorariosReuniones.Resultado> ActualizarHorariosReunionesAsync(
+        CancellationToken token)
+    {
+        using var connection =
+            new SqliteConnection(ConnectionString);
+
+        connection.Open();
+
+        using var cliente =
+            SCCosmos.Sincro.HorariosReuniones.CrearCliente();
+
+        return
+            await SCCosmos.Sincro.HorariosReuniones.ActualizarAsync(
+                connection,
+                cliente,
+                cambio =>
+                    AnotarActividadMobile(
+                        "JW Hub",
+                        "Horario de las reuniones de " + cambio),
+                token);
     }
 
 

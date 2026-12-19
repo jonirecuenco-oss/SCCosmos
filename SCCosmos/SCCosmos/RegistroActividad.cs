@@ -57,6 +57,60 @@ namespace SCCosmos
 
 
         /// <summary>
+        /// Los horarios de las reuniones de cada congregación, de JW Hub
+        /// (HorariosReuniones): cambia los que no coinciden y anota cada
+        /// cambio en el historial.
+        /// </summary>
+        public static async System.Threading.Tasks.Task<SCCosmos.Sincro.HorariosReuniones.Resultado> ActualizarHorariosReunionesAsync(
+            System.Threading.CancellationToken token = default)
+        {
+            using var conexion = new SqliteConnection(ConnectionString);
+            conexion.Open();
+
+            using var cliente = SCCosmos.Sincro.HorariosReuniones.CrearCliente();
+
+            return await SCCosmos.Sincro.HorariosReuniones.ActualizarAsync(
+                conexion,
+                cliente,
+                cambio => AnotarActividad("JW Hub", "Horario de las reuniones de " + cambio),
+                token);
+        }
+
+
+        private static int _horariosEnMarcha;
+
+        /// <summary>
+        /// Lo mismo, en segundo plano, para no hacer esperar a la sincronización
+        /// de JW Hub (tarda unos minutos: JW Hub admite pocas peticiones por
+        /// minuto). Si ya está en marcha, no hace nada.
+        /// </summary>
+        public static void ActualizarHorariosReunionesAparte()
+        {
+            if (System.Threading.Interlocked.Exchange(ref _horariosEnMarcha, 1) == 1)
+            {
+                return;
+            }
+
+            _ = System.Threading.Tasks.Task.Run(async () =>
+            {
+                try
+                {
+                    using var limite = new System.Threading.CancellationTokenSource(TimeSpan.FromMinutes(15));
+                    await ActualizarHorariosReunionesAsync(limite.Token);
+                }
+                catch (Exception ex)
+                {
+                    RegistroErrores.AnotarSilencioso(ex, "JWHub.Horarios");
+                }
+                finally
+                {
+                    System.Threading.Interlocked.Exchange(ref _horariosEnMarcha, 0);
+                }
+            });
+        }
+
+
+        /// <summary>
         /// Anota una acción en el historial (lenguaje natural).
         /// </summary>
         public static void AnotarActividad(
