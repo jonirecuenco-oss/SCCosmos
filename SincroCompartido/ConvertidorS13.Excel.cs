@@ -272,8 +272,8 @@ public static partial class ConvertidorS13
                 // «1.0»: un 1 guardado como número con decimales.
                 string territorio = Regex.Replace(Obtener(celdas, f, columnaNumero).Trim(), @"^(\d+)\.0+$", "$1");
 
-                // Filas vacías o la cabecera repetida en otra página.
-                if (territorio.Length == 0 || Plano(territorio).Contains("terr") || EsCabeceraDeNumero(territorio))
+                // Filas vacías, la cabecera repetida en otra página o sus rótulos.
+                if (territorio.Length == 0 || Plano(territorio).Contains("terr") || EsCabeceraDeNumero(territorio) || EsRotuloDePagina(territorio))
                 {
                     continue;
                 }
@@ -407,6 +407,20 @@ public static partial class ConvertidorS13
         return resultado;
     }
 
+
+    // Lo que el formulario repite en cada página en la columna del número, que no son
+    // territorios: «Año de servicio:» (con lo que haya a su lado, que no es una
+    // asignación), el nombre de la congregación y el pie «S-13-S 1/22». Un código
+    // como «S-13» o «S-13-1» sin la fecha del pie sigue siendo un territorio.
+    private static bool EsRotuloDePagina(string texto)
+    {
+        string plano = Plano(texto).Trim();
+
+        return plano.StartsWith("ano de servicio", StringComparison.Ordinal)
+            || plano.Contains("congregacion", StringComparison.Ordinal)
+            || Regex.IsMatch(plano, @"^s-13\b.*\s\d{1,2}/\d{2,4}$")
+            || Regex.IsMatch(plano, @"^s-13-[a-z]$");
+    }
 
     // El título de la primera columna: «Núm. de terr.», «Terr. No.» o «Número».
     private static bool EsCabeceraDeNumero(string texto)

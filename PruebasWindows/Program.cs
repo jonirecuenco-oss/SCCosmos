@@ -49,6 +49,7 @@ internal static partial class Programa
             RegistroS13PdfCodigos();
             RegistroS13Word();
             RegistroS13ExcelHojas();
+        RegistroS13ExcelRotulos();
             AsistenciaS88Tarjeta();
             VisitaPasada();
             ProgramaDeLaVisitaPdf();
@@ -95,6 +96,7 @@ internal static partial class Programa
             TarjetaS21CasillasDeTexto();
             TarjetaS21Wingdings();
             TarjetaS21DosAnios();
+        TarjetaS21ConUnMesEnElNombre();
             ContactoFrenteAJwHub();
             DireccionesDePersonas();
             CupoDeGoogle(carpeta);

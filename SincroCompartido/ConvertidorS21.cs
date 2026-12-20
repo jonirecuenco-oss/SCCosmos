@@ -3593,8 +3593,17 @@ public static class ConvertidorS21
     {
         var filas = new List<(string Mes, float Y)>();
 
+        // La línea del nombre no es una fila de la tabla aunque el primer apellido
+        // sea el nombre de un mes: con dos tarjetas en la página, la del segundo
+        // nombre cae en la zona de la tabla, sobraba una fila y no se reconocía
+        // la tarjeta.
+        var lineasNombre = contenido.Palabras
+            .Where(p => p.X0 < limiteX && p.Texto.Trim().ToLowerInvariant() is "nombre" or "nombre:")
+            .Select(p => p.CentroY)
+            .ToList();
+
         foreach (var grupo in contenido.Palabras
-            .Where(p => p.X0 < limiteX && p.Y0 > 140)
+            .Where(p => p.X0 < limiteX && p.Y0 > 140 && !lineasNombre.Any(y => Math.Abs(y - p.CentroY) <= 4))
             .GroupBy(p => (int)Math.Round(p.CentroY / 3.0)))
         {
             var palabras = grupo
