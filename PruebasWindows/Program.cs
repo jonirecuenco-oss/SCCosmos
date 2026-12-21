@@ -50,6 +50,7 @@ internal static partial class Programa
             RegistroS13Word();
             RegistroS13ExcelHojas();
         RegistroS13ExcelRotulos();
+        RegistroS13ExcelCodigosSinNumero();
         DireccionesDeContactos();
             AsistenciaS88Tarjeta();
             VisitaPasada();

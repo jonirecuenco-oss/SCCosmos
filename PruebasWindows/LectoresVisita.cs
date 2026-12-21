@@ -107,6 +107,49 @@ internal static partial class Programa
         }
     }
 
+    // El S-13 en Excel con el pueblo y, debajo, su código: un código sin número no es otro territorio y un rótulo suelto
+    // tampoco. Donde los territorios no llevan código, un nombre sin nada apuntado sí es un territorio por trabajar.
+    private static void RegistroS13ExcelCodigosSinNumero()
+    {
+        static string T(string r, string texto) => $"<c r=\"{r}\" t=\"inlineStr\"><is><t>{texto}</t></is></c>";
+        static string F(string r, int a, int m, int d) => $"<c r=\"{r}\"><v>{new DateTime(a, m, d).ToOADate().ToString(CultureInfo.InvariantCulture)}</v></c>";
+        static string Fila(int n, params string[] celdas) => $"<row r=\"{n}\">{string.Concat(celdas)}</row>";
+        static string Leer(params string[] filas)
+        {
+            string ruta = Path.Combine(Path.GetTempPath(), $"s13_{Guid.NewGuid():N}.xlsx");
+
+            try
+            {
+                using (var zip = ZipFile.Open(ruta, ZipArchiveMode.Create))
+                using (var w = new StreamWriter(zip.CreateEntry("xl/worksheets/sheet1.xml").Open()))
+                {
+                    w.Write("<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData>"
+                        + Fila(4, T("C4", "Núm. de Territorio"), T("D4", "Última fecha en que se completó*"), T("E4", "Asignado a"), T("G4", "Asignado a"))
+                        + Fila(5, T("E5", "Fecha en que se asignó"), T("F5", "Fecha en que se completó"), T("G5", "Fecha en que se asignó"), T("H5", "Fecha en que se completó"))
+                        + string.Concat(filas) + "</sheetData></worksheet>");
+                }
+
+                return string.Join(" / ", ConvertidorS13.ConvertirArchivo(ruta).Select(t => $"{t.Nombre}: {t.AsignadoA} {t.FechaAsignado}-{t.FechaCompletado}"));
+            }
+            finally
+            {
+                try { File.Delete(ruta); } catch (IOException) { }
+            }
+        }
+
+        Ver("S-13 Excel: el código sin número de un pueblo no es otro territorio (ni sin trabajar), y un rótulo suelto tampoco",
+            Leer(
+                Fila(6, T("C6", "ALLEPUZ"), T("E6", "Eva Gil")), Fila(7, T("C7", "ALL01"), F("E7", 2026, 1, 5), F("F7", 2026, 2, 6)),
+                Fila(8, T("C8", "ALLEPUZ"), T("E8", "Ana Ruiz")), Fila(9, T("C9", "ALL02"), F("E9", 2026, 3, 7)),
+                Fila(10, T("C10", "BEZAS"), T("E10", "Pablo Mora")), Fila(11, T("C11", "BZS"), F("E11", 2026, 4, 8), F("F11", 2026, 5, 9)),
+                Fila(12, T("C12", "CEDRILLAS")), Fila(13, T("C13", "CDR")),
+                Fila(20, T("C20", "Campañas"))),
+            "ALL01 Allepuz: Eva Gil 05/01/2026-06/02/2026 / ALL02 Allepuz: Ana Ruiz 07/03/2026- / BEZAS: Pablo Mora 08/04/2026-09/05/2026 / CEDRILLAS:  -");
+
+        Ver("S-13 Excel: sin códigos, un territorio con nombre y sin nada apuntado sigue contando",
+            Leer(Fila(6, T("C6", "1"), T("E6", "Eva Gil")), Fila(7, F("E7", 2026, 1, 5)), Fila(8, T("C8", "Polígono"))),
+            "1: Eva Gil 05/01/2026- / Polígono:  -");
+    }
     // Las direcciones de una lista de contactos frente a las de las fichas: lo que solo cambia la forma no es un
     // cambio; al guardar se conservan el código postal y el pueblo de la ficha si la lista no los trae, y las
     // coordenadas solo se borran si cambia la calle o el número.

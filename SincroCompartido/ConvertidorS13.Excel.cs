@@ -219,6 +219,9 @@ public static partial class ConvertidorS13
         var ultimas = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
         var orden = new List<string>();
 
+        // Los que llevan su código debajo («CEDRILLAS» y «CED01»).
+        var conCodigo = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
         foreach (var celdas in hojas)
         {
             if (celdas.Count == 0)
@@ -282,9 +285,20 @@ public static partial class ConvertidorS13
                 string codigo = Obtener(celdas, f + 1, columnaNumero).Trim();
                 bool codigoDebajo = !territorio.Any(char.IsDigit) && Regex.IsMatch(codigo, @"^\p{Lu}{2,6}\s?\d{1,4}[A-Z]?$");
 
+                // «BEZAS» y, debajo, «BZS»: el código de un pueblo con un solo territorio, sin número. No es otro
+                // territorio: en su fila están las fechas de este, que se queda con el nombre del pueblo.
+                bool codigoSinNumero = !codigoDebajo
+                    && EsCodigoSinNumero(codigo, territorio)
+                    && !parejas.Any(c => EsNombre(Obtener(celdas, f + 1, c).Trim()));
+
                 if (codigoDebajo)
                 {
                     territorio = codigo + " " + NormalizarZona(territorio);
+                }
+
+                if (codigoDebajo || codigoSinNumero)
+                {
+                    conCodigo.Add(territorio);
                 }
 
                 if (!asignaciones.ContainsKey(territorio))
@@ -332,7 +346,7 @@ public static partial class ConvertidorS13
                 }
 
                 // La fila de las fechas ya está leída (si no empieza otro territorio en ella).
-                if (codigoDebajo || codigo.Length == 0)
+                if (codigoDebajo || codigoSinNumero || codigo.Length == 0)
                 {
                     f++;
                 }
@@ -381,6 +395,16 @@ public static partial class ConvertidorS13
 
             if (validas.Count == 0)
             {
+                // Donde casi todos llevan su código debajo, un texto sin él y sin nada apuntado es un rótulo
+                // («Campañas»), no un territorio por trabajar.
+                if (conCodigo.Count * 2 > orden.Count
+                    && !conCodigo.Contains(territorio)
+                    && !territorio.Any(char.IsDigit)
+                    && ultimas[territorio].Count == 0)
+                {
+                    continue;
+                }
+
                 // Sin asignaciones: el territorio cuenta igual, con su última fecha.
                 resultado.Add(new TerritorioS13
                 {
@@ -420,6 +444,30 @@ public static partial class ConvertidorS13
             || plano.Contains("congregacion", StringComparison.Ordinal)
             || Regex.IsMatch(plano, @"^s-13\b.*\s\d{1,2}/\d{2,4}$")
             || Regex.IsMatch(plano, @"^s-13-[a-z]$");
+    }
+
+    // «BZS» debajo de «BEZAS»: solo mayúsculas, más corto que el pueblo y con sus letras en el mismo orden.
+    private static bool EsCodigoSinNumero(string codigo, string pueblo)
+    {
+        if (!Regex.IsMatch(codigo, @"^\p{Lu}{2,6}$")
+            || codigo.Length >= pueblo.Length
+            || pueblo.Any(char.IsDigit))
+        {
+            return false;
+        }
+
+        string letras = Plano(codigo);
+        int siguiente = 0;
+
+        foreach (char c in Plano(pueblo))
+        {
+            if (siguiente < letras.Length && c == letras[siguiente])
+            {
+                siguiente++;
+            }
+        }
+
+        return siguiente == letras.Length;
     }
 
     // El título de la primera columna: «Núm. de terr.», «Terr. No.» o «Número».
