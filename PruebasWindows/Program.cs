@@ -50,6 +50,7 @@ internal static partial class Programa
             RegistroS13Word();
             RegistroS13ExcelHojas();
         RegistroS13ExcelRotulos();
+        DireccionesDeContactos();
             AsistenciaS88Tarjeta();
             VisitaPasada();
             ProgramaDeLaVisitaPdf();
@@ -2254,7 +2255,8 @@ internal static partial class Programa
     // Qué hay guardado de cada visita: con qué se puede entrar y qué pestañas se ven.
     private static void CadaVisitaConLoSuyo()
     {
-        DateTime[] martes = { Martes(-70), Martes(-56), Martes(-40), Martes(-26), Martes(-10), Martes(0), Martes(26), Martes(52) };
+        // La 6.ª, la semana pasada (la de esta, un lunes, aún no ha llegado y no tendría botón).
+        DateTime[] martes = { Martes(-70), Martes(-56), Martes(-40), Martes(-26), Martes(-10), Martes(-1), Martes(26), Martes(52) };
         Congregacion("G9", "Guardadas Inventadas", martes);
         string M(int i) => MesDe(martes[i]);
         string Resumen() => string.Join(" | ", VisitasDe("Guardadas Inventadas").Select(v => $"{(v.ConDatos ? "" : "gris ")}{(v.Partes == PartesVisita.Nada ? "nada" : v.Partes.ToString())}"));

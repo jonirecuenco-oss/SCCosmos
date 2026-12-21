@@ -1,10 +1,12 @@
 ﻿using System.Globalization;
 using System.IO;
 using System.IO.Compression;
+using System.Windows.Controls;
+using SCCosmos;
 using SCCosmos.Sincro;
 
-// Dos casos de los archivos de una visita que se leían mal (datos inventados): la S-21 de una persona cuyo primer
-// apellido es un mes y los rótulos que el S-13 en Excel repite en cada página.
+// Casos de los archivos de una visita que se leían mal (datos inventados): la S-21 de una persona cuyo primer
+// apellido es un mes, los rótulos que el S-13 en Excel repite en cada página y las direcciones de las listas de contactos.
 internal static partial class Programa
 {
     // Tarjetas S-21 impresas con los dos años de servicio en dos bloques completos de la página, cada uno con su
@@ -102,6 +104,109 @@ internal static partial class Programa
         finally
         {
             try { File.Delete(ruta); } catch (IOException) { }
+        }
+    }
+
+    // Las direcciones de una lista de contactos frente a las de las fichas: lo que solo cambia la forma no es un
+    // cambio; al guardar se conservan el código postal y el pueblo de la ficha si la lista no los trae, y las
+    // coordenadas solo se borran si cambia la calle o el número.
+    private static void DireccionesDeContactos()
+    {
+        const string Ficha = "Calle Peñarroya 9, 44140 Cantavieja, Teruel";
+        string[] pueblos = { "Cantavieja", "Mora de Rubielos" };
+
+        Ver("Contactos: la misma dirección escrita de otra forma no es un cambio (ni poner el tipo de vía que no estaba); con el piso o con otro número, sí",
+            string.Join(" ", new[]
+            {
+                ConvertidorContactos.MismaDireccion("Avenida del Maestrazgo 14, 44140 Cantavieja, Teruel", "Avda. Maestrazgo, nº 14"),
+                ConvertidorContactos.MismaDireccion("C. Peñarroya, 9, 44140 Cantavieja, Teruel", "C/ Peñarroya 9 - Cantavieja"),
+                ConvertidorContactos.MismaDireccion("Peñarroya 9", "Calle Peñarroya, 9"),
+                ConvertidorContactos.MismaDireccion("Pº de los Chopos Cabeceros 2", "Paseo Chopos Cabeceros 2"),
+                ConvertidorContactos.MismaDireccion("Calle Peñarroya 9", "C/ Peñarroya 9, 2º Izq."),
+                ConvertidorContactos.MismaDireccion("Calle Peñarroya 9", "Calle Peñarroya 11"),
+            }),
+            "True True True True False False");
+
+        Ver("Contactos: al guardar, si la lista no trae el código postal, el pueblo de la ficha con el suyo; si acaba en otro lugar, como viene",
+            string.Join(" | ", new[]
+            {
+                ConvertidorContactos.DireccionAlGuardar(Ficha, "C/ Peñarroya 9, 2º Izq.", pueblos),
+                ConvertidorContactos.DireccionAlGuardar(Ficha, "C/ Peñarroya 9, 2º Izq. - Cantavieja", pueblos),
+                ConvertidorContactos.DireccionAlGuardar(Ficha, "C/ Peñarroya 9 (Cantavieja, Teruel)", pueblos),
+                ConvertidorContactos.DireccionAlGuardar(Ficha, "Calle Cantavieja 3", pueblos),
+                ConvertidorContactos.DireccionAlGuardar(Ficha, "Calle Alta 3, Mora de Rubielos", pueblos),
+                ConvertidorContactos.DireccionAlGuardar(Ficha, "Calle Alta 3, 44400 Mora de Rubielos", pueblos),
+                ConvertidorContactos.DireccionAlGuardar("Calle Alta 3, 44400 Mora de Rubielos, Teruel", "C/ Alta 3, 1º B - Mora", pueblos),
+            }),
+            "C/ Peñarroya 9, 2º Izq., 44140 Cantavieja, Teruel | C/ Peñarroya 9, 2º Izq., 44140 Cantavieja, Teruel | C/ Peñarroya 9, 44140 Cantavieja, Teruel"
+            + " | Calle Cantavieja 3, 44140 Cantavieja, Teruel | Calle Alta 3, Mora de Rubielos | Calle Alta 3, 44400 Mora de Rubielos | C/ Alta 3, 1º B, 44400 Mora de Rubielos, Teruel");
+
+        Ver("Contactos: sin código postal en la ficha, solo se añade su último trozo si es un pueblo de la congregación",
+            string.Join(" | ", new[]
+            {
+                ConvertidorContactos.DireccionAlGuardar("Calle Peñarroya 9, Cantavieja", "Calle Alta 3", pueblos),
+                ConvertidorContactos.DireccionAlGuardar("Calle Peñarroya 9, Bajo B", "Calle Alta 3", pueblos),
+                ConvertidorContactos.DireccionAlGuardar("", "Calle Alta 3", pueblos),
+            }),
+            "Calle Alta 3, Cantavieja | Calle Alta 3 | Calle Alta 3");
+
+        Ver("Contactos: sigue en el mismo sitio si solo cambia el piso o se añade el pueblo; en otra calle u otro número, no",
+            string.Join(" ", new[]
+            {
+                ConvertidorContactos.MismaUbicacion(Ficha, "C/ Peñarroya 9, 2º Izq., 44140 Cantavieja, Teruel"),
+                ConvertidorContactos.MismaUbicacion("Calle Peñarroya 9, 2º A, 44140 Cantavieja, Teruel", "C/ Peñarroya 9, 3º B, 44140 Cantavieja, Teruel"),
+                ConvertidorContactos.MismaUbicacion("Calle Peñarroya 9", "Calle Peñarroya 11"),
+                ConvertidorContactos.MismaUbicacion("Calle Peñarroya 9", "Calle Alta 9"),
+                ConvertidorContactos.MismaUbicacion("", "Calle Alta 3"),
+            }),
+            "True True False False False");
+        // Al guardar: con el piso de más, las coordenadas siguen; en otra calle, se borran (para buscarlas otra vez);
+        // si solo cambia el teléfono, la dirección y las coordenadas no se tocan.
+        Exec($"INSERT INTO Personas (Id, Nombre, CongregacionCodigo, Direccion, Latitud, Longitud) VALUES "
+            + $"(990101, 'Prueba Valacloche, Ana', 'DX1', '{Ficha}', 40.5, -0.4), (990102, 'Prueba Valacloche, Lope', 'DX1', '{Ficha}', 40.5, -0.4), "
+            + $"(990103, 'Prueba Valacloche, Eva', 'DX1', '{Ficha}', 40.5, -0.4)");
+
+        try
+        {
+            // En la ventana: la fila enseña la dirección como quedará, no propone la que solo cambia de forma, y al
+            // guardar queda la que enseña.
+            string csv = Path.Combine(Path.GetTempPath(), $"contactos_{Guid.NewGuid():N}.csv");
+
+            try
+            {
+                File.WriteAllText(csv, "Nombre y apellidos;Teléfono;Email;Dirección;Contacto de emergencia;Teléfono de emergencia\nAna Prueba Valacloche;;;C/ Peñarroya 9, 2º Izq. - Cantavieja;;\nEva Prueba Valacloche;;;Calle Peñarroya, nº 9;;");
+                var ventana = new ContactosWindow("DX1", "Congregación inventada", csv, true);
+                ventana.Cargar();
+                var filas = (List<ContactosWindow.FilaContacto>)((DataGrid)ventana.FindName("GridContactos")).ItemsSource;
+                string Fila(string nombre) => filas.Where(f => f.Nombre == nombre).Select(f => $"{f.DireccionEditada} · {f.Direccion.Nota} · {f.Aplicar}").Single();
+                string enVentana = $"{Fila("Ana Prueba Valacloche")} | {Fila("Eva Prueba Valacloche")}";
+                int guardadas = ventana.GuardarMarcadas();
+
+                Ver("Contactos: la ventana enseña y guarda la dirección con el código postal y el pueblo de la ficha, y no propone la que solo cambia de forma",
+                    $"{enVentana} || {guardadas} guardada || {Texto("SELECT Direccion || ' (' || Latitud || ')' FROM Personas WHERE Id = 990101")}",
+                    $"C/ Peñarroya 9, 2º Izq., 44140 Cantavieja, Teruel · antes: {Ficha} · True | Calle Peñarroya, nº 9, 44140 Cantavieja, Teruel · sin cambios · False"
+                    + " || 1 guardada || C/ Peñarroya 9, 2º Izq., 44140 Cantavieja, Teruel (40.5)");
+                ventana.Close();
+            }
+            finally
+            {
+                File.Delete(csv);
+            }
+
+            DatabaseHelper.GuardarDatosContacto(new[]
+            {
+                (990101, (string)null!, (string)null!, ConvertidorContactos.DireccionAlGuardar(Ficha, "C/ Peñarroya 9, 2º Izq.", pueblos), (string)null!, (string)null!),
+                (990102, (string)null!, (string)null!, "Calle Alta 3, 44140 Cantavieja, Teruel", (string)null!, (string)null!),
+                (990103, "600 000 004", (string)null!, (string)null!, (string)null!, (string)null!),
+            });
+
+            Ver("Contactos: al guardar, las coordenadas solo se borran si es otro sitio",
+                Texto("SELECT group_concat(Direccion || ' (' || Latitud || ', ' || Longitud || ')', ' | ') FROM (SELECT * FROM Personas WHERE Id BETWEEN 990101 AND 990103 ORDER BY Id)"),
+                $"C/ Peñarroya 9, 2º Izq., 44140 Cantavieja, Teruel (40.5, -0.4) | Calle Alta 3, 44140 Cantavieja, Teruel (0.0, 0.0) | {Ficha} (40.5, -0.4)");
+        }
+        finally
+        {
+            Exec("DELETE FROM Personas WHERE Id BETWEEN 990101 AND 990103");
         }
     }
 }

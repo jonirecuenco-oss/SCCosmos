@@ -32,6 +32,7 @@ namespace SCCosmos
         private List<Persona> _personas = new();
         private List<IReadOnlyList<string>> _nombresPersonas = new();
         private Dictionary<int, (string Contacto, string Telefono)> _emergencias = new();
+        private List<string> _pueblos = new();
         private bool _propagando;
 
         public ContactosWindow(string congreCodigo, string congreNombre, string ruta, bool trasPersonas)
@@ -102,6 +103,12 @@ namespace SCCosmos
                 .Select(p => (IReadOnlyList<string>)new[] { p.Nombre ?? "", p.NombreComun ?? "", p.NombreJWHub ?? "" })
                 .ToList();
             _emergencias = _personas.ToDictionary(p => p.Id, p => DatabaseHelper.ObtenerEmergenciaPersona(p.Id));
+
+            // Los pueblos de la congregación, para conservar el de la ficha si la lista no lo trae.
+            _pueblos = DatabaseHelper.ObtenerPueblosTerritorio(_congreCodigo).Select(p => p.Nombre)
+                .Append(DatabaseHelper.ObtenerCongregaciones().FirstOrDefault(c => c.Codigo == _congreCodigo)?.Municipio ?? "")
+                .Where(p => !string.IsNullOrWhiteSpace(p))
+                .ToList();
 
             CrearColumnas();
             Recalcular();
@@ -529,6 +536,7 @@ namespace SCCosmos
             private bool _guardarTelefono = true;
             private bool _guardarEmail = true;
             private bool _guardarDireccion = true;
+            private string _propuestaDireccion = "";
             private bool _guardarEmergencia = true;
 
             public FilaContacto(ContactosWindow ventana, ConvertidorContactos.Contacto contacto, List<OpcionPersona> opciones,
@@ -541,6 +549,7 @@ namespace SCCosmos
                 _textoAutomatico = textoParecido;
                 _seguraAutomatica = segura;
                 DireccionEditada = (contacto.Direccion ?? "").Trim();
+                _propuestaDireccion = DireccionEditada;
                 Calcular();
 
                 // Solo se marcan solas las seguras que traen algo nuevo.
@@ -633,7 +642,17 @@ namespace SCCosmos
                     _guardarTelefono, v => { _guardarTelefono = v; AlElegirDato(v); }, EnOtraLista((Campo.Telefono, Contacto.Telefono, MismoTelefono)));
                 Email = Dato(Contacto.Email, persona?.Email, hayPersona, _ventana.Guarda(Campo.Email), MismoEmail,
                     _guardarEmail, v => { _guardarEmail = v; AlElegirDato(v); }, EnOtraLista((Campo.Email, Contacto.Email, MismoEmail)));
-                Direccion = Dato(Contacto.Direccion, persona?.Direccion, hayPersona, _ventana.Guarda(Campo.Direccion), MismaDireccion,
+                // La de la lista, con el código postal y el pueblo de la ficha si no los trae (DireccionAlGuardar);
+                // en la casilla para corregirla, la misma, salvo que ya se haya cambiado a mano.
+                string propuesta = ConvertidorContactos.DireccionAlGuardar(persona?.Direccion, Contacto.Direccion, _ventana._pueblos);
+
+                if (DireccionEditada == _propuestaDireccion)
+                {
+                    DireccionEditada = propuesta;
+                }
+
+                _propuestaDireccion = propuesta;
+                Direccion = Dato(propuesta, persona?.Direccion, hayPersona, _ventana.Guarda(Campo.Direccion), MismaDireccion,
                     _guardarDireccion, v => { _guardarDireccion = v; AlElegirDato(v); }, EnOtraLista((Campo.Direccion, Contacto.Direccion, MismaDireccion)));
                 Emergencia = DatoEmergencia(persona);
                 HayCambios = Telefono.Cambia || Email.Cambia || Direccion.Cambia || Emergencia.Cambia;
@@ -643,7 +662,7 @@ namespace SCCosmos
                     : "sin persona";
 
                 Avisar(nameof(Telefono), nameof(Email), nameof(Direccion), nameof(Emergencia), nameof(HayCambios), nameof(HayElegidos), nameof(TextoParecido),
-                    nameof(DireccionEditable), nameof(DireccionFija));
+                    nameof(DireccionEditable), nameof(DireccionFija), nameof(DireccionEditada));
             }
 
             // Marcar un dato es querer guardarlo: se marca la fila; sin ninguno marcado, se desmarca.
@@ -775,17 +794,10 @@ namespace SCCosmos
                 return nuevos.Count > 0 ? nuevos.IsSubsetOf(Emails(antes)) : Compacto(antes) == Compacto(nuevo);
             }
 
-            // La misma si lo que trae la lista ya está en la que tiene (que suele ser más completa).
-            private static bool MismaDireccion(string antes, string nuevo)
-            {
-                static HashSet<string> Palabras(string texto) =>
-                    ConvertidorContactos.Normalizar(texto).Split(' ', StringSplitOptions.RemoveEmptyEntries)
-                        .Where(p => p.Length > 1 || p.All(char.IsDigit))
-                        .ToHashSet();
-
-                HashSet<string> nuevas = Palabras(nuevo);
-                return nuevas.Count > 0 && nuevas.IsSubsetOf(Palabras(antes));
-            }
+            // La misma si lo que trae la lista ya está en la que tiene (que suele ser más completa), sin contar la
+            // forma: abreviaturas, «de», «nº»… (ConvertidorContactos.MismaDireccion).
+            private static bool MismaDireccion(string antes, string nuevo) =>
+                ConvertidorContactos.MismaDireccion(antes, nuevo);
 
             private static bool MismoTexto(string antes, string nuevo) =>
                 Compacto(nuevo).Length > 0 && Compacto(antes).Contains(Compacto(nuevo));

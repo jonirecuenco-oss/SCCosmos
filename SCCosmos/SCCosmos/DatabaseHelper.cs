@@ -1479,9 +1479,10 @@ namespace SCCosmos
                         UPDATE Personas
                         SET Telefono = COALESCE($telefono, Telefono),
                             Email = COALESCE($email, Email),
-                            -- Otra dirección: sus coordenadas se vuelven a buscar (a 0, como una nueva).
-                            Latitud = CASE WHEN $direccion IS NOT NULL AND $direccion <> COALESCE(Direccion, '') THEN 0 ELSE Latitud END,
-                            Longitud = CASE WHEN $direccion IS NOT NULL AND $direccion <> COALESCE(Direccion, '') THEN 0 ELSE Longitud END,
+                            -- Otro sitio (otra calle u otro número): sus coordenadas se vuelven a buscar (a 0,
+                            -- como una nueva). Si solo se añade el piso, la puerta o el pueblo, siguen valiendo.
+                            Latitud = CASE WHEN $otroSitio = 1 THEN 0 ELSE Latitud END,
+                            Longitud = CASE WHEN $otroSitio = 1 THEN 0 ELSE Longitud END,
                             Direccion = COALESCE($direccion, Direccion)
                         WHERE Id = $id
                           AND ($telefono IS NOT NULL OR $email IS NOT NULL OR $direccion IS NOT NULL);
@@ -1497,9 +1498,22 @@ namespace SCCosmos
                     var direccion = cmd.Parameters.Add("$direccion", SqliteType.Text);
                     var contacto = cmd.Parameters.Add("$contacto", SqliteType.Text);
                     var telefonoEmergencia = cmd.Parameters.Add("$telefonoEmergencia", SqliteType.Text);
+                    var otroSitio = cmd.Parameters.Add("$otroSitio", SqliteType.Integer);
+
+                    // La dirección que tiene, para saber si la nueva es otro sitio (ConvertidorContactos.MismaUbicacion).
+                    var leer = connection.CreateCommand();
+                    leer.Transaction = transaccion;
+                    leer.CommandText = "SELECT COALESCE(Direccion, '') FROM Personas WHERE Id = $id;";
+                    var idLeido = leer.Parameters.Add("$id", SqliteType.Integer);
 
                     foreach (var cambio in cambios)
                     {
+                        string nueva = cambio.Direccion?.Trim();
+                        idLeido.Value = cambio.PersonaId;
+                        string actual = nueva is null ? "" : ((leer.ExecuteScalar() as string) ?? "").Trim();
+                        otroSitio.Value = nueva is not null && nueva != actual
+                            && !SCCosmos.Sincro.ConvertidorContactos.MismaUbicacion(actual, nueva) ? 1 : 0;
+
                         id.Value = cambio.PersonaId;
                         telefono.Value = (object)cambio.Telefono?.Trim() ?? DBNull.Value;
                         email.Value = (object)cambio.Email?.Trim() ?? DBNull.Value;
