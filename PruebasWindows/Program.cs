@@ -98,7 +98,8 @@ internal static partial class Programa
             TarjetaS21CasillasDeTexto();
             TarjetaS21Wingdings();
             TarjetaS21DosAnios();
-        TarjetaS21ConUnMesEnElNombre();
+            TarjetaS21ConUnMesEnElNombre();
+            AniosDeLasS21Subidas();
             ContactoFrenteAJwHub();
             DireccionesDePersonas();
             CupoDeGoogle(carpeta);

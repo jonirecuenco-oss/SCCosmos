@@ -12,7 +12,7 @@
   <ItemGroup>
     <Compile Include="..\SincroCompartido\*.cs" />
     <!-- Conversores de documentos: usan iText y no forman parte de la sincronización. -->
-    <Compile Remove="..\SincroCompartido\Convertidor*.cs;..\SincroCompartido\Importador*.cs" />
+    <Compile Remove="..\SincroCompartido\Convertidor*.cs;..\SincroCompartido\Importador*.cs;..\SincroCompartido\Comprobacion*.cs" />
     <!-- Canal por carpeta real de Windows (solo usa System.IO). -->
     <Compile Include="..\SCCosmos\SCCosmos\CanalArchivosPc.cs" />
   </ItemGroup>

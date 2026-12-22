@@ -252,4 +252,154 @@ internal static partial class Programa
             Exec("DELETE FROM Personas WHERE Id BETWEEN 990101 AND 990103");
         }
     }
+
+    // El aviso del formulario de los ancianos si a alguien le falta la S-21 de un año: por persona, juntando sus tarjetas de
+    // todos los archivos y grupos (cada año puede venir en un PDF distinto); un año que la tarjeta trae sin datos, también vale.
+    private static void AniosDeLasS21Subidas()
+    {
+        Ver("S-21: los años de servicio que hacen falta, por la fecha de la visita (en septiembre, solo el anterior)",
+            string.Join(" | ", new[] { new DateTime(2026, 12, 22), new DateTime(2027, 3, 2), new DateTime(2026, 9, 15), new DateTime(2026, 10, 6) }
+                .Select(d => string.Join("+", ComprobacionS21.AniosEsperados(d)))),
+            "2026+2027 | 2026+2027 | 2026 | 2026+2027");
+
+        string carpeta = Path.Combine(Path.GetTempPath(), "sccosmos_visita_" + Guid.NewGuid().ToString("N"));
+        string codigo = ProgramaWeb.NuevoCodigo();
+
+        try
+        {
+            using (var servidor = new ServidorProgramaWeb(47395, c => c == codigo ? "{}" : null, (c, json) => true, "<html></html>", c => c == codigo ? carpeta : null))
+            {
+                ComprobacionS21.Conectar(servidor);
+                servidor.Iniciar();
+                using var http = new System.Net.Http.HttpClient { BaseAddress = new Uri("http://127.0.0.1:47395") };
+                string archivos = "/programa/" + codigo + "/archivos";
+
+                void Subir(string tipo, string nombre, byte[] pdf) =>
+                    http.PutAsync(archivos + "/" + tipo + "/" + Uri.EscapeDataString(nombre), new System.Net.Http.ByteArrayContent(pdf)).Result.EnsureSuccessStatusCode();
+
+                // La misma persona, con cada año en un archivo y un grupo distintos (y el nombre en otro orden): tiene los dos.
+                Subir("s21-g1", "Tarjeta 2026.pdf", PdfS21("Valacloche Ojos, Eulalio", "", "", ("2026", true)));
+                Subir("s21-g2", "Tarjeta 2027.pdf", PdfS21("Eulalio Valacloche Ojos", "", "", ("2027", true)));
+                // Los dos años en la misma página, el anterior sin ningún dato: también.
+                Subir("s21-g1", "Cuevas.pdf", PdfS21("Cuevas Torrijo, Gumersinda", "", "", ("2027", true), ("2026", false)));
+                // Solo la del año actual: le falta la del anterior.
+                Subir("s21-g2", "Jabaloyas.pdf", PdfS21("Jabaloyas Mora, Teodomiro", "", "", ("2027", true)));
+                // Un año con un apellido de menos: con las mismas fechas, la misma persona; sin fechas, no se sabe.
+                Subir("s21-g1", "Torrijo 2026.pdf", PdfS21("Torrijo Bea, Casilda", "mar 4 1961", "oct 2 1979", ("2026", true)));
+                Subir("s21-g2", "Casilda.pdf", PdfS21("Casilda Torrijo", "mar 4 1961", "oct 2 1979", ("2027", true)));
+                Subir("s21-g1", "Alcaine.pdf", PdfS21("Alcaine Sanz, Fermina", "jun 9 1955", "", ("2026", true)));
+                Subir("s21-g2", "Fermina.pdf", PdfS21("Fermina Alcaine", "", "", ("2027", true)));
+                // Sin el año, ni en la tarjeta ni en el nombre del archivo: no se puede comprobar.
+                Subir("s21-g2", "Alobras.pdf", PdfS21("Alobras Pena, Rufina", "", "", ("", true)));
+                // Lo que no se puede leer.
+                Subir("s21-g2", "Escaneada.pdf", System.Text.Encoding.ASCII.GetBytes("%PDF-1.4 prueba"));
+                // Y un ZIP, como los descarga JW Hub: cada PDF que trae.
+                using (var zip = new MemoryStream())
+                {
+                    using (var archivo = new ZipArchive(zip, ZipArchiveMode.Create, true))
+                    {
+                        foreach (var (nombre, anio) in new[] { ("Mora 2026.pdf", "2026"), ("Mora 2027.pdf", "2027") })
+                        {
+                            using var entrada = archivo.CreateEntry("S-21/" + nombre).Open();
+                            entrada.Write(PdfS21("Mora Gil, Anselma", "", "", (anio, true)));
+                        }
+                    }
+
+                    Subir("s21-g3", "Tarjetas.zip", zip.ToArray());
+                }
+
+                System.Text.Json.Nodes.JsonNode resumen = null;
+
+                for (int i = 0; i < 20 && resumen?["listo"]?.GetValue<bool>() != true; i++)
+                {
+                    resumen = System.Text.Json.Nodes.JsonNode.Parse(http.GetStringAsync(archivos + "?s21=2026,2027").Result);
+                }
+
+                Ver("S-21 subidas al formulario: los años de cada archivo (también los que la tarjeta trae sin datos y los de un ZIP)",
+                    string.Join(" | ", resumen["archivos"].AsArray().Select(a => $"{a["tipo"].GetValue<string>()[4..]}/{a["nombre"].GetValue<string>()} {a["tarjetas"].GetValue<int>()} "
+                        + (a["anios"].AsArray().Count > 0 ? string.Join("+", a["anios"].AsArray().Select(x => x.GetValue<int>())) : "-")
+                        + (a["sinAnio"].GetValue<int>() > 0 ? " sin año " + a["sinAnio"].GetValue<int>() : ""))),
+                    "g1/Alcaine.pdf 1 2026 | g1/Cuevas.pdf 1 2026+2027 | g1/Tarjeta 2026.pdf 1 2026 | g1/Torrijo 2026.pdf 1 2026 | "
+                    + "g2/Alobras.pdf 1 - sin año 1 | g2/Casilda.pdf 1 2027 | g2/Escaneada.pdf 0 - | g2/Fermina.pdf 1 2027 | g2/Jabaloyas.pdf 1 2027 | "
+                    + "g2/Tarjeta 2027.pdf 1 2027 | g3/Tarjetas.zip 2 2026+2027");
+                Ver("S-21 subidas al formulario: por persona, a quién le falta un año (y a quién no se puede comprobar)",
+                    $"{resumen["personas"].GetValue<int>()} personas, {resumen["sinComprobar"].GetValue<int>()} sin comprobar | "
+                    + string.Join(" | ", resumen["faltan"].AsArray().Select(f => $"{f["nombre"].GetValue<string>()}: falta {string.Join("+", f["anios"].AsArray().Select(x => x.GetValue<int>()))}")),
+                    "8 personas, 1 sin comprobar | Alcaine Sanz, Fermina: falta 2027 | Fermina Alcaine: falta 2026 | Jabaloyas Mora, Teodomiro: falta 2026");
+                Ver("S-21 subidas al formulario: la lista de siempre, sin «?s21»",
+                    System.Text.Json.Nodes.JsonNode.Parse(http.GetStringAsync(archivos).Result).AsArray().Count, 11);
+            }
+
+            // La importación no cambia: el año sin datos no es una tarjeta ni va al JSON.
+            var cuevas = ConvertidorS21.ConvertirArchivo(Path.Combine(carpeta, "S-21", "G1", "Cuevas.pdf"), 2026);
+            Ver("S-21 con un año sin datos: una sola tarjeta al importarla, y el JSON como siempre",
+                $"{cuevas.Count} {cuevas[0].AnioServicio} (sin datos: {string.Join("+", cuevas[0].AniosSinDatos)}) {ConvertidorS21.GenerarJson(cuevas).Contains("SinDatos", StringComparison.OrdinalIgnoreCase)}",
+                "1 2027 (sin datos: 2026) False");
+        }
+        finally
+        {
+            try { Directory.Delete(carpeta, true); } catch (IOException) { }
+        }
+    }
+
+    // Una S-21 impresa inventada: una página con uno o dos años de servicio, cada uno con horas o sin ningún dato; con
+    // el año vacío, sin «Año de servicio». Las fechas, como las imprime JW Hub («mar 4 1961»), o vacías.
+    private static byte[] PdfS21(string nombre, string nacimiento, string bautismo, params (string Anio, bool ConDatos)[] anios)
+    {
+        using var memoria = new MemoryStream();
+
+        using (var documento = new iText.Kernel.Pdf.PdfDocument(new iText.Kernel.Pdf.PdfWriter(memoria)))
+        {
+            var fuente = iText.Kernel.Font.PdfFontFactory.CreateFont(iText.IO.Font.Constants.StandardFonts.HELVETICA);
+            string[] meses = { "septiembre", "octubre", "noviembre", "diciembre", "enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto" };
+            var pagina = documento.AddNewPage(iText.Kernel.Geom.PageSize.A4);
+            float alto = pagina.GetPageSize().GetHeight();
+            var lienzo = new iText.Kernel.Pdf.Canvas.PdfCanvas(pagina);
+
+            void Texto(float x, float y, string texto) =>
+                lienzo.BeginText().SetFontAndSize(fuente, 7).MoveText(x, alto - y).ShowText(texto).EndText();
+
+            for (int s = 0; s < anios.Length; s++)
+            {
+                float arriba = 20f + s * 400f;
+                Texto(150, arriba + 10, "REGISTRO DE PUBLICADOR DE LA CONGREGACION");
+                Texto(17, arriba + 30, "Nombre:");
+                Texto(60, arriba + 30, nombre);
+
+                if (nacimiento.Length > 0)
+                {
+                    Texto(17, arriba + 50, "Fecha de nacimiento:");
+                    Texto(120, arriba + 50, nacimiento);
+                }
+
+                if (bautismo.Length > 0)
+                {
+                    Texto(17, arriba + 64, "Fecha de bautismo:");
+                    Texto(120, arriba + 64, bautismo);
+                }
+
+                if (anios[s].Anio.Length > 0)
+                {
+                    Texto(17, arriba + 110, "Ano de servicio");
+                    Texto(17, arriba + 120, anios[s].Anio);
+                }
+
+                Texto(270, arriba + 110, "Horas");
+                Texto(360, arriba + 110, "Notas");
+
+                for (int i = 0; i < 12; i++)
+                {
+                    float y = arriba + 140 + i * 14;
+                    Texto(17, y, meses[i]);
+
+                    if (anios[s].ConDatos && i < 2)
+                    {
+                        Texto(270, y, (10 + i).ToString(CultureInfo.InvariantCulture));
+                    }
+                }
+            }
+        }
+
+        return memoria.ToArray();
+    }
 }

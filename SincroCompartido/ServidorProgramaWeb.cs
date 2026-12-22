@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
@@ -51,6 +52,9 @@ public sealed class ServidorProgramaWeb : IDisposable
 
     private static readonly TimeSpan EsperaPeticion = TimeSpan.FromSeconds(20);
 
+    // Los años de las S-21: lo que se espera a que se lean antes de contestar por dónde va.
+    private static readonly TimeSpan EsperaAniosS21 = TimeSpan.FromSeconds(8);
+
     // Un archivo grande desde un móvil tarda: más margen que para lo demás.
     private static readonly TimeSpan EsperaSubida = TimeSpan.FromMinutes(15);
 
@@ -96,6 +100,16 @@ public sealed class ServidorProgramaWeb : IDisposable
 
     /// <summary>Código, id del lugar elegido y token de sesión → sus coordenadas (JSON), o null.</summary>
     public Func<string, string, string, CancellationToken, Task<string?>>? Lugar { get; set; }
+
+    /// <summary>
+    /// Carpeta de la visita, años de servicio que hacen falta y cuánto esperar → los años de las
+    /// S-21 subidas, para el aviso de la página (JSON). En Windows, ComprobacionS21.Conectar; sin
+    /// ella, la página no avisa.
+    /// </summary>
+    public Func<string, IReadOnlyCollection<int>, TimeSpan, CancellationToken, Task<string>>? AniosS21 { get; set; }
+
+    /// <summary>Ruta de una S-21 recién subida: para leerla ya, aparte (ComprobacionS21.Conectar).</summary>
+    public Action<string>? S21Subida { get; set; }
 
     /// <summary>
     /// La clave de sincronización de este equipo: con ella firman los demás PC
@@ -948,6 +962,27 @@ public sealed class ServidorProgramaWeb : IDisposable
                 return;
             }
 
+            // Los años de las S-21 subidas, para el aviso de la página («?s21=2026,2027»: los que
+            // hacen falta). Solo desde el formulario, no para otro PC.
+            if (autorizado && !firmada && Parametro(rutaPeticion, "s21") is { Length: > 0 } esperados)
+            {
+                if (AniosS21 is not { } aniosS21)
+                {
+                    await RechazarAsync(red, 404, "application/json", "{\"ok\":false}", largo, sobrante, token);
+                    return;
+                }
+
+                var anios = esperados.Split(',')
+                    .Select(a => int.TryParse(a.Trim(), out int anio) ? anio : 0)
+                    .Where(a => a is > 2000 and < 2100)
+                    .Distinct()
+                    .Take(4)
+                    .ToList();
+
+                await ResponderAsync(red, 200, "application/json", await aniosS21(carpeta, anios, EsperaAniosS21, token), token);
+                return;
+            }
+
             await ResponderAsync(red, 200, "application/json", ArchivosProgramaWeb.ListaJson(carpeta), token);
             return;
         }
@@ -1041,6 +1076,12 @@ public sealed class ServidorProgramaWeb : IDisposable
 
             File.Move(temporal, Path.Combine(destino, final));
             Avisar(codigo);
+
+            // Las S-21 se leen ya, aparte, para tener sus años cuando la página los pida.
+            if (partes[3].StartsWith("s21", StringComparison.Ordinal))
+            {
+                S21Subida?.Invoke(Path.Combine(destino, final));
+            }
 
             var respuesta = new JsonObject { ["ok"] = true, ["nombre"] = final, ["tamano"] = largo };
 

@@ -145,6 +145,18 @@
   .fisico { display:flex; align-items:center; gap: 8px; margin-top: 10px; font-size: 15px; cursor: pointer; }
   .fisico input { width: 20px; height: 20px; padding: 0; margin: 0; flex: none; accent-color: var(--acento); }
   .grupo-s21 { border-top: 1px dashed var(--borde); margin-top: 10px; padding-top: 8px; }
+  /* Años de las S-21: los de cada archivo, bajo su estado, y el aviso del bloque (con ✓ o ⚠: el color solo acompaña). */
+  .archivo-lista .estado .anios { display:block; text-align:right; color: var(--suave); }
+  .archivo-lista .estado .anios.falta { color: var(--libre-texto); font-weight: 600; }
+  .aviso-s21 { border-radius:10px; padding:8px 12px; font-size:14px; margin-top:10px; }
+  .aviso-s21.leyendo { background: var(--linea); color: var(--suave); }
+  .aviso-s21.bien { background: var(--ok-fondo); color: var(--ok); }
+  .aviso-s21.falta { background: var(--libre-fondo); border:1px solid var(--libre-borde); color: var(--libre-texto); }
+  .aviso-s21 p, .aviso-s21 details { margin: 6px 0 0; }
+  .aviso-s21 > :first-child { margin-top: 0; }
+  .aviso-s21 summary { cursor: pointer; }
+  .aviso-s21 details p { margin-top: 4px; }
+  .aviso-s21 .pie { font-size: 13px; }
   /* Archivos: el botón «Subir archivos» a la derecha del nombre del tipo (o del grupo). */
   .cab > h3 { min-width: 0; }
   .cab button.secundario { margin-top: 0; flex: none; white-space: nowrap; }
@@ -1129,6 +1141,7 @@ window.BORRADOR = /*BORRADOR*/null;
     g.remove();
     ordenarGrupos();
     cambio();
+    comprobarS21();
   }
 
   function filaArchivo(ul, tipo, nombre, estado, texto) {
@@ -1136,11 +1149,11 @@ window.BORRADOR = /*BORRADOR*/null;
     const quitar = el("button", { type: "button", className: "quitar", textContent: "Quitar" });
     quitar.addEventListener("click", async () => {
       // En espera o subiéndose: se cancela y no llega a guardarse en el PC.
-      if (!li.dataset.nombre) { if (li.subida) li.subida.abort(); li.remove(); revalidar(); return; }
+      if (!li.dataset.nombre) { if (li.subida) li.subida.abort(); li.remove(); revalidar(); if (tipo.startsWith("s21")) comprobarS21(); return; }
       if (!confirm("¿Quitar «" + li.dataset.nombre + "»?")) return;
       try {
         const r = await fetch(urlArchivo(tipo, li.dataset.nombre), { method: "DELETE" });
-        if (r.ok) { li.remove(); revalidar(); }
+        if (r.ok) { li.remove(); revalidar(); if (tipo.startsWith("s21")) comprobarS21(); }
       } catch (e) { }
     });
     li.append(el("span", { className: "nombre", textContent: nombre }), el("span", { className: "estado", textContent: texto }), quitar);
@@ -1185,6 +1198,7 @@ window.BORRADOR = /*BORRADOR*/null;
       siguiente();
       if (!subiendo && $("#estado").textContent === ESPERAD) mostrarEstado("");
       revalidar();
+      if (tipo.startsWith("s21")) comprobarS21();
     };
     const xhr = new XMLHttpRequest();
     li.subida = xhr;
@@ -1214,7 +1228,84 @@ window.BORRADOR = /*BORRADOR*/null;
         if (m) while (gruposS21.children.length < Math.min(20, +m[1])) nuevoGrupoS21();
         if (listas[a.tipo]) filaArchivo(listas[a.tipo], a.tipo, a.nombre, "ok", "✓ " + tamanoTexto(a.tamano));
       });
+      comprobarS21();
     } catch (e) { }
+  }
+
+  // ---- Años de las S-21: si a alguien le falta la tarjeta de alguno de los años que hacen falta ----
+  // Los mira el PC, por persona, juntando sus tarjetas de todos los archivos y grupos (cada año puede
+  // venir en un PDF distinto). Solo es un aviso: se puede enviar igualmente.
+  const ANIOS_S21 = V.aniosS21 || [];
+  let avisoS21 = null, turnoS21 = 0, relojS21 = 0;
+  const yLista = l => l.length > 1 ? l.slice(0, -1).join(", ") + " y " + l[l.length - 1] : String(l[0]);
+  const listasS21 = () => Object.keys(listas).filter(t => t.startsWith("s21")).map(t => [t, listas[t]]);
+  function comprobarS21() {
+    if (!avisoS21 || !ANIOS_S21.length) return;
+    clearTimeout(relojS21);
+    relojS21 = setTimeout(() => pedirS21(++turnoS21), 800);
+  }
+  function avisarS21(clase, ...hijos) {
+    avisoS21.className = "aviso-s21 " + clase;
+    avisoS21.replaceChildren(...hijos);
+  }
+  async function pedirS21(turno) {
+    const filas = listasS21().flatMap(([, ul]) => [...ul.children]);
+    // Con alguna aún en espera o subiéndose, al terminar (lo vuelve a pedir su subida).
+    if (filas.some(li => !li.className)) return;
+    if (!filas.some(li => li.dataset.nombre)) { avisarS21("oculto"); return; }
+    avisarS21("leyendo", el("p", { textContent: "Comprobando los años de las tarjetas…" }));
+    for (;;) {
+      let r;
+      try {
+        const respuesta = await fetch(location.pathname + "/archivos?s21=" + ANIOS_S21.join(","), { cache: "no-store" });
+        if (!respuesta.ok) throw new Error(String(respuesta.status));
+        r = await respuesta.json();
+        if (!r || typeof r.listo !== "boolean") throw new Error("respuesta");
+      } catch (e) {
+        if (turno === turnoS21) avisarS21("oculto");
+        return;
+      }
+      if (turno !== turnoS21) return;
+      if (r.listo) { mostrarS21(r); return; }
+      avisarS21("leyendo", el("p", { textContent: "Comprobando los años de las tarjetas… (" + r.leidos + " de " + r.total + " archivos)" }));
+      await new Promise(listo => setTimeout(listo, 2000));
+      if (turno !== turnoS21) return;
+    }
+  }
+  function mostrarS21(r) {
+    const archivos = {};
+    (r.archivos || []).forEach(a => { archivos[a.tipo + "/" + a.nombre] = a; });
+    // Cada archivo, con sus años (o por qué no se saben).
+    listasS21().forEach(([tipo, ul]) => ul.querySelectorAll("li.ok").forEach(li => {
+      const a = archivos[tipo + "/" + li.dataset.nombre], estado = li.querySelector(".estado");
+      let x = estado.querySelector(".anios");
+      if (!x) estado.append(x = el("span", { className: "anios" }));
+      x.textContent = !a ? "" : !a.tarjetas ? "⚠ No se puede leer" : !a.anios.length ? "⚠ Sin año de servicio"
+        : yLista(a.anios) + (a.sinAnio ? " · ⚠ y sin año" : "");
+      x.classList.toggle("falta", x.textContent.includes("⚠"));
+    }));
+    const faltan = r.faltan || [], partes = [];
+    const nombres = l => l.map(a => "«" + a.nombre + "»").join(", ");
+    const sinLeer = (r.archivos || []).filter(a => !a.tarjetas), sinAnio = (r.archivos || []).filter(a => a.tarjetas && a.sinAnio);
+    ANIOS_S21.forEach(anio => {
+      const sin = faltan.filter(f => f.anios.includes(anio)).map(f => f.nombre);
+      if (!sin.length) return;
+      if (sin.length === r.personas) { partes.push(el("p", { textContent: "⚠ No hay ninguna tarjeta del año de servicio " + anio + "." })); return; }
+      const titulo = "⚠ Sin la tarjeta de " + anio + ": " + (sin.length === 1 ? "1 persona" : sin.length + " personas");
+      partes.push(sin.length <= 10
+        ? el("p", { textContent: titulo + " (" + sin.join("; ") + ")." })
+        : el("details", {}, el("summary", { textContent: titulo }), el("p", { textContent: sin.join("; ") + "." })));
+    });
+    if (sinAnio.length) partes.push(el("p", { textContent: "⚠ " + (sinAnio.length === 1 ? "Este archivo no dice" : "Estos archivos no dicen")
+      + " de qué año de servicio son sus tarjetas (como las de «Últimos 12 meses»), así que no se pueden comprobar: " + nombres(sinAnio) + "." }));
+    if (sinLeer.length) partes.push(el("p", { textContent: "⚠ No se ha podido leer ninguna tarjeta de " + (sinLeer.length === 1 ? "este archivo" : "estos archivos") + ": " + nombres(sinLeer) + "." }));
+    if (!partes.length) {
+      avisarS21("bien", el("p", { textContent: "✓ " + (r.personas === 1 ? "La persona tiene su tarjeta" : "Las " + r.personas + " personas tienen sus tarjetas") + " de " + yLista(ANIOS_S21) + "." }));
+      return;
+    }
+    partes.push(el("p", { className: "pie", textContent: (faltan.length ? "Si alguien no tiene tarjeta de ese año (por ejemplo, porque empezó a predicar después), está bien así. " : "")
+      + "Es solo un aviso: podéis enviar igualmente." }));
+    avisarS21("falta", ...partes);
   }
 
   if (V.archivos) {
@@ -1228,9 +1319,11 @@ window.BORRADOR = /*BORRADOR*/null;
         gruposS21 = el("div");
         masGrupo = el("button", { type: "button", className: "secundario", textContent: "+ Añadir grupo" });
         masGrupo.addEventListener("click", () => { nuevoGrupoS21(); cambio(); });
+        avisoS21 = el("div", { className: "aviso-s21 oculto" });
+        avisoS21.setAttribute("aria-live", "polite");
         b.append(titulo);
         if (a.explicacion) b.append(explicacion(a.explicacion));
-        b.append(gruposS21, masGrupo);
+        b.append(gruposS21, masGrupo, avisoS21);
         nuevoGrupoS21();
       } else {
         const s = subida(a.tipo);

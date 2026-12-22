@@ -65,6 +65,8 @@ namespace SCCosmos
                 _servidor.Estado = EstadoJson;
                 _servidor.Lugares = SugerenciasAsync;
                 _servidor.Lugar = LugarGoogleAsync;
+                // Si a alguien le falta la S-21 de alguno de los dos años, la página avisa.
+                ComprobacionS21.Conectar(_servidor);
                 // La contraseña de cada enlace y lo que llevan rellenado (para los cambios por dato).
                 _servidor.Contrasena = ContrasenaDeCodigo;
                 _servidor.Borrador = codigo =>
@@ -545,10 +547,12 @@ namespace SCCosmos
             var dias = new JsonObject();
             string fechas = "";
             bool conAlojamiento = true;
+            JsonArray aniosS21 = null;
 
             if (DatabaseHelper.ObtenerVisitaProgramaWeb(congregacion, mes) is { } visita)
             {
                 conAlojamiento = visita.ConAlojamiento;
+                aniosS21 = new JsonArray(ComprobacionS21.AniosEsperados(visita.Martes).Select(a => (JsonNode)a).ToArray());
 
                 for (int i = 0; i < ProgramaWeb.Dias.Length; i++)
                 {
@@ -618,6 +622,8 @@ namespace SCCosmos
                 ["buscador"] = Buscador(),
                 ["archivos"] = true,
                 ["extensiones"] = new JsonArray(ArchivosProgramaWeb.Extensiones.Select(x => (JsonNode)x).ToArray()),
+                // Los años de servicio de las S-21 que hacen falta: si a alguien le falta alguno, la página avisa.
+                ["aniosS21"] = aniosS21,
                 // La de contacto sube las cuentas del Comité de Mantenimiento; la coordinadora de idioma, la S-28.
                 ["contacto"] = datosCongregacion?.CongregacionContacto ?? false,
                 ["coordinadoraIdioma"] = datosCongregacion?.CoordinadoraIdioma ?? false,

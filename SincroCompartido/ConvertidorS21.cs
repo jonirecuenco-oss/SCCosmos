@@ -91,6 +91,13 @@ public sealed class TarjetaS21
 
     [JsonPropertyName("informe")]
     public List<InformeS21> Informe { get; set; } = new();
+
+    /// <summary>
+    /// Otros años de servicio que trae la misma tarjeta, pero sin ningún dato: no se guardan como
+    /// tarjeta. Solo para avisar en el formulario de los ancianos (ese año sí se ha subido); no va al JSON.
+    /// </summary>
+    [JsonIgnore]
+    public List<string> AniosSinDatos { get; set; } = new();
 }
 
 
@@ -3020,6 +3027,13 @@ public static class ConvertidorS21
                 tarjetas.Add(Tarjeta(otra.Datos, otra.Anio));
             }
         }
+
+        // Los años de la página que se quedan sin tarjeta por no tener datos.
+        tarjetas[0].AniosSinDatos = evaluadas
+            .Where(e => e.Clave > 0 && !tarjetas.Any(t => t.AnioServicio == e.Anio))
+            .Select(e => e.Anio)
+            .Distinct()
+            .ToList();
 
         return tarjetas;
     }
