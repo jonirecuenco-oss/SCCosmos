@@ -13,7 +13,7 @@
             <VerticalStackLayout Spacing="3">
                 <Label Text="AVISOS"
                        Style="{StaticResource Antetitulo}" />
-                <Label Text="Qué te avisa SCCosmos y cuándo. Se guarda al momento y se sincroniza: los plazos valen también para la campana de Windows."
+                <Label Text="Qué te avisa SCCosmos y cuándo. Se guarda al momento y se sincroniza: los plazos valen también en Windows."
                        Style="{StaticResource SubtituloPagina}" />
             </VerticalStackLayout>
 
@@ -129,6 +129,18 @@
                     </Grid>
                     <Label Text="Cuando el coche está por debajo de ese porcentaje, tu móvil avisa una vez (y otra después de repostar), también si lo ha leído el móvil de tu esposa. El surtidor del widget se pone en rojo y pone «reserva», aunque el aviso esté desactivado."
                            Style="{StaticResource TextoNota}" />
+                </VerticalStackLayout>
+            </Border>
+
+            <!-- LAS DE CIRCUITO: lo que eran alertas de los envíos; ahora, tareas -->
+            <Border Style="{StaticResource Tarjeta}">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="TAREAS DE CIRCUITO"
+                           Style="{StaticResource Antetitulo}" />
+                    <Label Text="Ese día se crea la tarea en Tareas › Circuito, con un aviso a las 9:00. Queda hecha al marcar el envío en el Calendario o al completarla tú."
+                           Style="{StaticResource TextoNota}" />
+                    <VerticalStackLayout x:Name="ListaTareasCircuito"
+                                         Spacing="12" />
                 </VerticalStackLayout>
             </Border>
 

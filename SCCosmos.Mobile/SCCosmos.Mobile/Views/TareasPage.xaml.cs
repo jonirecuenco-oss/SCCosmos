@@ -8,8 +8,9 @@ public partial class TareasPage : ContentPage, IActualizableMobile
     private List<Tarea> _tareas =
         new();
 
-    // La esposa no tiene pestañas: todas sus tareas son personales.
-    private string? _categoria = "Personal";
+    // La pestaña elegida: vacía, «Todas» (la de al abrir). La esposa no
+    // tiene pestañas: todas sus tareas son personales.
+    private string? _categoria = "";
 
     // «Ver las tareas de …»: las del cónyuge, si lo permite.
     private bool _verConyuge;
@@ -29,19 +30,29 @@ public partial class TareasPage : ContentPage, IActualizableMobile
 
     private async void Categoria_Clicked(object sender, EventArgs e)
     {
-        if (sender is not Button boton
-            || boton.CommandParameter is not string categoria)
+        if (sender is not Button boton)
         {
             return;
         }
 
-        _categoria = categoria;
+        // «Todas» no tiene categoría (vacía o nula, según la lea XAML).
+        _categoria = boton.CommandParameter as string ?? "";
 
-        BtnCatPersonal.BackgroundColor = Color.FromArgb("#242830");
-        BtnCatCalendario.BackgroundColor = Color.FromArgb("#242830");
-        BtnCatAsambleas.BackgroundColor = Color.FromArgb("#242830");
+        // La elegida, en azul, con «✓» y en negrita (no solo por el color).
+        foreach (var (pestana, texto) in new[]
+                 {
+                     (BtnCatTodas, "Todas"),
+                     (BtnCatPersonal, "Personales"),
+                     (BtnCatCircuito, "Circuito"),
+                     (BtnCatAsambleas, "Asambleas")
+                 })
+        {
+            bool elegida = pestana == boton;
 
-        boton.BackgroundColor = Color.FromArgb("#0B6FC2");
+            pestana.BackgroundColor = Color.FromArgb(elegida ? "#0B6FC2" : "#242830");
+            pestana.Text = (elegida ? "✓ " : "") + texto;
+            pestana.FontAttributes = elegida ? FontAttributes.Bold : FontAttributes.None;
+        }
 
         await CargarAsync();
     }

@@ -29,8 +29,8 @@ namespace SCCosmos
 
         public bool Completada { get; set; }
 
-        // Personales, Calendario (envíos de documentación, S-303, S-302,
-        // Betel...) o Asambleas.
+        // Personal, Circuito (envíos de documentación, S-303, S-302,
+        // Betel...: también las que crea TareasCircuito) o Asambleas.
         public string Categoria { get; set; } = "Personal";
 
         public string CreadaPor { get; set; } = "";

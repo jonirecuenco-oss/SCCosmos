@@ -34,6 +34,9 @@ namespace SCCosmos
         /// </summary>
         private int _alertasAvisadas = -1;
 
+        // Un fallo al crear las tareas de Circuito se anota una vez (se comprueba cada minuto).
+        private bool _errorTareasCircuito;
+
         /// <summary>
         /// Evita repetir el vaciado final de sincronización al cerrar.
         /// </summary>
@@ -1069,7 +1072,23 @@ namespace SCCosmos
                 });
             }
 
-            // 2b. Tareas y eventos con el aviso vencido y sin completar.
+            // 2b. Lo que eran alertas del S-302, la documentación, el recordatorio de la
+            // asamblea y el mensaje a Betel son tareas de Circuito: se crean y se ajustan
+            // aquí, y avisan como las demás tareas (abajo y con AvisosWindows).
+            try
+            {
+                DatabaseHelper.ActualizarTareasCircuito(DateTime.Now);
+            }
+            catch (Exception ex)
+            {
+                if (!_errorTareasCircuito)
+                {
+                    _errorTareasCircuito = true;
+                    RegistroErrores.AnotarSilencioso(ex, "TareasCircuito");
+                }
+            }
+
+            // 2c. Tareas y eventos con el aviso vencido y sin completar.
             try
             {
                 DateTime ahoraTareas = DateTime.Now;
@@ -1108,126 +1127,6 @@ namespace SCCosmos
             catch
             {
             }
-
-            string connectionString = $"Data Source={DatabaseHelper.RutaBaseDatos};Pooling=True";
-
-            try
-            {
-                using (var connection = new SqliteConnection(connectionString))
-                {
-                    connection.Open();
-                    var cmd = connection.CreateCommand();
-
-                    // Qué alertas están activas y con qué plazo (página Avisos del móvil;
-                    // se sincroniza). Sin nada guardado, los de siempre.
-                    var ajustes =
-                        SCCosmos.Sincro.AjustesAvisos.Leer(
-                            clave => DatabaseHelper.ObtenerConfiguracion(clave, ""));
-
-                    // CORRECCIÓN: Añadidas TipoAsamblea y RepBetelMensajeEnviado a la consulta SQL
-                    cmd.CommandText = "SELECT FechaMartes, Actividad, Congregacion, SeccionAsamblea, S302Enviado, DocEnviada, RecordatorioEnviado, Tipo, Id, TipoAsamblea, RepBetelMensajeEnviado FROM Semanas WHERE date(FechaMartes) >= date('now', '-14 days')";
-
-                    using (var reader = cmd.ExecuteReader())
-                    {
-                        while (reader.Read())
-                        {
-                            DateTime fechaMartes = reader.GetDateTime(0);
-                            string actividad = reader.IsDBNull(1) ? "" : reader.GetString(1);
-                            string congregacion = reader.IsDBNull(2) ? "" : reader.GetString(2);
-                            string seccion = reader.IsDBNull(3) ? "" : reader.GetString(3);
-
-                            bool s302 = !reader.IsDBNull(4) && reader.GetInt32(4) == 1;
-                            bool doc = !reader.IsDBNull(5) && reader.GetInt32(5) == 1;
-                            bool rec = !reader.IsDBNull(6) && reader.GetInt32(6) == 1;
-
-                            string tipoActividad = reader.IsDBNull(7) ? "" : reader.GetString(7);
-                            string idSemana = reader.GetInt32(8).ToString();
-
-                            // NUEVOS CAMPOS LEÍDOS
-                            string tipoAsamblea = reader.IsDBNull(9) ? "" : reader.GetString(9);
-                            bool repBetelEnviado = !reader.IsDBNull(10) && reader.GetInt32(10) == 1;
-
-                            int diasFaltantes = (fechaMartes - hoy).Days;
-                            string nombreCon = string.IsNullOrEmpty(congregacion) ? "una congregación sin asignar" : congregacion;
-
-                            // Comprobamos si las alertas futuras siguen en pie (solo si es fecha futura)
-                            if (diasFaltantes >= 0)
-                            {
-                                if (actividad == "Visita")
-                                {
-                                    string codigoAlerta =
-                                        DatabaseHelper.ObtenerCodigoCongregacion(
-                                            congregacion);
-
-                                    string mesAlerta =
-                                        fechaMartes.ToString("yyyy-MM");
-
-                                    if (ajustes.AlertaActiva("S302") && !s302 && diasFaltantes <= ajustes.DiasAlerta("S302"))
-                                    {
-                                        _alertasActuales.Add(new AlertaItem
-                                        {
-                                            Titulo = "S-302 pendiente",
-                                            Descripcion = $"Quedan {diasFaltantes} días para la visita a {nombreCon}.",
-                                            ColorBorde = "#FFA500", // Naranja
-                                            Dias = diasFaltantes,
-                                            Identidad = $"S302|{codigoAlerta}|{mesAlerta}",
-                                            TipoAlerta = "S302"
-                                        });
-                                    }
-
-                                    if (ajustes.AlertaActiva("Documentacion") && !doc && diasFaltantes <= ajustes.DiasAlerta("Documentacion"))
-                                    {
-                                        _alertasActuales.Add(new AlertaItem
-                                        {
-                                            Titulo = "Documentación de visita",
-                                            Descripcion = $"Quedan {diasFaltantes} días para la visita a {nombreCon}.",
-                                            ColorBorde = "#D13438", // Rojo
-                                            Dias = diasFaltantes,
-                                            Identidad = $"Documentacion|{codigoAlerta}|{mesAlerta}",
-                                            TipoAlerta = "Documentacion"
-                                        });
-                                    }
-                                }
-                                else if (actividad == "Asamblea de circuito")
-                                {
-                                    // Alerta genérica del recordatorio a la sección
-                                    if (ajustes.AlertaActiva("Recordatorio") && !rec && diasFaltantes <= ajustes.DiasAlerta("Recordatorio"))
-                                    {
-                                        _alertasActuales.Add(new AlertaItem
-                                        {
-                                            Titulo = "Recordatorio de asamblea",
-                                            Descripcion = $"Quedan {diasFaltantes} días para la asamblea de la Sección {seccion}.",
-                                            ColorBorde = "#0078D4", // Azul
-                                            Dias = diasFaltantes,
-                                            Identidad = $"Recordatorio|{seccion}|{fechaMartes:yyyy-MM-dd}",
-                                            TipoAlerta = "Recordatorio"
-                                        });
-                                    }
-
-                                    // NUEVA ALERTA: Mensaje al representante de Betel
-                                    // 30 días = aproximadamente 1 mes
-                                    if (ajustes.AlertaActiva("RepBetel") && tipoAsamblea == "AC-BR" && !repBetelEnviado && diasFaltantes <= ajustes.DiasAlerta("RepBetel"))
-                                    {
-                                        _alertasActuales.Add(new AlertaItem
-                                        {
-                                            Titulo = "Mensaje a Rep. de Betel",
-                                            Descripcion = $"Quedan {diasFaltantes} días para la asamblea AC-BR (Sec. {seccion}). Aún no has enviado el email al representante.",
-                                            ColorBorde = "#8A2BE2", // Púrpura elegante
-                                            Dias = diasFaltantes,
-                                            Identidad = $"RepBetel|{seccion}|{fechaMartes:yyyy-MM-dd}",
-                                            TipoAlerta = "RepBetel"
-                                        });
-                                    }
-                                }
-                            }
-
-                            // El S-303 ya no es alerta: lo recuerda el aviso del domingo
-                            // de la página Avisos del móvil.
-                        }
-                    }
-                }
-            }
-            catch { }
 
             // Ocultar las alertas marcadas como leídas.
             var leidas = CargarAlertasLeidas();

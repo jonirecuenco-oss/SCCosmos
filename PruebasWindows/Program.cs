@@ -100,6 +100,7 @@ internal static partial class Programa
             TarjetaS21DosAnios();
             TarjetaS21ConUnMesEnElNombre();
             AniosDeLasS21Subidas();
+            TareasDeCircuito();
             ContactoFrenteAJwHub();
             DireccionesDePersonas();
             CupoDeGoogle(carpeta);

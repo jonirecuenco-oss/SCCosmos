@@ -11,9 +11,10 @@ namespace SCCosmos
         private List<Tarea> _tareas =
             new List<Tarea>();
 
-        // Categoría de la pestaña activa. La esposa no tiene pestañas:
-        // ve todas sus tareas (todas son personales).
-        private string _categoriaActual = "Personal";
+        // Categoría de la pestaña activa: vacía, «Todas» (la de al abrir).
+        // La esposa no tiene pestañas: ve todas sus tareas (todas son
+        // personales).
+        private string _categoriaActual = "";
 
         // «Ver las tareas de …»: las del cónyuge, si lo permite.
         private bool _verConyuge;

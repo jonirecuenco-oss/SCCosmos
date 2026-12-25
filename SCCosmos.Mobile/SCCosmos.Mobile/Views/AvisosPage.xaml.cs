@@ -48,6 +48,12 @@ public partial class AvisosPage : ContentPage
             ListaAlertas.Add(FilaAlerta(alerta.Tipo, alerta.Nombre, alerta.Plazo));
         }
 
+        // Las de los envíos, que ahora son tareas de Circuito (mismos ajustes).
+        foreach (var tarea in AjustesAvisos.DeCircuito)
+        {
+            ListaTareasCircuito.Add(FilaAlerta(tarea.Tipo, tarea.Nombre, tarea.Plazo));
+        }
+
         SwCca.Toggled += (_, _) => Guardar();
         SwS303.Toggled += (_, _) => Guardar();
         SwTiempo.Toggled += (_, _) => Guardar();

@@ -32,7 +32,7 @@ public class Tarea
 
     public bool Completada { get; set; }
 
-    /// <summary>Personal, Calendario o Asambleas.</summary>
+    /// <summary>Personal, Circuito (también las que crea TareasCircuito) o Asambleas.</summary>
     public string Categoria { get; set; } = "Personal";
 
     /// <summary>SC o Esposa.</summary>

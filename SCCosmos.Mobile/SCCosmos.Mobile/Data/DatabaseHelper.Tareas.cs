@@ -62,7 +62,7 @@ public static partial class DatabaseHelper
 
     /// <summary>
     /// Añade la columna Categoria a bases antiguas y etiqueta como
-    /// «Calendario» las tareas de trámites (solo la primera vez).
+    /// «Circuito» las tareas de trámites (solo la primera vez).
     /// </summary>
     private static void AsegurarCategoriaTareasMobile(
         SqliteConnection connection)
@@ -106,7 +106,7 @@ public static partial class DatabaseHelper
             migrar.CommandText =
                 """
                 UPDATE Tareas
-                SET Categoria = 'Calendario'
+                SET Categoria = 'Circuito'
                 WHERE lower(Titulo) LIKE '%s-303%'
                    OR lower(Titulo) LIKE '%s-302%'
                    OR lower(Titulo) LIKE '%s-21%'
@@ -224,9 +224,13 @@ public static partial class DatabaseHelper
         }
 
         // Las tareas son de quien las crea: cada usuario ve las suyas y
-        // las compartidas (las antiguas sin creador las ven todos).
-        string usuario =
+        // las compartidas (las antiguas sin creador las ven todos). Las
+        // de Circuito, solo el SC.
+        string quienMira =
             UsuarioTareas();
+
+        string usuario =
+            quienMira;
 
         if (delConyuge
             && ConyugePermiteVerTareas())
@@ -240,8 +244,32 @@ public static partial class DatabaseHelper
                 SCCosmos.Sincro.TareasConyuge.Visible(
                     t.Compartida,
                     t.CreadaPor,
-                    usuario))
+                    usuario)
+                && SCCosmos.Sincro.TareasCircuito.LaVe(
+                    t.Categoria,
+                    quienMira))
             .ToList();
+    }
+
+
+    /// <summary>
+    /// Las tareas de Circuito (lo que eran alertas del S-302, la documentación, el
+    /// recordatorio de la asamblea y el mensaje a Betel): crea las que tocan y ajusta
+    /// las demás. Devuelve si ha cambiado alguna.
+    /// </summary>
+    public static bool ActualizarTareasCircuito(DateTime ahora)
+    {
+        using var connection =
+            new SqliteConnection(ConnectionString);
+
+        connection.Open();
+
+        AsegurarTablaTareasEnConexion(
+            connection);
+
+        return SCCosmos.Sincro.TareasCircuito.Actualizar(
+            connection,
+            ahora);
     }
 
 

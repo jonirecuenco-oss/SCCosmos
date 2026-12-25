@@ -44,20 +44,32 @@
                                    Grid.ColumnSpan="2"
                                    Spacing="8">
 
+                <!-- Todas: sin categoría, sin filtro (la de al abrir; la elegida lleva «✓») -->
+                <Button x:Name="BtnCatTodas"
+                        Text="✓ Todas"
+                        Clicked="Categoria_Clicked"
+                        CommandParameter=""
+                        BackgroundColor="#0B6FC2"
+                        TextColor="{StaticResource TextoPrincipal}"
+                        FontAttributes="Bold"
+                        CornerRadius="9"
+                        Padding="12,6"
+                        FontSize="12" />
+
                 <Button x:Name="BtnCatPersonal"
                         Text="Personales"
                         Clicked="Categoria_Clicked"
                         CommandParameter="Personal"
-                        BackgroundColor="#0B6FC2"
+                        BackgroundColor="{StaticResource SuperficieAlta}"
                         TextColor="{StaticResource TextoPrincipal}"
                         CornerRadius="9"
                         Padding="12,6"
                         FontSize="12" />
 
-                <Button x:Name="BtnCatCalendario"
-                        Text="Calendario"
+                <Button x:Name="BtnCatCircuito"
+                        Text="Circuito"
                         Clicked="Categoria_Clicked"
-                        CommandParameter="Calendario"
+                        CommandParameter="Circuito"
                         BackgroundColor="{StaticResource SuperficieAlta}"
                         TextColor="{StaticResource TextoPrincipal}"
                         CornerRadius="9"

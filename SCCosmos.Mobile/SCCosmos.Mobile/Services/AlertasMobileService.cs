@@ -8,10 +8,10 @@ using SCCosmos.Mobile.Models;
 namespace SCCosmos.Mobile.Services;
 
 /// <summary>
-/// Motor de alertas para Android. Se basa en la semana de visita y el
-/// estado de los envíos almacenados en la tabla Semanas, más la
-/// revisión pendiente de JW Hub. No reproduce las alertas específicas
-/// de escritorio (descargas, correo de Betel vía OWA).
+/// Motor de alertas para Android: la revisión pendiente de JW Hub y los
+/// avisos rojos de AEMET. Los envíos de cada semana (S-302, documentación,
+/// recordatorio de la asamblea) ya no son alertas, sino tareas de Circuito
+/// (TareasCircuito), que se crean y se ajustan al calcular las alertas.
 /// </summary>
 public static class AlertasMobileService
 {
@@ -158,9 +158,7 @@ public static class AlertasMobileService
     }
 
 
-    public static List<AlertaMobile> Calcular(
-        int semanasAtras = 6,
-        int semanasAdelante = 13)
+    public static List<AlertaMobile> Calcular()
     {
         // La esposa del SC no ve alertas: la programación, las tareas y
         // la predicación sí, pero las alertas son solo del esposo.
@@ -173,48 +171,22 @@ public static class AlertasMobileService
         var alertas =
             new List<AlertaMobile>();
 
-        DateTime hoy =
-            DateTime.Today;
-
-        DateTime martesActual =
-            ObtenerMartesActual();
-
         // Qué alertas están activas y con qué plazo (página Avisos; se
         // sincroniza con Windows). Sin nada guardado, los de siempre.
         var ajustes =
             SCCosmos.Sincro.AjustesAvisos.Leer(
                 clave => DatabaseHelper.ObtenerConfiguracion(clave, ""));
 
-        // Una sola consulta para todo el rango (antes: una por semana).
+        // Lo que eran alertas del S-302, la documentación y el recordatorio
+        // de la asamblea (y en Windows, el mensaje a Betel) son tareas de
+        // Circuito: se crean y se ajustan aquí, y avisan como las demás
+        // tareas. Solo en el móvil del SC.
         try
         {
-            DateTime desde =
-                martesActual.AddDays(
-                    -semanasAtras * 7);
-
-            DateTime hasta =
-                martesActual.AddDays(
-                    Math.Max(
-                        semanasAdelante * 7,
-                        new[] { "S302", "Documentacion", "Recordatorio" }.Max(ajustes.DiasAlerta) + 7));
-
-            List<SemanaCalendario> semanas =
-                DatabaseHelper
-                    .ObtenerSemanasEnRangoMobile(
-                        desde.ToString(
-                            "yyyy-MM-dd",
-                            CultureInfo.InvariantCulture),
-                        hasta.ToString(
-                            "yyyy-MM-dd",
-                            CultureInfo.InvariantCulture));
-
-            foreach (SemanaCalendario semana in semanas)
+            if (PerfilAccesoService.AccesoCompleto
+                && DatabaseHelper.ActualizarTareasCircuito(DateTime.Now))
             {
-                AnadirAlertasSemana(
-                    alertas,
-                    semana,
-                    hoy,
-                    ajustes);
+                TareasAvisoService.ProgramarSiguiente();
             }
         }
         catch
@@ -284,141 +256,5 @@ public static class AlertasMobileService
         return alertas
             .Where(a => !leidas.Contains(Firma(a)))
             .ToList();
-    }
-
-    private static void AnadirAlertasSemana(
-        List<AlertaMobile> alertas,
-        SemanaCalendario semana,
-        DateTime hoy,
-        SCCosmos.Sincro.AjustesAvisos ajustes)
-    {
-        bool esVisita =
-            string.Equals(
-                semana.Actividad,
-                "Visita",
-                StringComparison.OrdinalIgnoreCase)
-            &&
-            !string.IsNullOrWhiteSpace(
-                semana.Congregacion);
-
-        bool esAsamblea =
-            string.Equals(
-                semana.Actividad,
-                "Asamblea de circuito",
-                StringComparison.OrdinalIgnoreCase);
-
-        DateTime finSemana =
-            semana.FechaMartes.AddDays(5);
-
-        bool futura =
-            finSemana >= hoy;
-
-        // Los mismos plazos que en Windows (página Avisos; sin nada guardado,
-        // el S-302 sale dentro de 90 días, la documentación dentro de 42 y el
-        // recordatorio de asamblea dentro de 60).
-        int diasFaltantes =
-            (semana.FechaMartes.Date - hoy.Date).Days;
-
-        if (esVisita)
-        {
-            string codigoAlerta =
-                DatabaseHelper.ObtenerCodigoCongregacion(
-                    semana.Congregacion);
-
-            string mesAlerta =
-                $"{semana.FechaMartes.Year:D4}-" +
-                $"{semana.FechaMartes.Month:D2}";
-
-            if (futura
-                &&
-                !semana.S302Enviado
-                &&
-                diasFaltantes <= ajustes.DiasAlerta("S302")
-                &&
-                ajustes.AlertaActiva("S302"))
-            {
-                alertas.Add(
-                    new AlertaMobile
-                    {
-                        Tipo = "S302",
-                        Identidad = $"S302|{codigoAlerta}|{mesAlerta}",
-                        Titulo =
-                            $"S-302 pendiente · {semana.Congregacion}",
-                        Descripcion =
-                            $"Visita: {semana.RangoFechas}. " +
-                            "Aún no se ha marcado el S-302 como enviado."
-                    });
-            }
-
-            if (futura
-                &&
-                !semana.DocEnviada
-                &&
-                diasFaltantes <= ajustes.DiasAlerta("Documentacion")
-                &&
-                ajustes.AlertaActiva("Documentacion"))
-            {
-                alertas.Add(
-                    new AlertaMobile
-                    {
-                        Tipo = "Documentacion",
-                        Identidad = $"Documentacion|{codigoAlerta}|{mesAlerta}",
-                        Titulo =
-                            $"Documentación pendiente · {semana.Congregacion}",
-                        Descripcion =
-                            $"Visita: {semana.RangoFechas}. " +
-                            "La documentación no se ha marcado como enviada."
-                    });
-            }
-
-            // El S-303 ya no es alerta: lo recuerda el aviso del domingo
-            // de la página Avisos.
-        }
-
-        if (esAsamblea
-            &&
-            futura
-            &&
-            !semana.RecordatorioEnviado
-            &&
-            diasFaltantes <= ajustes.DiasAlerta("Recordatorio")
-            &&
-            ajustes.AlertaActiva("Recordatorio"))
-        {
-            alertas.Add(
-                new AlertaMobile
-                {
-                    Tipo = "Recordatorio",
-                        Identidad =
-                            $"Recordatorio|{semana.SeccionAsamblea}|" +
-                            $"{semana.FechaMartes:yyyy-MM-dd}",
-                    Titulo =
-                        "Recordatorio de asamblea pendiente",
-                    Descripcion =
-                        $"Asamblea: {semana.RangoFechas}" +
-                        (string.IsNullOrWhiteSpace(
-                             semana.SeccionAsamblea)
-                            ? "."
-                            : $" (sección {semana.SeccionAsamblea}).")
-                });
-        }
-    }
-
-    private static DateTime ObtenerMartesActual()
-    {
-        DateTime hoy =
-            DateTime.Today;
-
-        // La semana empieza en LUNES: el martes de esta semana es el día
-        // siguiente al lunes.
-        int diasDesdeLunes =
-            ((int)hoy.DayOfWeek
-             - (int)DayOfWeek.Monday
-             + 7) % 7;
-
-        return hoy
-            .AddDays(-diasDesdeLunes)
-            .Date
-            .AddDays(1);
     }
 }

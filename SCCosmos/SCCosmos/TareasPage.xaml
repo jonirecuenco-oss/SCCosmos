@@ -62,9 +62,10 @@
                     Orientation="Horizontal"
                     Margin="0,0,0,14">
 
-            <RadioButton x:Name="TabPersonales"
-                         Content="Personales"
-                         Tag="Personal"
+            <!-- Todas: sin Tag, sin filtro -->
+            <RadioButton x:Name="TabTodas"
+                         Content="Todas"
+                         Tag=""
                          GroupName="CategoriaTareas"
                          IsChecked="True"
                          FontSize="14"
@@ -73,9 +74,19 @@
                          Cursor="Hand"
                          Checked="Categoria_Checked"/>
 
-            <RadioButton x:Name="TabCalendario"
-                         Content="Calendario"
-                         Tag="Calendario"
+            <RadioButton x:Name="TabPersonales"
+                         Content="Personales"
+                         Tag="Personal"
+                         GroupName="CategoriaTareas"
+                         FontSize="14"
+                         FontWeight="SemiBold"
+                         Margin="0,0,22,0"
+                         Cursor="Hand"
+                         Checked="Categoria_Checked"/>
+
+            <RadioButton x:Name="TabCircuito"
+                         Content="Circuito"
+                         Tag="Circuito"
                          GroupName="CategoriaTareas"
                          FontSize="14"
                          FontWeight="SemiBold"

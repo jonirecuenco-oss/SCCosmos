@@ -78,12 +78,12 @@ namespace SCCosmos
                     }
 
                     // Solo la primera vez: las tareas de trámites del
-                    // calendario pasan a su pestaña. Después manda lo que
-                    // elija el usuario.
+                    // calendario pasan a su pestaña (Circuito). Después
+                    // manda lo que elija el usuario.
                     using var migrar = connection.CreateCommand();
                     migrar.CommandText = @"
                         UPDATE Tareas
-                        SET Categoria = 'Calendario'
+                        SET Categoria = 'Circuito'
                         WHERE lower(Titulo) LIKE '%s-303%'
                            OR lower(Titulo) LIKE '%s-302%'
                            OR lower(Titulo) LIKE '%s-21%'
@@ -179,9 +179,13 @@ namespace SCCosmos
             }
 
             // Las tareas son de quien las crea: cada usuario ve las suyas y
-            // las compartidas (las antiguas sin creador las ven todos).
-            string usuario =
+            // las compartidas (las antiguas sin creador las ven todos). Las
+            // de Circuito, solo el SC.
+            string quienMira =
                 UsuarioTareas();
+
+            string usuario =
+                quienMira;
 
             if (delConyuge
                 && ConyugePermiteVerTareas())
@@ -195,8 +199,31 @@ namespace SCCosmos
                     SCCosmos.Sincro.TareasConyuge.Visible(
                         t.Compartida,
                         t.CreadaPor,
-                        usuario))
+                        usuario)
+                    && SCCosmos.Sincro.TareasCircuito.LaVe(
+                        t.Categoria,
+                        quienMira))
                 .ToList();
+        }
+
+
+        /// <summary>
+        /// Las tareas de Circuito (lo que eran alertas del S-302, la documentación, el
+        /// recordatorio de la asamblea y el mensaje a Betel): crea las que tocan y ajusta
+        /// las demás. Devuelve si ha cambiado alguna.
+        /// </summary>
+        public static bool ActualizarTareasCircuito(DateTime ahora)
+        {
+            using (var connection = new SqliteConnection(ConnectionString))
+            {
+                connection.Open();
+
+                AsegurarTablaTareasEnConexion(connection);
+
+                return SCCosmos.Sincro.TareasCircuito.Actualizar(
+                    connection,
+                    ahora);
+            }
         }
 
 

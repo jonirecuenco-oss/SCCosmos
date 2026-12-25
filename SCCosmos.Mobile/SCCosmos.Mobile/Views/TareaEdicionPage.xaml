@@ -43,7 +43,7 @@
                             BackgroundColor="{StaticResource Superficie}">
                         <Picker.Items>
                             <x:String>Personal</x:String>
-                            <x:String>Calendario</x:String>
+                            <x:String>Circuito</x:String>
                             <x:String>Asambleas</x:String>
                         </Picker.Items>
                     </Picker>

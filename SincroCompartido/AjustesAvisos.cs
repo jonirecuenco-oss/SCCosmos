@@ -21,12 +21,25 @@ public sealed class AjustesAvisos
     public static readonly IReadOnlyList<(string Tipo, string Nombre, int Dias, string Plazo)> Alertas =
         new[]
         {
-            ("S302", "S-302 pendiente", 90, "días antes de la visita"),
-            ("Documentacion", "Documentación pendiente", 42, "días antes de la visita"),
-            ("Recordatorio", "Recordatorio de asamblea", 60, "días antes de la asamblea"),
-            ("RepBetel", "Mensaje al representante de Betel (AC-BR)", 30, "días antes de la asamblea"),
             ("JWHub", "Revisión de JW Hub pendiente", 0, "")
         };
+
+    /// <summary>
+    /// Las que eran alertas y ahora son tareas de Circuito (TareasCircuito): la tarea se crea con
+    /// ese plazo. Guardan lo elegido con las claves de cuando eran alertas («Avisos_Alerta_S302»…).
+    /// </summary>
+    public static readonly IReadOnlyList<(string Tipo, string Nombre, int Dias, string Plazo)> DeCircuito =
+        new[]
+        {
+            ("S302", "Enviar el S-302", 90, "días antes de la visita"),
+            ("Documentacion", "Enviar la documentación", 42, "días antes de la visita"),
+            ("Recordatorio", "Enviar el recordatorio de la asamblea", 60, "días antes de la asamblea"),
+            ("RepBetel", "Mensaje al representante de Betel (AC-BR)", 30, "días antes de la asamblea")
+        };
+
+    // Las dos listas, para leer y guardar.
+    private static IEnumerable<(string Tipo, string Nombre, int Dias, string Plazo)> Todas =>
+        Alertas.Concat(DeCircuito);
 
     // «1|4|18:00»: activo, día de la semana (DayOfWeek) y hora.
     private const string ClaveCca = "Avisos_CCA";
@@ -47,7 +60,7 @@ public sealed class AjustesAvisos
     private const string ClaveCombustible = "Avisos_Combustible";
 
     private readonly Dictionary<string, (bool Activa, int Dias)> _alertas =
-        Alertas.ToDictionary(a => a.Tipo, a => (true, a.Dias));
+        Todas.ToDictionary(a => a.Tipo, a => (true, a.Dias));
 
     public bool CcaActivo { get; set; }
 
@@ -132,7 +145,7 @@ public sealed class AjustesAvisos
             }
         }
 
-        foreach (var alerta in Alertas)
+        foreach (var alerta in Todas)
         {
             string[] valor = (leer(PrefijoAlerta + alerta.Tipo) ?? "").Split('|');
 
@@ -158,7 +171,7 @@ public sealed class AjustesAvisos
         yield return (ClaveProgramaWeb, ProgramaWebActivo ? "1" : "0");
         yield return (ClaveCombustible, $"{(CombustibleActivo ? 1 : 0)}|{CombustibleMinimo}");
 
-        foreach (var alerta in Alertas)
+        foreach (var alerta in Todas)
         {
             var valor = _alertas[alerta.Tipo];
 
