@@ -436,9 +436,10 @@ public static partial class ConvertidorS13
         new(@"^[A-Za-z]{0,5}\d{1,4}(?:-\d{1,4})?[A-Za-z]?$");
 
     // Con las siglas o el nombre de la zona y un guion («Ced-3», «T-1-CEDRILLAS», «T6-RURAL», «NEGOCIOS-1-…»);
-    // a veces, con el pueblo detrás en la misma palabra del PDF («T-1 CEDRILLAS»).
+    // a veces, con el pueblo detrás en la misma palabra del PDF («T-1 CEDRILLAS») o con un espacio antes del
+    // guion («Sol -9»).
     private static readonly Regex CodigoTerritorio =
-        new(@"^(?:\p{L}{1,12}-\d{1,4}(?:…|-[\p{L}.…-]*)?|\p{L}{1,5}\d{1,4}-[\p{L}.…-]+)(?:\s+\D*)?$");
+        new(@"^(?:\p{L}{1,12} ?-\d{1,4}(?:…|-[\p{L}.…-]*)?|\p{L}{1,5}\d{1,4}-[\p{L}.…-]+)(?:\s+\D*)?$");
 
     // Ni una fecha («sep-24») ni el nombre del formulario («S-13-S»).
     private static bool EsCodigoDeTerritorio(string texto) =>
@@ -525,34 +526,51 @@ public static partial class ConvertidorS13
         float umbral = Math.Max(6f, espaciado * 0.72f);
         float yMin = ys[0] - espaciado * 0.5f;
 
+        // Con el número arriba de su casilla, cada palabra es del número que tiene encima (el nombre puede
+        // quedar un poco más alto); si no, del más cercano.
+        bool arriba = NumeroArribaDeLaCasilla(palabras, numeros, x1Ultima);
+        float margen = Math.Min(6f, espaciado * 0.25f);
+
         var porFila = new Dictionary<int, List<PalabraPdf>>();
 
         foreach (var palabra in palabras)
         {
             float y = palabra.CentroY;
-
-            if (y < yMin)
-            {
-                continue;
-            }
-
             int mejor = 0;
-            float distancia = float.MaxValue;
 
-            for (int i = 0; i < ys.Count; i++)
+            if (arriba)
             {
-                float d = Math.Abs(ys[i] - y);
+                mejor = ys.FindLastIndex(n => n - margen <= y);
 
-                if (d < distancia)
+                if (mejor < 0 || (mejor == ys.Count - 1 && y > ys[mejor] - margen + espaciado * 1.25f))
                 {
-                    distancia = d;
-                    mejor = i;
+                    continue;
                 }
             }
-
-            if (distancia > umbral)
+            else
             {
-                continue;
+                if (y < yMin)
+                {
+                    continue;
+                }
+
+                float distancia = float.MaxValue;
+
+                for (int i = 0; i < ys.Count; i++)
+                {
+                    float d = Math.Abs(ys[i] - y);
+
+                    if (d < distancia)
+                    {
+                        distancia = d;
+                        mejor = i;
+                    }
+                }
+
+                if (distancia > umbral)
+                {
+                    continue;
+                }
             }
 
             if (!porFila.TryGetValue(mejor, out var lista))
@@ -657,7 +675,7 @@ public static partial class ConvertidorS13
             // «T-1» puede haber uno en cada pueblo: es parte de su nombre.
             if (EsCodigoDeTerritorio(elegido.Nombre))
             {
-                elegido.Nombre = Regex.Replace(elegido.Nombre + " " + elegido.Localidad, @"\s+", " ").Trim();
+                elegido.Nombre = Regex.Replace(Regex.Replace(elegido.Nombre, @"^(\p{L}+) -", "$1-") + " " + elegido.Localidad, @"\s+", " ").Trim();
                 elegido.Localidad = "";
             }
 
@@ -665,6 +683,33 @@ public static partial class ConvertidorS13
         }
 
         return resultado;
+    }
+
+
+    // Un registro hecho con una hoja de cálculo: el número, arriba de su casilla, y debajo el
+    // pueblo (a veces en dos renglones) y la última fecha; las asignaciones, el nombre a la altura del número y
+    // las fechas debajo, tan altas como haga falta. Se nota en que, a la izquierda de las asignaciones, nada va a
+    // la altura de ningún número (en el formulario oficial, la última fecha va en su renglón) y casi todos
+    // tienen algo debajo.
+    private static bool NumeroArribaDeLaCasilla(List<PalabraPdf> palabras, List<PalabraPdf> numeros, float x1Ultima)
+    {
+        var ys = numeros.Select(n => n.CentroY).ToList();
+        var izquierda = palabras
+            .Where(p => p.CentroX < x1Ultima
+                        && p.CentroY > ys[0] - 3f
+                        && !numeros.Contains(p)
+                        && (EsNombre(p.Texto) || EsFecha(p.Texto)))
+            .ToList();
+
+        if (izquierda.Count == 0 || izquierda.Any(p => ys.Any(y => Math.Abs(p.CentroY - y) <= 3f)))
+        {
+            return false;
+        }
+
+        int conAlgoDebajo = Enumerable.Range(0, ys.Count)
+            .Count(i => izquierda.Any(p => p.CentroY > ys[i] && (i + 1 == ys.Count || p.CentroY < ys[i + 1])));
+
+        return conAlgoDebajo >= ys.Count * 0.8f;
     }
 
 
