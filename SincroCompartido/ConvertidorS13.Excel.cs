@@ -359,39 +359,7 @@ public static partial class ConvertidorS13
 
         foreach (string territorio in orden)
         {
-            // Sin repetir lo que esté en dos hojas, y por fecha.
-            List<AsignacionS13> lista = asignaciones[territorio]
-                .GroupBy(a => (Plano(a.Publicador), a.Asignado, a.Completado))
-                .Select(g => g.First())
-                .OrderBy(a => ClaveFecha(a.Asignado) > 0 ? ClaveFecha(a.Asignado) : ClaveFecha(a.Completado))
-                .ThenBy(a => a.Orden)
-                .ToList();
-
-            // Solo la última puede seguir abierta. Una sin completar a la que
-            // sigue la misma persona es la misma asignación pasada a la hoja
-            // del año siguiente; si sigue otra, se devolvió sin completar.
-            var validas = new List<AsignacionS13>();
-
-            for (int i = 0; i < lista.Count; i++)
-            {
-                AsignacionS13 actual = lista[i];
-
-                if (actual.Completado.Length == 0 && i + 1 < lista.Count)
-                {
-                    AsignacionS13 siguiente = lista[i + 1];
-
-                    if (actual.Publicador.Length > 0
-                        && Plano(actual.Publicador) == Plano(siguiente.Publicador)
-                        && actual.Asignado.Length > 0)
-                    {
-                        siguiente.Asignado = actual.Asignado;
-                    }
-
-                    continue;
-                }
-
-                validas.Add(actual);
-            }
+            List<AsignacionS13> validas = AsignacionesValidas(asignaciones[territorio]);
 
             if (validas.Count == 0)
             {
@@ -429,6 +397,47 @@ public static partial class ConvertidorS13
         }
 
         return resultado;
+    }
+
+
+    // Las asignaciones de un territorio de todas las hojas (también las del PDF con el número arriba de su
+    // casilla), sin repetir lo que esté en dos hojas y por fecha.
+    private static List<AsignacionS13> AsignacionesValidas(IEnumerable<AsignacionS13> asignaciones)
+    {
+        List<AsignacionS13> lista = asignaciones
+            .GroupBy(a => (Plano(a.Publicador), a.Asignado, a.Completado))
+            .Select(g => g.First())
+            .OrderBy(a => ClaveFecha(a.Asignado) > 0 ? ClaveFecha(a.Asignado) : ClaveFecha(a.Completado))
+            .ThenBy(a => a.Orden)
+            .ToList();
+
+        // Solo la última puede seguir abierta. Una sin completar a la que
+        // sigue la misma persona es la misma asignación pasada a la hoja
+        // del año siguiente; si sigue otra, se devolvió sin completar.
+        var validas = new List<AsignacionS13>();
+
+        for (int i = 0; i < lista.Count; i++)
+        {
+            AsignacionS13 actual = lista[i];
+
+            if (actual.Completado.Length == 0 && i + 1 < lista.Count)
+            {
+                AsignacionS13 siguiente = lista[i + 1];
+
+                if (actual.Publicador.Length > 0
+                    && Plano(actual.Publicador) == Plano(siguiente.Publicador)
+                    && actual.Asignado.Length > 0)
+                {
+                    siguiente.Asignado = actual.Asignado;
+                }
+
+                continue;
+            }
+
+            validas.Add(actual);
+        }
+
+        return validas;
     }
 
 

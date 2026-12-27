@@ -500,7 +500,8 @@ internal static partial class Programa
     // S-13 en PDF hecho con una hoja de cálculo: el número arriba de su casilla y, debajo, el
     // pueblo en dos renglones, la última fecha, el nombre y sus fechas; las casillas, de alto distinto, y un
     // código con un espacio antes del guion. Antes, la segunda línea del pueblo y las fechas
-    // pasaban al territorio siguiente. Datos inventados.
+    // pasaban al territorio siguiente. Dos años de servicio, cada uno en su página: todas las
+    // asignaciones de las dos, por fecha y sin repetir. Datos inventados.
     private static void RegistroS13PdfNumeroArriba()
     {
         string pdf = Path.Combine(Path.GetTempPath(), $"s13arriba_{Guid.NewGuid():N}.pdf");
@@ -509,19 +510,26 @@ internal static partial class Programa
             using (var documento = new iText.Kernel.Pdf.PdfDocument(new iText.Kernel.Pdf.PdfWriter(pdf)))
             {
                 var letra = iText.Kernel.Font.PdfFontFactory.CreateFont(iText.IO.Font.Constants.StandardFonts.HELVETICA);
-                var lienzo = new iText.Kernel.Pdf.Canvas.PdfCanvas(documento.AddNewPage(iText.Kernel.Geom.PageSize.A4));
-                void Texto(float x, float y, string t) => lienzo.BeginText().SetFontAndSize(letra, 7).MoveText(x, 842 - y).ShowText(t).EndText();
+                iText.Kernel.Pdf.Canvas.PdfCanvas? lienzo = null;
+                void Texto(float x, float y, string t) => lienzo!.BeginText().SetFontAndSize(letra, 7).MoveText(x, 842 - y).ShowText(t).EndText();
+                void Pagina(string anio, string pie)
+                {
+                    lienzo = new iText.Kernel.Pdf.Canvas.PdfCanvas(documento.AddNewPage(iText.Kernel.Geom.PageSize.A4));
+                    Texto(150, 24, "REGISTRO DE ASIGNACIÓN DE TERRITORIO");
+                    Texto(36, 57, "Año de Servicio:");
+                    Texto(133, 57, anio);
+                    foreach (float x in new[] { 200f, 296f, 393f, 489f }) Texto(x, 81, "Asignado a");
+                    Texto(108, 87, "Última fecha en que se");
+                    Texto(43, 90, "Núm. de terr.");
+                    Texto(124, 96, "completó*");
+                    foreach (float x in new[] { 180f, 276f, 373f, 469f }) { Texto(x, 96, "Fecha en que"); Texto(x + 5, 102, "se asignó"); }
+                    foreach (float x in new[] { 228f, 325f, 421f, 518f }) { Texto(x, 96, "Fecha que se"); Texto(x + 5, 102, "completó"); }
+                    Texto(36, 780, "*Cuando comience una nueva página, anote en esta columna la última fecha en que los territorios se completaron.");
+                    Texto(36, 801, "S-13-S");
+                    Texto(543, 801, pie);
+                }
 
-                Texto(150, 24, "REGISTRO DE ASIGNACIÓN DE TERRITORIO");
-                Texto(36, 57, "Año de Servicio:");
-                Texto(133, 57, "2027");
-                foreach (float x in new[] { 200f, 296f, 393f, 489f }) Texto(x, 81, "Asignado a");
-                Texto(108, 87, "Última fecha en que se");
-                Texto(43, 90, "Núm. de terr.");
-                Texto(124, 96, "completó*");
-                foreach (float x in new[] { 180f, 276f, 373f, 469f }) { Texto(x, 96, "Fecha en que"); Texto(x + 5, 102, "se asignó"); }
-                foreach (float x in new[] { 228f, 325f, 421f, 518f }) { Texto(x, 96, "Fecha que se"); Texto(x + 5, 102, "completó"); }
-
+                Pagina("2027", "1/10");
                 Texto(68, 114, "1");
                 Texto(48, 123, "Villaprueba");
                 Texto(124, 126, "30/08/2026");
@@ -553,14 +561,34 @@ internal static partial class Programa
                 Texto(124, 257, "01/03/2026");
                 Texto(47, 261, "Solaprueba");
 
-                Texto(36, 780, "*Cuando comience una nueva página, anote en esta columna la última fecha en que los territorios se completaron.");
-                Texto(36, 801, "S-13-S");
-                Texto(543, 801, "1/10");
+                // El año anterior; en el 3, la de Lope Pérez copiada también aquí.
+                Pagina("2026", "6/10");
+                Texto(68, 114, "2");
+                Texto(199, 117, "Lope Pérez");
+                Texto(48, 123, "Villaprueba");
+                Texto(124, 126, "01/09/2025");
+                Texto(183, 132, "05/01/2026");
+                Texto(231, 132, "20/02/2026");
+                Texto(62, 135, "De…");
+
+                Texto(65, 147, "3");
+                Texto(199, 150, "Eva Gil");
+                Texto(296, 150, "Lope Pérez");
+                Texto(47, 156, "Montefalso de");
+                Texto(124, 159, "10/10/2025");
+                Texto(64, 165, "la…");
+                Texto(183, 168, "01/02/2026");
+                Texto(231, 168, "15/03/2026");
+                Texto(280, 168, "23/10/2026");
+                Texto(328, 168, "15/12/2026");
             }
 
-            Ver("S-13 PDF con el número arriba de su casilla: el pueblo entero, la última asignación y la última fecha de cada uno",
+            Ver("S-13 PDF con el número arriba de su casilla: el pueblo entero y cada asignación de los dos años, por fecha, con la última fecha de su página",
                 string.Join(" / ", ConvertidorS13.ConvertirArchivo(pdf).Select(t => $"{t.Nombre}|{t.AsignadoA}|{t.FechaAsignado}|{t.FechaCompletado}|{t.UltimaFechaCompletado}")),
-                "1 Villaprueba De…||||30/08/2026 / 2 Villaprueba De…|Eva Gil|17/10/2026||03/12/2026 / 3 Montefalso de la…|Lope Pérez|23/10/2026|15/12/2026|16/10/2025 / 4 Pradofalso De la …||||23/07/2026 / Sol-9 Solaprueba||||01/03/2026");
+                "1 Villaprueba De…||||30/08/2026"
+                + " / 2 Villaprueba De…|Lope Pérez|05/01/2026|20/02/2026|01/09/2025 / 2 Villaprueba De…|Ana Ruiz|20/09/2026|19/10/2026|03/12/2026 / 2 Villaprueba De…|Eva Gil|17/10/2026||03/12/2026"
+                + " / 3 Montefalso de la…|Eva Gil|01/02/2026|15/03/2026|10/10/2025 / 3 Montefalso de la…|Lope Pérez|23/10/2026|15/12/2026|16/10/2025"
+                + " / 4 Pradofalso De la …||||23/07/2026 / Sol-9 Solaprueba||||01/03/2026");
         }
         finally { File.Delete(pdf); }
     }

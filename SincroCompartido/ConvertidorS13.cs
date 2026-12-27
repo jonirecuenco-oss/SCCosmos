@@ -28,8 +28,8 @@ namespace SCCosmos.Sincro;
 // un territorio por página y los tableros de control en Excel.
 //
 // De cada territorio se queda la ÚLTIMA asignación, salvo en el Excel y el Word del
-// formulario oficial y en el PDF con la columna «Tipo», que dan todas (un registro
-// por asignación). Al convertir una carpeta con varios registros (Fusionar) queda
+// formulario oficial y en los PDF con la columna «Tipo» o con el número arriba de su
+// casilla, que dan todas (un registro por asignación). Al convertir una carpeta con varios registros (Fusionar) queda
 // una por territorio; con uno solo, lo que dé ese.
 // ============================================================
 
@@ -431,12 +431,17 @@ public static partial class ConvertidorS13
     }
 
 
+    // El mismo territorio en varias páginas o archivos: la zona y el número.
+    private static string ClaveDeTerritorio(TerritorioS13 territorio) =>
+        (territorio.Area ?? "").Trim() + "|" + territorio.Nombre;
+
+
     private static void Fusionar(
         Dictionary<string, TerritorioS13> territorios,
         List<string> orden,
         TerritorioS13 nuevo)
     {
-        string clave = (nuevo.Area ?? "").Trim() + "|" + nuevo.Nombre;
+        string clave = ClaveDeTerritorio(nuevo);
 
         if (!territorios.TryGetValue(clave, out var anterior))
         {

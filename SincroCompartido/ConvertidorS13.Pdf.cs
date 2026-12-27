@@ -324,6 +324,11 @@ public static partial class ConvertidorS13
             return registroConTipo;
         }
 
+        // Del registro con el número arriba de su casilla, todas las asignaciones: las de cada territorio de
+        // la página y, juntas, las de todas sus páginas (como las hojas del Excel).
+        var dePaginas = new Dictionary<TerritorioS13, List<AsignacionS13>>();
+        var asignaciones = new Dictionary<string, List<AsignacionS13>>(StringComparer.OrdinalIgnoreCase);
+
         foreach (var (_, ancho, palabras) in paginas)
         {
             // Una página puede traer varios formularios, uno debajo de otro
@@ -348,7 +353,8 @@ public static partial class ConvertidorS13
                     dePagina = LeerPagina(
                         formulario,
                         ancho,
-                        ref centros);
+                        ref centros,
+                        dePaginas);
 
                     if (dePagina.Count == 0)
                     {
@@ -370,13 +376,43 @@ public static partial class ConvertidorS13
                         territorio.Nombre += $" ({repetidos})";
                     }
 
+                    if (dePaginas.TryGetValue(territorio, out var suyas))
+                    {
+                        string clave = ClaveDeTerritorio(territorio);
+
+                        if (!asignaciones.TryGetValue(clave, out var todas))
+                        {
+                            asignaciones[clave] = todas = new List<AsignacionS13>();
+                        }
+
+                        todas.AddRange(suyas);
+                    }
+
                     Fusionar(territorios, orden, territorio);
                 }
             }
         }
 
-        return orden.Select(clave => territorios[clave]).ToList();
+        return orden
+            .SelectMany(clave => asignaciones.TryGetValue(clave, out var suyas)
+                ? UnoPorAsignacion(territorios[clave], suyas)
+                : new[] { territorios[clave] })
+            .ToList();
     }
+
+
+    // Un registro por asignación, con la última fecha de la página de la que sale (como el Excel).
+    private static IEnumerable<TerritorioS13> UnoPorAsignacion(TerritorioS13 territorio, List<AsignacionS13> asignaciones) =>
+        AsignacionesValidas(asignaciones).Select(a => new TerritorioS13
+        {
+            Nombre = territorio.Nombre,
+            Area = territorio.Area,
+            Localidad = territorio.Localidad,
+            UltimaFechaCompletado = a.Ultima,
+            AsignadoA = a.Publicador,
+            FechaAsignado = a.Asignado,
+            FechaCompletado = a.Completado,
+        });
 
 
     /// <summary>
@@ -446,10 +482,13 @@ public static partial class ConvertidorS13
         CodigoTerritorio.IsMatch(texto) && !EsFecha(texto) && !Regex.IsMatch(texto, @"^S-13(-\p{L}{1,2})?$");
 
 
+    // todas: con el número arriba de su casilla, cada asignación de cada territorio de la página (del resto de
+    // registros, solo se queda la última).
     private static List<TerritorioS13> LeerPagina(
         List<PalabraPdf> palabras,
         float ancho,
-        ref List<float> centrosPrevios)
+        ref List<float> centrosPrevios,
+        Dictionary<TerritorioS13, List<AsignacionS13>> todas)
     {
         var resultado = new List<TerritorioS13>();
 
@@ -531,6 +570,15 @@ public static partial class ConvertidorS13
         bool arriba = NumeroArribaDeLaCasilla(palabras, numeros, x1Ultima);
         float margen = Math.Min(6f, espaciado * 0.25f);
 
+        // El año de servicio de la hoja («Año de Servicio: 2027»): ordena las asignaciones sin fecha.
+        int anio = !arriba ? 0 : AgruparLineas(palabras, 4f)
+            .Select(l => string.Join(" ", l.Palabras.OrderBy(p => p.X0).Select(p => p.Texto)))
+            .Where(t => Plano(t).Contains("servicio"))
+            .Select(t => Regex.Match(t, @"\b20\d{2}\b"))
+            .Where(m => m.Success)
+            .Select(m => int.Parse(m.Value, CultureInfo.InvariantCulture))
+            .FirstOrDefault();
+
         var porFila = new Dictionary<int, List<PalabraPdf>>();
 
         foreach (var palabra in palabras)
@@ -602,9 +650,13 @@ public static partial class ConvertidorS13
             }
 
             TerritorioS13 elegido = null;
+            var suyas = new List<AsignacionS13>();
+            int bloque = -1;
 
             foreach (var rango in rangos)
             {
+                bloque++;
+
                 var delBloque = banda
                     .Where(p => p.CentroX >= rango.X0 && p.CentroX <= rango.X1)
                     .OrderBy(p => p.X0)
@@ -646,6 +698,18 @@ public static partial class ConvertidorS13
                         ? NormalizarFecha(fechas[1])
                         : "",
                 };
+
+                if (arriba)
+                {
+                    suyas.Add(new AsignacionS13
+                    {
+                        Publicador = elegido.AsignadoA,
+                        Asignado = elegido.FechaAsignado,
+                        Completado = elegido.FechaCompletado,
+                        Ultima = ultima,
+                        Orden = anio * 100 + bloque,
+                    });
+                }
             }
 
             // Sin ninguna asignación este año de servicio también cuenta: el territorio
@@ -677,6 +741,11 @@ public static partial class ConvertidorS13
             {
                 elegido.Nombre = Regex.Replace(Regex.Replace(elegido.Nombre, @"^(\p{L}+) -", "$1-") + " " + elegido.Localidad, @"\s+", " ").Trim();
                 elegido.Localidad = "";
+            }
+
+            if (suyas.Count > 0)
+            {
+                todas[elegido] = suyas;
             }
 
             resultado.Add(elegido);
